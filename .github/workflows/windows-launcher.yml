@@ -1,0 +1,53 @@
+name: Windows EXE launcher
+
+on:
+  push:
+    branches:
+      - feature/windows-exe-launcher
+    paths:
+      - 'tools/windows-launcher/**'
+      - '.github/workflows/windows-launcher.yml'
+  pull_request:
+    paths:
+      - 'tools/windows-launcher/**'
+      - '.github/workflows/windows-launcher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build SynoptikLauncher.exe (Windows x64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: tools/windows-launcher
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.2'
+          cache: false
+      - name: Test launcher
+        run: go test -v .
+      - name: Compile Windows EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          go build -trimpath -ldflags "-s -w" -o dist/SynoptikLauncher.exe .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "dist/SynoptikLauncher.exe")) { throw "EXE was not created" }
+          $hash = (Get-FileHash "dist/SynoptikLauncher.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  SynoptikLauncher.exe" | Set-Content -Path "dist/SHA256SUMS.txt" -Encoding ascii
+      - name: Publish downloadable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SynoptikLauncher-Windows-x64
+          path: |
+            tools/windows-launcher/dist/SynoptikLauncher.exe
+            tools/windows-launcher/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
