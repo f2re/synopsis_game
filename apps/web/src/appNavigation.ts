@@ -14,7 +14,7 @@ export function screenSurface(path: string): 'home' | 'campus' | 'library' | 'he
   if (path === '/library' || path === '/codebook' || path === '/archive' || path === '/rewards') return 'library';
   if (path === '/help') return 'help';
   if (path === '/settings') return 'settings';
-  if (path === '/shift' || path === '/blitz' || path === '/level-one') return 'study';
+  if (path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/level-one-v2') return 'study';
   return 'silent';
 }
 
