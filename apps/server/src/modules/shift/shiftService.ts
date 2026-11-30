@@ -789,7 +789,8 @@ export class ShiftService {
       if (!['numeric', 'choice', 'stationPlot', 'stationBoard'].includes(built.publicTask.response.kind)) {
         throw new Error(`Недопустимый вид ответа варианта 2: ${id}`);
       }
-      if (id.startsWith('kn01_v2_') && definition.review?.publication_allowed === true) {
+      const review = definition.review as { publication_allowed?: boolean } | undefined;
+      if (id.startsWith('kn01_v2_') && review?.publication_allowed === true) {
         throw new Error(`Задание ${id} требует независимой методической приёмки`);
       }
       if (definition.type === 'decode' && definition.answer?.kind === 'numeric') {
