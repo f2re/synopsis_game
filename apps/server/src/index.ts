@@ -205,6 +205,34 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === 'GET' && path === '/api/level-one-v2') {
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
+      sendJson(response, 200, shifts.variantTwoLobby(user.id));
+      return;
+    }
+    if (request.method === 'POST' && path === '/api/level-one-v2') {
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
+      const body = await readJson(request);
+      sendJson(response, 201, await shifts.startVariantTwo(user.id, user.avatar, body.requestId, user.avatarPortrait));
+      return;
+    }
+    const variantTwoMatch = path.match(/^\/api\/level-one-v2\/([^/]+)(?:\/(answer|reference))?$/);
+    if (variantTwoMatch && (request.method === 'GET' && !variantTwoMatch[2] || request.method === 'POST' && variantTwoMatch[2])) {
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
+      const runId = decodeURIComponent(variantTwoMatch[1]);
+      // Check ownership and exact route variant before modifying any state.
+      shifts.getVariantTwo(user.id, runId);
+      if (request.method === 'GET') sendJson(response, 200, shifts.getVariantTwo(user.id, runId));
+      else {
+        const body = await readJson(request);
+        const instanceId = typeof body.instanceId === 'string' ? body.instanceId : '';
+        sendJson(response, 200, variantTwoMatch[2] === 'reference'
+          ? await shifts.openLevelOneReference(user.id, runId, instanceId)
+          : await shifts.submitLevelOneAnswer(user.id, runId, instanceId, body.answer));
+      }
+      return;
+    }
+
     if (request.method === 'GET' && path === '/api/level-one') {
       const user = requireLevelOnePlayer(identity.me(bearer(request)));
       sendJson(response, 200, shifts.levelOneLobby(user.id));
