@@ -248,6 +248,8 @@ const server = createServer(async (request, response) => {
     if (levelOneMatch && (request.method === 'GET' && !levelOneMatch[2] || request.method === 'POST' && levelOneMatch[2])) {
       const user = requireLevelOnePlayer(identity.me(bearer(request)));
       const runId = decodeURIComponent(levelOneMatch[1]);
+      // Reject a draft-variant run ID before dispatching an accepted first-level action.
+      shifts.getLevelOne(user.id, runId);
       if (request.method === 'GET') sendJson(response, 200, shifts.getLevelOne(user.id, runId));
       else {
         const body = await readJson(request);
