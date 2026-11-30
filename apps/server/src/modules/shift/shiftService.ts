@@ -17,7 +17,8 @@ import type { EquipmentSnapshot, ReferenceView, TrainingReward, TrainingShift, T
 import { BLITZ_DURATION_MS, BLITZ_MAX_START_KEYS, BLITZ_MODE, BLITZ_REQUEST_ID, BLITZ_RULES_VERSION, BLITZ_TASK_IDS, type BlitzSessionView } from './blitzRules.js';
 import {
   LEVEL_ONE_ID, LEVEL_ONE_MAX_START_KEYS, LEVEL_ONE_MODE, LEVEL_ONE_PACK, LEVEL_ONE_REQUEST_ID,
-  LEVEL_ONE_RULES_VERSION, LEVEL_ONE_TASK_IDS, LEVEL_ONE_TITLE, type LevelOneLobbyView, type LevelOneSessionView,
+  LEVEL_ONE_RULES_VERSION, LEVEL_ONE_TASK_IDS, LEVEL_ONE_TITLE, LEVEL_ONE_VARIANT_TWO_MODE, LEVEL_ONE_VARIANT_TWO_ID,
+  LEVEL_ONE_VARIANT_TWO_TITLE, LEVEL_ONE_VARIANT_TWO_VERSION, type LevelOneLobbyView, type LevelOneSessionView,
 } from './levelOneRules.js';
 
 interface ContentPack {
@@ -96,17 +97,19 @@ export class ShiftService {
   private readonly auditIds = new Set<string>();
   private pack: ContentPack | null = null;
   private levelOnePack: ContentPack | null = null;
+  private variantTwoPack: ContentPack | null = null;
 
   constructor(private readonly options: ShiftServiceOptions) { this.equipment = options.equipment ?? new EquipmentService(); }
 
   async init(): Promise<void> {
     await this.equipment.init();
-    const [taskFiles, methodFiles, pack, sourceFile, levelOnePack] = await Promise.all([
+    const [taskFiles, methodFiles, pack, sourceFile, levelOnePack, variantTwoPack] = await Promise.all([
       this.readTaskFiles(),
       this.readMethodProfileFiles(),
       this.readJson<ContentPack>(join(this.options.contentRoot, 'packs/core_ru_001.json')),
       this.readJson<{ sources: SourceRecord[] }>(join(this.options.contentRoot, 'sources/sources.json')),
       this.readJson<ContentPack>(join(this.options.contentRoot, 'packs/kn01_level1.json')),
+      this.readJson<ContentPack>(join(this.options.contentRoot, 'packs/kn01_first_variant_two.json')),
     ]);
 
     this.methodProfiles.clear();
@@ -126,8 +129,10 @@ export class ShiftService {
     for (const source of sourceFile.sources) this.sources.set(source.id, source);
     this.pack = pack;
     this.levelOnePack = levelOnePack;
+    this.variantTwoPack = variantTwoPack;
     this.validateContent();
     this.validateLevelOneContent();
+    this.validateVariantTwoContent();
     await this.migrateActivityPortraits();
     try {
       const log = await readFile(this.options.attemptLogPath, 'utf8');
@@ -259,6 +264,54 @@ export class ShiftService {
     };
   }
 
+  /** Parallel draft mission: independent sessions, content version and rewards. */
+  variantTwoLobby(userId: string): LevelOneLobbyView {
+    const sessions = Object.values(this.equipment.store.read().shifts)
+      .filter(shift => shift.userId === userId && shift.mode === LEVEL_ONE_VARIANT_TWO_MODE);
+    const current = sessions.find(shift => !shift.completedAt) ?? sessions.at(-1);
+    const completed = sessions.filter(shift => shift.completedAt);
+    const pack = this.requireVariantTwoPack();
+    return { levelId: LEVEL_ONE_VARIANT_TWO_ID, title: LEVEL_ONE_VARIANT_TWO_TITLE, total: pack.tasks.length,
+      help: { reference: 'free', retry: false, timer: false }, completedRuns: completed.length,
+      bestCorrect: completed.reduce((best, shift) => Math.max(best, shift.correct), 0),
+      session: current ? this.levelOneView(current) : null };
+  }
+
+  async startVariantTwo(userId: string, avatar: AvatarProfile, requestId: unknown, avatarPortrait?: AvatarPortrait): Promise<LevelOneSessionView> {
+    if (typeof requestId !== 'string' || !LEVEL_ONE_REQUEST_ID.test(requestId)) {
+      throw new ShiftError(400, 'Для начала миссии нужен идентификатор запроса', 'invalid_request_id');
+    }
+    return this.equipment.store.transaction(async draft => {
+      const sessions = Object.values(draft.shifts).filter(shift => shift.userId === userId && shift.mode === LEVEL_ONE_VARIANT_TWO_MODE);
+      const replay = sessions.find(shift => shift.levelOne?.requestIds.includes(requestId));
+      if (replay) return this.levelOneView(replay);
+      const active = sessions.find(shift => !shift.completedAt);
+      if (active) {
+        if (active.levelOne!.requestIds.length >= LEVEL_ONE_MAX_START_KEYS) throw new ShiftError(429, 'Превышено число повторных запросов начала миссии', 'level_start_limit');
+        active.levelOne!.requestIds.push(requestId);
+        return this.levelOneView(active);
+      }
+      const pack = this.requireVariantTwoPack();
+      const appearance = await this.authorizedActivityAppearance(userId, avatar, avatarPortrait);
+      const state: ShiftState = {
+        id: randomUUID(), userId, seed: randomInt(1, 0x7fffffff), taskIds: [...pack.tasks],
+        currentIndex: 0, correct: 0, unassistedCorrect: 0, createdAt: this.now(),
+        mode: LEVEL_ONE_VARIANT_TWO_MODE, contentPack: this.contentPackId(pack), contentStatus: pack.status,
+        equipment: this.equipment.snapshot(this.equipment.requireUser(draft, userId), appearance.avatar, LEVEL_ONE_VARIANT_TWO_MODE, appearance.portrait),
+        assistedTaskIds: [], references: {}, responses: {},
+        levelOne: { rulesVersion: LEVEL_ONE_VARIANT_TWO_VERSION, requestIds: [requestId], review: [] },
+      };
+      draft.shifts[state.id] = state;
+      return this.levelOneView(state);
+    });
+  }
+
+  getVariantTwo(userId: string, runId: string): LevelOneSessionView {
+    const state = this.requireLevelOne(userId, runId, this.equipment.store.read());
+    if (state.mode !== LEVEL_ONE_VARIANT_TWO_MODE) throw new ShiftError(404, 'Вариант миссии не найден', 'level_not_found');
+    return this.levelOneView(state);
+  }
+
   levelOneLobby(userId: string): LevelOneLobbyView {
     const sessions = Object.values(this.equipment.store.read().shifts)
       .filter((shift) => shift.userId === userId && shift.mode === LEVEL_ONE_MODE);
@@ -303,7 +356,9 @@ export class ShiftService {
   }
 
   getLevelOne(userId: string, runId: string): LevelOneSessionView {
-    return this.levelOneView(this.requireLevelOne(userId, runId, this.equipment.store.read()));
+    const state = this.requireLevelOne(userId, runId, this.equipment.store.read());
+    if (state.mode !== LEVEL_ONE_MODE) throw new ShiftError(404, 'Прохождение первого уровня не найдено', 'level_not_found');
+    return this.levelOneView(state);
   }
 
   async openLevelOneReference(userId: string, runId: string, instanceId: string) {
@@ -520,7 +575,7 @@ export class ShiftService {
 
   private requireLevelOne(userId: string, runId: string, draft: TrainingState): ShiftState {
     const state = this.requireShift(userId, runId, draft);
-    if (state.mode !== LEVEL_ONE_MODE || !state.levelOne) throw new ShiftError(404, 'Прохождение уровня не найдено', 'level_not_found');
+    if (![LEVEL_ONE_MODE, LEVEL_ONE_VARIANT_TWO_MODE].includes(state.mode) || !state.levelOne) throw new ShiftError(404, 'Прохождение уровня не найдено', 'level_not_found');
     return state;
   }
 
@@ -538,16 +593,34 @@ export class ShiftService {
       if (!Number.isSafeInteger(answer.choiceIndex) || !options.some((option) => option.id === answer.choiceIndex)) {
         throw new ShiftError(400, 'Выберите один из предложенных вариантов', 'invalid_answer');
       }
+    } else if (task.response.kind === 'stationPlot' || task.response.kind === 'stationBoard') {
+      const observations = task.payload?.observations as Array<{ id: string }> | undefined;
+      const slots = task.payload?.slots as Array<{ id: string }> | undefined;
+      const placements = answer.placements;
+      if (!observations?.length || !slots?.length || !placements || typeof placements !== 'object' || Array.isArray(placements)) {
+        throw new ShiftError(400, 'Нанесите все элементы на станционный планшет', 'invalid_answer');
+      }
+      const mapping = placements as Record<string, unknown>;
+      if (Object.keys(mapping).length !== observations.length
+        || observations.some(obs => !Object.hasOwn(mapping, obs.id))
+        || Object.keys(mapping).some(id => !observations.some(obs => obs.id))
+        || Object.values(mapping).some(slotId => typeof slotId !== 'string' || !slots.some(slot => slot.id === slotId))
+        || new Set(Object.values(mapping)).size !== observations.length) {
+        throw new ShiftError(400, 'Нужны уникальные позиции для каждого элемента наблюдения', 'invalid_answer');
+      }
     }
   }
 
   private levelOneView(state: ShiftState): LevelOneSessionView {
     const level = state.levelOne!;
-    if (!state.completedAt && (state.contentPack !== this.contentPackId(this.requireLevelOnePack()) || level.rulesVersion !== LEVEL_ONE_RULES_VERSION)) {
+    const alternate = state.mode === LEVEL_ONE_VARIANT_TWO_MODE;
+    const pack = alternate ? this.requireVariantTwoPack() : this.requireLevelOnePack();
+    const version = alternate ? LEVEL_ONE_VARIANT_TWO_VERSION : LEVEL_ONE_RULES_VERSION;
+    if (!state.completedAt && (state.contentPack !== this.contentPackId(pack) || level.rulesVersion !== version)) {
       throw new ShiftError(409, 'Версия первого уровня изменилась. Для продолжения нужна прежняя версия.', 'content_version_changed');
     }
     const task = state.completedAt ? null : this.buildCurrentTask(state).publicTask;
-    return { id: state.id, shiftId: state.id, levelId: LEVEL_ONE_ID, title: LEVEL_ONE_TITLE, mode: LEVEL_ONE_MODE,
+    return { id: state.id, shiftId: state.id, levelId: alternate ? LEVEL_ONE_VARIANT_TWO_ID : LEVEL_ONE_ID, title: alternate ? LEVEL_ONE_VARIANT_TWO_TITLE : LEVEL_ONE_TITLE, mode: state.mode,
       status: state.completedAt ? 'completed' : 'active', rulesVersion: level.rulesVersion,
       startedAt: state.createdAt, ...(state.completedAt ? { completedAt: state.completedAt } : {}),
       contentPack: state.contentPack, contentStatus: state.contentStatus, progress: this.progress(state),
@@ -571,6 +644,9 @@ export class ShiftService {
         state.blitz.finishReason = 'answered';
       } else if (state.mode === LEVEL_ONE_MODE && state.levelOne) {
         this.equipment.completeFirstLevel(draft, state, completedAt);
+      } else if (state.mode === LEVEL_ONE_VARIANT_TWO_MODE && state.levelOne) {
+        // Draft mission: do not award accepted achievements or affect rankings.
+        state.completedAt = completedAt;
       } else this.equipment.complete(draft, state, completedAt);
     }
     return { status: 'answered', retryAvailable: false,
@@ -701,6 +777,33 @@ export class ShiftService {
     }
   }
 
+  private validateVariantTwoContent(): void {
+    const pack = this.requireVariantTwoPack();
+    if (pack.status !== 'draft' || pack.review?.publication_allowed !== false
+      || pack.method_profile !== 'RUS_SURFACE_STATION_V1' || pack.tasks.length < 10) {
+      throw new Error('Вариант 2 обязан оставаться проверяемым учебным черновиком');
+    }
+    for (const id of pack.tasks) {
+      const definition = this.tasks.get(id);
+      if (!definition) throw new Error(`Не найдено задание варианта 2: ${id}`);
+      const built = createTaskInstance(definition, { seed: 1, instanceId: `variant-two-validation:${id}`, contentPack: this.contentPackId(pack) });
+      assertPublicTaskSafe(built.publicTask);
+      if (!['numeric', 'choice', 'stationPlot', 'stationBoard'].includes(built.publicTask.response.kind)) {
+        throw new Error(`Недопустимый вид ответа варианта 2: ${id}`);
+      }
+      const review = definition.review as { publication_allowed?: boolean } | undefined;
+      if (id.startsWith('kn01_v2_') && review?.publication_allowed === true) {
+        throw new Error(`Задание ${id} требует независимой методической приёмки`);
+      }
+      if (definition.type === 'decode' && definition.answer?.kind === 'numeric') {
+        const payload = definition.payload as { group?: string; encoded?: string } | undefined;
+        if (!payload?.group || !payload.encoded) throw new Error(`У ${id} нет группы или кодовых цифр`);
+        const decoded = decodeGroup(payload.encoded, payload.group as SupportedKn01Group, KN01_RULESET_ID);
+        if (decoded.value !== Number(definition.answer.value)) throw new Error(`Ответ ${id} расходится с кодеком`);
+      }
+    }
+  }
+
   private resolveSources(definition: TaskDefinition) {
     return (definition.sources ?? []).map((reference: { source_id: string; locator?: string }) => ({
       sourceId: reference.source_id,
@@ -716,6 +819,11 @@ export class ShiftService {
   private requirePack(): ContentPack {
     if (!this.pack) throw new ShiftError(503, 'Учебный пакет ещё не загружен', 'content_not_ready');
     return this.pack;
+  }
+
+  private requireVariantTwoPack(): ContentPack {
+    if (!this.variantTwoPack) throw new ShiftError(503, 'Вариант 2 ещё не загружен', 'content_not_ready');
+    return this.variantTwoPack;
   }
 
   private requireLevelOnePack(): ContentPack {

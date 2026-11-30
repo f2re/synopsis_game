@@ -17,6 +17,7 @@ interface Props {
   onExit: () => void;
   onOpenCharacter: () => void;
   onStartPractice: () => void;
+  onOpenVariantTwo?: () => void;
   onOpenRewards?: () => void;
 }
 interface CheckedTask { task: ShiftTask; review: LevelOneReview }
@@ -32,7 +33,7 @@ function Sources({ sources }: { sources: LevelOneReview['sources'] }) {
   return <details className="level-one-sources"><summary>Источник и правило</summary>{sources.map(source => <div className="shift-source" key={`${source.sourceId}:${source.locator}`}><strong>{source.title}</strong><span>{source.locator}</span></div>)}</details>;
 }
 
-export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice, onOpenRewards }: Props) {
+export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice, onOpenVariantTwo, onOpenRewards }: Props) {
   const [lobby, setLobby] = useState<LevelOneLobby | null>(null);
   const [session, setSession] = useState<LevelOneSession | null>(null);
   const [draft, setDraft] = useState<LevelOneDraft>({ numeric: '', choiceIndex: null });
@@ -230,6 +231,7 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
             <p>Узнайте сводку, различите группы и прочитайте знак и значение. Здесь {lobby.total} коротких заданий с объяснениями.</p>
             <div className="level-one-rules"><span><PixelIcon name="doc" size="sm" /> {lobby.total} заданий</span><span>Без таймера</span><span>Объяснение по запросу</span></div>
             <button type="button" className="shift-primary" onClick={() => void start()} disabled={Boolean(busy)}>{busy === 'starting' ? 'Получаем бланк…' : 'Начать первый уровень'}</button>
+            {onOpenVariantTwo && <button type="button" className="level-one-text-button" onClick={onOpenVariantTwo} disabled={Boolean(busy)}>Вариант 2: расшифровка, кодирование и пуансоны</button>}
             <button type="button" className="level-one-text-button" onClick={onOpenCharacter} disabled={Boolean(busy)}>Настроить персонажа</button>
             <p className="level-one-small">Можно начать с текущим образом. Ответы и результат сохраняются в вашем профиле.</p>
           </section>}
@@ -264,7 +266,7 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
             <dl className="level-one-stats"><div><dt>Верно</dt><dd>{session.progress.correct} / {session.progress.total}</dd></div><div><dt>Самостоятельно</dt><dd>{session.unassistedCorrect}</dd></div><div><dt>С объяснением</dt><dd>{session.assistedTasks}</dd></div></dl>
             <RewardGrants rewards={session.rewardsGranted} onOpenRewards={onOpenRewards} />
             <p>{firstIssue ? `Начните повторение с вопроса: «${firstIssue.question}»` : session.assistedTasks > 0 ? 'Попробуйте пройти бланк ещё раз самостоятельно.' : 'Все ответы верны и даны самостоятельно. Можно перейти к учебной смене.'}</p>
-            <div className="level-one-actions"><button type="button" className="shift-primary" onClick={() => void start()} disabled={Boolean(busy)}>{busy === 'starting' ? 'Получаем бланк…' : 'Пройти уровень ещё раз'}</button><button type="button" className="secondary-button" onClick={onExit} disabled={Boolean(busy)}>На станцию</button><button type="button" className="level-one-text-button" onClick={onStartPractice} disabled={Boolean(busy)}>Открыть учебную смену</button><button type="button" className="level-one-text-button" onClick={onOpenCharacter} disabled={Boolean(busy)}>Настроить персонажа</button></div>
+            <div className="level-one-actions"><button type="button" className="shift-primary" onClick={() => void start()} disabled={Boolean(busy)}>{busy === 'starting' ? 'Получаем бланк…' : 'Пройти уровень ещё раз'}</button><button type="button" className="secondary-button" onClick={onExit} disabled={Boolean(busy)}>На станцию</button><button type="button" className="level-one-text-button" onClick={onStartPractice} disabled={Boolean(busy)}>Открыть учебную смену</button>{onOpenVariantTwo && <button type="button" className="level-one-text-button" onClick={onOpenVariantTwo} disabled={Boolean(busy)}>Пройти второй вариант</button><button type="button" className="level-one-text-button" onClick={onOpenCharacter} disabled={Boolean(busy)}>Настроить персонажа</button></div>
           </section>}
           {session && session.review.length > 0 && !checked && <section className="level-one-journal" aria-labelledby="level-one-journal-title"><h2 id="level-one-journal-title">Разбор бланка</h2><p>Проверенные ответы этого прохождения.</p>{session.review.map((item, index) => <details key={item.instanceId}><summary><span>{index + 1}. {item.question}</span><b>{item.correct ? 'Верно' : 'Разбор'}</b></summary><p>{item.explanation}</p>{!item.correct && <p>Правильный ответ: {levelOneCorrectAnswer(item.correctAnswer)}</p>}{item.assisted && <p className="level-one-small">Объяснение было открыто до ответа.</p>}<Sources sources={item.sources} /></details>)}</section>}
           <details className="shift-desk-note level-one-note"><summary>Записка Полины</summary><blockquote><p>{SHIFT_HANDOVER_NOTE.text}</p><cite>{SHIFT_HANDOVER_NOTE.author}</cite></blockquote></details>

@@ -23,6 +23,7 @@ const Codebook = lazy(() => import('./features/codebook/Codebook').then((module)
 const BlitzWorkspace = lazy(() => import('./features/shift/BlitzWorkspace').then((module) => ({ default: module.BlitzWorkspace })));
 const SeamlessShiftFlow = lazy(() => import('./features/shift/SeamlessShiftFlow').then((module) => ({ default: module.SeamlessShiftFlow })));
 const LevelOneScreen = lazy(() => import('./features/levelOne/LevelOneScreen').then((module) => ({ default: module.LevelOneScreen })));
+const VariantTwoScreen = lazy(() => import('./features/levelOne/VariantTwoScreen').then((module) => ({ default: module.VariantTwoScreen })));
 const RewardsScreen = lazy(() => import('./features/rewards/RewardsScreen').then((module) => ({ default: module.RewardsScreen })));
 
 function currentLocation(): string { return window.location.pathname + window.location.search; }
@@ -179,7 +180,7 @@ export function App() {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : user?.roles.includes('admin')
       ? <AdminScreen currentUser={user} onBack={() => navigate('/')} />
       : <AdminLoginScreen currentUser={user} onLogin={(adminUser) => { setUser(adminUser); navigate('/admin', true); }} onBack={() => navigate('/')} />;
-  } else if (path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/rewards') {
+  } else if (path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/level-one-v2' || path === '/rewards') {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : !user
       ? <LoginScreen onLogin={(profile) => { setUser(profile); setSessionNotice(''); }} onClose={() => navigate('/')} sessionNotice={sessionNotice} />
       : path === '/profile/avatar'
@@ -194,7 +195,11 @@ export function App() {
         : path === '/level-one'
           ? user.roles.includes('display')
             ? <main className="station-page"><PixelCard variant="dialog"><h1>Профиль большого экрана</h1><p>Для первого уровня нужен учебный профиль. Этот сеанс предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button><button type="button" className="station-back" onClick={requestExit}>Выйти из профиля</button></PixelCard></main>
-            : <LevelOneScreen key={user.id} user={user} onExit={() => navigate('/')} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={() => navigate('/rewards')} />
+            : <LevelOneScreen key={user.id} user={user} onExit={() => navigate('/')} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenVariantTwo={() => navigate('/level-one-v2')} onOpenRewards={() => navigate('/rewards')} />
+        : path === '/level-one-v2'
+          ? user.roles.includes('display')
+            ? <main className="station-page"><PixelCard variant="dialog"><h1>Нужен учебный профиль</h1><p>Этот профиль предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/')}>На станцию</button></PixelCard></main>
+            : <VariantTwoScreen key={user.id} user={user} onExit={() => navigate('/')} />
         : path === '/blitz'
           ? <BlitzWorkspace key={user.id} user={user} onExit={() => navigate('/')} onStartPractice={() => navigate('/shift')} />
           : <SeamlessShiftFlow key={user.id} onExit={() => navigate('/')} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={() => navigate('/rewards')} />;
@@ -212,7 +217,7 @@ export function App() {
   />;
   else screen = <main className="station-page station-exit"><section className="station-exit__card"><h1>Такой страницы пока нет</h1><p>Вернитесь на станцию: там доступны занятия, библиотека и помощь.</p><button type="button" className="station-back" onClick={() => navigate('/', true)}>На станцию</button></section></main>;
 
-  const focusKey = ['/shift', '/blitz', '/level-one', '/profile/avatar', '/rewards', '/admin'].includes(path) ? `${path}:${booting}:${user?.id ?? 'guest'}` : path;
+  const focusKey = ['/shift', '/blitz', '/level-one', '/level-one-v2', '/profile/avatar', '/rewards', '/admin'].includes(path) ? `${path}:${booting}:${user?.id ?? 'guest'}` : path;
   const stationWorld = path === '/' || path === '/campus';
   const routeContent = <><RouteHeadingFocus key={focusKey} />{screen}</>;
   return <AtmosphereProvider surface={exiting ? 'silent' : screenSurface(path)}>
