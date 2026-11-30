@@ -162,14 +162,14 @@
     {
       "id": "kn01_v2_decode_tendency",
       "topic": "kn01",
-      "type": "decode",
+      "type": "numeric",
       "difficulty": 2,
       "method_profile": "RUS_SURFACE_STATION_V1",
       "data_origin": "synthetic_drill",
       "skills": [
         "kn01_tendency_decode"
       ],
-      "question": "На сколько гПа повысилось давление за три часа? Группа 52004.",
+      "question": "По группе 52004 определите повышение давления за последние 3 часа (в гПа).",
       "payload": {
         "group": "5appp",
         "encoded": "52004"
