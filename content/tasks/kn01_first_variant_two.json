@@ -1,0 +1,664 @@
+{
+  "version": "0.1.0",
+  "description": "Учебная Миссия 1, вариант 2: единственный согласованный искусственный срок наблюдения. Дешифровка/кодирование и пуансоны. Для независимой приёмки.",
+  "tasks": [
+    {
+      "id": "kn01_v2_decode_t",
+      "topic": "kn01",
+      "type": "decode",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_temperature_decode"
+      ],
+      "question": "Дешифрируйте температуру воздуха из группы 11046.",
+      "payload": {
+        "group": "1snTTT",
+        "encoded": "11046"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": -4.6,
+        "unit": "°C",
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 1snTTT; кодовая таблица знака sn"
+        }
+      ],
+      "explanation": "1 — группа температуры; sn=1 — отрицательное значение; 046 — 4,6 °C. Итого −4,6 °C.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_decode_td",
+      "topic": "kn01",
+      "type": "decode",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_dewpoint_decode",
+        "observation_qc_t_td"
+      ],
+      "question": "Дешифрируйте точку росы из группы 21062.",
+      "payload": {
+        "group": "2snTdTdTd",
+        "encoded": "21062"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": -6.2,
+        "unit": "°C",
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 2snTdTdTd"
+        }
+      ],
+      "explanation": "2 — группа точки росы; sn=1; 062 — 6,2 °C. Итого −6,2 °C. Td не превышает T (−6,2 ≤ −4,6).",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_decode_station_p",
+      "topic": "kn01",
+      "type": "decode",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_station_pressure_decode"
+      ],
+      "question": "Определите давление на уровне станции из группы 30013.",
+      "payload": {
+        "group": "3PoPoPoPo",
+        "encoded": "30013"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": 1001.3,
+        "unit": "гПа",
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 3PoPoPoPo (станционное давление)"
+        }
+      ],
+      "explanation": "3 обозначает давление на высоте станции; 0013 — младшие разряды 1001,3 гПа в этом учебном примере.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_decode_sea_p",
+      "topic": "kn01",
+      "type": "decode",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_sea_pressure_decode"
+      ],
+      "question": "Определите давление, приведённое к уровню моря, из группы 40108.",
+      "payload": {
+        "group": "4PPPP",
+        "encoded": "40108"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": 1010.8,
+        "unit": "гПа",
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 4PPPP"
+        }
+      ],
+      "explanation": "4PPPP передаёт давление на уровне моря в десятых долях гПа с опущенной тысячей: 0108 → 1010,8 гПа.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_decode_tendency",
+      "topic": "kn01",
+      "type": "decode",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_tendency_decode"
+      ],
+      "question": "На сколько гПа повысилось давление за три часа? Группа 52004.",
+      "payload": {
+        "group": "5appp",
+        "encoded": "52004"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": 0.4,
+        "unit": "гПа",
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 5appp; таблица 0200"
+        }
+      ],
+      "explanation": "В 5appp цифра a=2 означает повышение давления, ppp=004 — величину изменения 0,4 гПа за 3 ч.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_encode_t",
+      "topic": "kn01",
+      "type": "numeric",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_temperature_encode"
+      ],
+      "question": "Закодируйте температуру −4,6 °C в группе 1snTTT. Введите пять цифр без пробелов.",
+      "payload": {
+        "group": "1snTTT",
+        "prompt": "T = −4,6 °C → 1snTTT"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": 11046,
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 1snTTT"
+        }
+      ],
+      "explanation": "Для T=−4,6 °C: опознаватель 1, sn=1, модуль 046. Получается 11046.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_encode_td",
+      "topic": "kn01",
+      "type": "numeric",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_dewpoint_encode"
+      ],
+      "question": "Закодируйте точку росы −6,2 °C в группе 2snTdTdTd. Введите пять цифр без пробелов.",
+      "payload": {
+        "group": "2snTdTdTd",
+        "prompt": "Td = −6,2 °C → 2snTdTdTd"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": 21062,
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 2snTdTdTd"
+        }
+      ],
+      "explanation": "Для Td=−6,2 °C: 2 — тип группы, 1 — знак минус, 062 — десятые доли. Получается 21062.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_encode_station_p",
+      "topic": "kn01",
+      "type": "numeric",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_station_pressure_encode"
+      ],
+      "question": "Закодируйте станционное давление 1001,3 гПа в группе 3PoPoPoPo. Введите пять цифр.",
+      "payload": {
+        "group": "3PoPoPoPo",
+        "prompt": "P станции = 1001,3 гПа"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": 30013,
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 3PoPoPoPo"
+        }
+      ],
+      "explanation": "При записи станционного давления тысячный разряд опускается: 1001,3 → 0013. Добавляем опознаватель 3: 30013.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_encode_sea_p",
+      "topic": "kn01",
+      "type": "numeric",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_sea_pressure_encode"
+      ],
+      "question": "Закодируйте давление на уровне моря 1010,8 гПа в группе 4PPPP. Введите пять цифр.",
+      "payload": {
+        "group": "4PPPP",
+        "prompt": "P моря = 1010,8 гПа"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": 40108,
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа 4PPPP"
+        }
+      ],
+      "explanation": "Для приведённого давления 1010,8 гПа пишем 0108 и опознаватель 4: 40108. Не путайте давление станции с давлением на уровне моря.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_encode_wind",
+      "topic": "kn01",
+      "type": "numeric",
+      "difficulty": 2,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "kn01_cloud_and_wind_encode"
+      ],
+      "question": "Закодируйте Nddff: общая облачность N=6, ветер с запада (270°), 8 м/с; iw=1. Введите пять цифр.",
+      "payload": {
+        "group": "Nddff",
+        "prompt": "N=6, dd=270°, ff=8 м/с (iw=1)"
+      },
+      "answer": {
+        "kind": "numeric",
+        "value": 62708,
+        "tolerance": 0
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группа Nddff, таблицы 0877 и 2700"
+        }
+      ],
+      "explanation": "Для этой учебной группы N=6, dd=27 (ветер ОТ 270°), ff=08 м/с. Получается 62708. Код N не заменяйте прямо процентом облачности.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_plot_station",
+      "topic": "kn01",
+      "type": "stationPlot",
+      "difficulty": 3,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "station_plot_temperature",
+        "station_plot_dewpoint",
+        "station_plot_pressure",
+        "station_plot_wind"
+      ],
+      "question": "Постройте пуансон станции 26063 по расшифрованным данным: T, Td, давление моря и ветер.",
+      "payload": {
+        "profile": "RUS_SURFACE_STATION_V1",
+        "canvas": {
+          "width": 1000,
+          "height": 1000
+        },
+        "station": {
+          "id": "TRAIN-26063",
+          "name": "26063 — учебный пример"
+        },
+        "observations": [
+          {
+            "id": "obs_t",
+            "label": "T — температура",
+            "value": "−4,6 °C",
+            "display": "−4,6"
+          },
+          {
+            "id": "obs_td",
+            "label": "Td — точка росы",
+            "value": "−6,2 °C",
+            "display": "−6,2"
+          },
+          {
+            "id": "obs_p",
+            "label": "P — давление моря",
+            "value": "1010,8 гПа",
+            "display": "108"
+          },
+          {
+            "id": "obs_wind",
+            "label": "Ветер",
+            "value": "270°, 8 м/с",
+            "wind": {
+              "directionDeg": 270,
+              "speedMs": 8
+            }
+          }
+        ],
+        "slots": [
+          {
+            "id": "slot_nw",
+            "x": 300,
+            "y": 300,
+            "kind": "text"
+          },
+          {
+            "id": "slot_sw",
+            "x": 300,
+            "y": 700,
+            "kind": "text"
+          },
+          {
+            "id": "slot_ne",
+            "x": 700,
+            "y": 300,
+            "kind": "text"
+          },
+          {
+            "id": "slot_center",
+            "x": 500,
+            "y": 500,
+            "kind": "wind"
+          }
+        ]
+      },
+      "answer": {
+        "kind": "station_plot",
+        "placements": {
+          "obs_t": "slot_nw",
+          "obs_td": "slot_sw",
+          "obs_p": "slot_ne",
+          "obs_wind": "slot_center"
+        }
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группы Nddff, 1snTTT, 2snTdTdTd, 3PoPoPoPo, 4PPPP"
+        },
+        {
+          "source_id": "WMO_485_2024_RU",
+          "locator": "п. 2.1.8.4.2: нанесение данных на приземную карту (проверить по профильному стандарту пуансона)"
+        }
+      ],
+      "explanation": "Температура — слева сверху; точка росы — слева снизу; давление моря справа сверху пишут сокращённо 108; знак ветра направлен в сторону, откуда дует ветер.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    },
+    {
+      "id": "kn01_v2_plot_board",
+      "topic": "kn01",
+      "type": "stationBoard",
+      "difficulty": 3,
+      "method_profile": "RUS_SURFACE_STATION_V1",
+      "data_origin": "synthetic_drill",
+      "skills": [
+        "station_board",
+        "station_plot_temperature",
+        "station_plot_dewpoint"
+      ],
+      "question": "Постройте три пуансона: нанесите T и Td на планшет каждой учебной станции.",
+      "payload": {
+        "profile": "RUS_SURFACE_STATION_V1",
+        "canvas": {
+          "width": 1000,
+          "height": 1000
+        },
+        "stations": [
+          {
+            "id": "a",
+            "name": "А · 26063 (учебная)",
+            "x": 230,
+            "y": 280
+          },
+          {
+            "id": "b",
+            "name": "Б · условная",
+            "x": 510,
+            "y": 560
+          },
+          {
+            "id": "c",
+            "name": "В · условная",
+            "x": 790,
+            "y": 300
+          }
+        ],
+        "observations": [
+          {
+            "id": "a_t",
+            "stationId": "a",
+            "label": "А · T",
+            "value": "−4,6 °C",
+            "display": "−4,6"
+          },
+          {
+            "id": "a_td",
+            "stationId": "a",
+            "label": "А · Td",
+            "value": "−6,2 °C",
+            "display": "−6,2"
+          },
+          {
+            "id": "b_t",
+            "stationId": "b",
+            "label": "Б · T",
+            "value": "−3,2 °C",
+            "display": "−3,2"
+          },
+          {
+            "id": "b_td",
+            "stationId": "b",
+            "label": "Б · Td",
+            "value": "−5,0 °C",
+            "display": "−5,0"
+          },
+          {
+            "id": "c_t",
+            "stationId": "c",
+            "label": "В · T",
+            "value": "−7,0 °C",
+            "display": "−7,0"
+          },
+          {
+            "id": "c_td",
+            "stationId": "c",
+            "label": "В · Td",
+            "value": "−9,1 °C",
+            "display": "−9,1"
+          }
+        ],
+        "slots": [
+          {
+            "id": "a_nw",
+            "stationId": "a",
+            "x": 155,
+            "y": 220,
+            "kind": "text"
+          },
+          {
+            "id": "a_sw",
+            "stationId": "a",
+            "x": 155,
+            "y": 340,
+            "kind": "text"
+          },
+          {
+            "id": "b_nw",
+            "stationId": "b",
+            "x": 435,
+            "y": 500,
+            "kind": "text"
+          },
+          {
+            "id": "b_sw",
+            "stationId": "b",
+            "x": 435,
+            "y": 620,
+            "kind": "text"
+          },
+          {
+            "id": "c_nw",
+            "stationId": "c",
+            "x": 715,
+            "y": 240,
+            "kind": "text"
+          },
+          {
+            "id": "c_sw",
+            "stationId": "c",
+            "x": 715,
+            "y": 360,
+            "kind": "text"
+          }
+        ]
+      },
+      "answer": {
+        "kind": "station_board",
+        "placements": {
+          "a_t": "a_nw",
+          "a_td": "a_sw",
+          "b_t": "b_nw",
+          "b_td": "b_sw",
+          "c_t": "c_nw",
+          "c_td": "c_sw"
+        }
+      },
+      "sources": [
+        {
+          "source_id": "ROSHYDROMET_KN01_2013",
+          "locator": "раздел 1, группы Nddff, 1snTTT, 2snTdTdTd, 3PoPoPoPo, 4PPPP"
+        },
+        {
+          "source_id": "WMO_485_2024_RU",
+          "locator": "п. 2.1.8.4.2: нанесение данных на приземную карту (проверить по профильному стандарту пуансона)"
+        }
+      ],
+      "explanation": "На каждой станции T пишется слева сверху, Td — слева снизу. Сопоставьте значения одной станции за один срок; во всех трёх примерах Td≤T.",
+      "principle_tags": [
+        "kn01_code",
+        "first_mission_v2",
+        "synthetic_training"
+      ],
+      "review": {
+        "source_checked": true,
+        "method_reviewed": false,
+        "publication_allowed": false
+      }
+    }
+  ]
+}
