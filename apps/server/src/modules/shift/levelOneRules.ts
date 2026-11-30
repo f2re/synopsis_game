@@ -4,6 +4,11 @@ import type { RewardGrant } from '../equipment/rewardCatalog.js';
 
 /** A short first playable episode; independent from the planned C1–C5 qualification. */
 export const LEVEL_ONE_MODE = 'level-one';
+/** Independent draft training variant; the accepted first mission remains unchanged. */
+export const LEVEL_ONE_VARIANT_TWO_MODE = 'level-one-v2';
+export const LEVEL_ONE_VARIANT_TWO_ID = 'first-codepost-v2';
+export const LEVEL_ONE_VARIANT_TWO_TITLE = 'Первый бланк · вариант 2: КН-01 и пуансоны';
+export const LEVEL_ONE_VARIANT_TWO_VERSION = 'level-one-v2-draft-1';
 export const LEVEL_ONE_ID = 'first-codepost';
 export const LEVEL_ONE_TITLE = 'Первый бланк: температура и точка росы';
 export const LEVEL_ONE_RULES_VERSION = 'level-one-v1';
@@ -42,9 +47,9 @@ export interface LevelOneState {
 export interface LevelOneSessionView {
   id: string;
   shiftId: string;
-  levelId: typeof LEVEL_ONE_ID;
-  title: typeof LEVEL_ONE_TITLE;
-  mode: typeof LEVEL_ONE_MODE;
+  levelId: string;
+  title: string;
+  mode: string;
   status: 'active' | 'completed';
   rulesVersion: string;
   startedAt: string;
@@ -62,8 +67,8 @@ export interface LevelOneSessionView {
 }
 
 export interface LevelOneLobbyView {
-  levelId: typeof LEVEL_ONE_ID;
-  title: typeof LEVEL_ONE_TITLE;
+  levelId: string;
+  title: string;
   total: number;
   help: { reference: 'free'; retry: false; timer: false };
   completedRuns: number;
