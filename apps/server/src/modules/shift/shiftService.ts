@@ -356,7 +356,9 @@ export class ShiftService {
   }
 
   getLevelOne(userId: string, runId: string): LevelOneSessionView {
-    return this.levelOneView(this.requireLevelOne(userId, runId, this.equipment.store.read()));
+    const state = this.requireLevelOne(userId, runId, this.equipment.store.read());
+    if (state.mode !== LEVEL_ONE_MODE) throw new ShiftError(404, 'Прохождение первого уровня не найдено', 'level_not_found');
+    return this.levelOneView(state);
   }
 
   async openLevelOneReference(userId: string, runId: string, instanceId: string) {
