@@ -1,0 +1,8 @@
+.variant-two-shell .level-one-desk { width: min(940px, calc(100% - 48px)); }
+.variant-two-shell .variant-two-warning { margin: 0; padding: 10px 14px; color: #e8d7a8; background: #102f36ed; border-left: 3px solid #dcb875; font-size: 13px; line-height: 1.55; }
+.variant-two-shell .variant-two-telegram { padding: 16px; overflow-wrap: anywhere; font: 18px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; color: #173a40; background: #f0ead9; border: 2px solid #b5a27e; }
+.variant-two-shell .variant-two-stage { color: #e8c989; font-weight: 600; }
+.variant-two-shell .variant-two-task .station-plot-workspace,
+.variant-two-shell .variant-two-task .station-board-workspace { margin: 14px 0; }
+.variant-two-shell .level-one-card { overflow: visible; }
+@media (max-width: 700px) { .variant-two-shell .level-one-desk { width: calc(100% - 32px); margin-right: 16px; } }
