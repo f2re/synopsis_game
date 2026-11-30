@@ -195,7 +195,7 @@ export function App() {
         : path === '/level-one'
           ? user.roles.includes('display')
             ? <main className="station-page"><PixelCard variant="dialog"><h1>Профиль большого экрана</h1><p>Для первого уровня нужен учебный профиль. Этот сеанс предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button><button type="button" className="station-back" onClick={requestExit}>Выйти из профиля</button></PixelCard></main>
-            : <LevelOneScreen key={user.id} user={user} onExit={() => navigate('/')} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={() => navigate('/rewards')} />
+            : <LevelOneScreen key={user.id} user={user} onExit={() => navigate('/')} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenVariantTwo={() => navigate('/level-one-v2')} onOpenRewards={() => navigate('/rewards')} />
         : path === '/level-one-v2'
           ? user.roles.includes('display')
             ? <main className="station-page"><PixelCard variant="dialog"><h1>Нужен учебный профиль</h1><p>Этот профиль предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/')}>На станцию</button></PixelCard></main>
