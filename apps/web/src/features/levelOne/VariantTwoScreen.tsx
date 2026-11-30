@@ -12,7 +12,7 @@ interface Props { user: SessionUser; onExit: () => void }
 type Checked = { task: ShiftTask; review: LevelOneReview };
 
 function Stage({ index }: { index: number }) {
-  const name = index <= 5 ? 'Дешифровка' : index <= 10 ? 'Кодирование' : 'Построение пуансона';
+  const name = index <= 6 ? 'Дешифровка' : index <= 11 ? 'Кодирование' : 'Построение пуансона';
   return <span className="variant-two-stage">{name}</span>;
 }
 
@@ -139,8 +139,8 @@ export function VariantTwoScreen({ user, onExit }: Props) {
         {kind === 'numeric' && <p className="level-one-small">Для кодирования введите все пять цифр без пробелов; для дешифровки — физическое значение в указанных единицах.</p>}
         <form onSubmit={submit} aria-label="Ответ на задание">
           {kind === 'numeric' && <div className="level-one-number">
-            <label htmlFor="variant-two-value">{task.type === 'decode' ? 'Расшифрованное значение' : 'Кодовая группа из пяти цифр'}</label>
-            <div><input id="variant-two-value" type="text" inputMode={task.type === 'decode' ? 'decimal' : 'numeric'}
+            <label htmlFor="variant-two-value">{task.definitionId.startsWith('kn01_v2_encode_') ? 'Кодовая группа из пяти цифр' : 'Расшифрованное значение'}</label>
+            <div><input id="variant-two-value" type="text" inputMode={task.definitionId.startsWith('kn01_v2_encode_') ? 'numeric' : 'decimal'}
               value={numeric} disabled={Boolean(checked || busy)} onChange={event => setNumeric(event.target.value)} />
               {task.response.unit && <span>{task.response.unit}</span>}</div>
           </div>}
