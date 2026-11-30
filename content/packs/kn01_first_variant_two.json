@@ -1,0 +1,31 @@
+{
+  "id": "kn01_first_variant_two",
+  "version": "0.1.0",
+  "level_id": "kn01_first_variant_two",
+  "title": "Миссия 1 · Вариант 2: расшифровка, кодирование и пуансоны",
+  "method_profile": "RUS_SURFACE_STATION_V1",
+  "source_id": "ROSHYDROMET_KN01_2013",
+  "status": "draft",
+  "description": "Отдельный учебный сценарий с согласованным синтетическим наблюдением, кодированием групп КН-01 и интерактивным станционным нанесением. Не является нормативно принятой экзаменационной проверкой.",
+  "tasks": [
+    "tmpl_c1_aaxx_header",
+    "kn01_v2_decode_t",
+    "kn01_v2_decode_td",
+    "kn01_v2_decode_station_p",
+    "kn01_v2_decode_sea_p",
+    "kn01_v2_decode_tendency",
+    "kn01_v2_encode_t",
+    "kn01_v2_encode_td",
+    "kn01_v2_encode_station_p",
+    "kn01_v2_encode_sea_p",
+    "kn01_v2_encode_wind",
+    "kn01_v2_plot_station",
+    "kn01_v2_plot_board"
+  ],
+  "review": {
+    "source_check": "pending",
+    "methodical": "pending",
+    "independent_verification": "pending",
+    "publication_allowed": false
+  }
+}
