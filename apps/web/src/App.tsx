@@ -23,6 +23,7 @@ const Codebook = lazy(() => import('./features/codebook/Codebook').then((module)
 const BlitzWorkspace = lazy(() => import('./features/shift/BlitzWorkspace').then((module) => ({ default: module.BlitzWorkspace })));
 const SeamlessShiftFlow = lazy(() => import('./features/shift/SeamlessShiftFlow').then((module) => ({ default: module.SeamlessShiftFlow })));
 const LevelOneScreen = lazy(() => import('./features/levelOne/LevelOneScreen').then((module) => ({ default: module.LevelOneScreen })));
+const VariantTwoScreen = lazy(() => import('./features/levelOne/VariantTwoScreen').then((module) => ({ default: module.VariantTwoScreen })));
 const RewardsScreen = lazy(() => import('./features/rewards/RewardsScreen').then((module) => ({ default: module.RewardsScreen })));
 
 function currentLocation(): string { return window.location.pathname + window.location.search; }
