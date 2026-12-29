@@ -7,8 +7,7 @@
   color: #f3ecd8;
   font: 16px/1.45 var(--font-pixel-ui);
 }
-.workroom-screen.shift-shell,
-.workroom-screen.shift-lore-shell { background: #0c2a33; }
+.workroom-screen.shift-shell { background: #0c2a33; }
 .workroom-screen--map { --workroom-desk-width: 940px; }
 .workroom-backdrop.station-room-art--scene {
   position: fixed;
@@ -91,12 +90,6 @@
 .workroom-screen .shift-options button { font-size: 16px; line-height: 1.45; }
 .workroom-screen > .shift-loading { margin: 0 24px 0 auto; padding: 26px; position: relative; top: 24vh; border: 4px solid #6b4935; background: #102f36f5; }
 
-.workroom-screen.shift-lore-shell { display: flex; justify-content: flex-end; align-items: center; padding: 32px 24px; }
-.workroom-screen--handover > .shift-lore-card { width: min(640px, 100%); padding: 28px; background: #102e35f7; border: 4px solid #6b4935; }
-.workroom-screen--handover .shift-lore-card h1 { font-size: 32px; line-height: 1.35; }
-.workroom-screen--handover :is(.shift-lore-eyebrow, .shift-term-strip) { font-size: 14px; letter-spacing: 0; }
-.shift-debrief-overlay:has(.workroom-backdrop) { isolation: isolate; backdrop-filter: none; background: #0c2a33; }
-.shift-debrief-overlay:has(.workroom-backdrop) > .shift-debrief-card { position: relative; margin-right: 0; margin-left: auto; background: #102e35f7; border: 4px solid #6b4935; }
 
 .workroom-screen.blitz-shell > .blitz-topbar { grid-template-columns: minmax(0, 1fr) auto; }
 .workroom-screen.blitz-shell > .blitz-topbar.is-active { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -126,16 +119,11 @@
   .workroom-screen .shift-card h1 { font-size: 24px; }
   .workroom-screen .shift-equipment > p { display: none; }
   .workroom-screen .shift-equipment__identity { flex-basis: auto; }
-  .workroom-screen.shift-lore-shell { padding: 180px 12px 24px; align-items: flex-start; }
-  .workroom-screen--handover > .shift-lore-card { padding: 20px; }
-  .workroom-screen--handover .shift-lore-card h1 { font-size: 28px; }
   .workroom-screen .blitz-card { padding: 20px 16px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .workroom-screen > :is(.shift-equipment, .blitz-layout) { margin-top: 16px; }
   .workroom-screen > :is(.shift-topbar, .shift-equipment, .shift-resumed, .shift-stage, .blitz-layout) { width: min(700px, calc(100% - 64px)); margin-right: 16px; margin-left: auto; }
-  .workroom-screen.shift-lore-shell { padding-top: 20px; }
-  .workroom-screen--handover > .shift-lore-card { width: min(620px, calc(100% - 40px)); }
 }
 @media (forced-colors: active) {
   .workroom-backdrop { display: none; }

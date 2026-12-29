@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { PixelScrollArea } from '../ui/PixelScrollArea';
 import { stationPositionLabel } from './stationPositionLabel';
 import type {
@@ -56,10 +56,22 @@ function revealFocusedPosition(target: SVGGElement) {
 
 export function StationBoardTask({ payload, placements, onChange, disabled = false, results }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(payload.observations[0]?.id ?? null);
-  const selected = useMemo(
-    () => payload.observations.find((observation) => observation.id === selectedId) ?? null,
-    [payload.observations, selectedId],
-  );
+  const selectedIndex = payload.observations.findIndex(item => item.id === selectedId);
+  const selected = payload.observations[selectedIndex];
+  const nextButton = useRef<HTMLButtonElement>(null);
+
+  function cycle(direction: -1 | 1) {
+    const count = payload.observations.length;
+    setSelectedId(payload.observations[(selectedIndex + direction + count) % count].id);
+  }
+
+  function clearSelected() {
+    if (!selected || disabled) return;
+    const next = { ...placements };
+    delete next[selected.id];
+    onChange(next);
+    nextButton.current?.focus({ preventScroll: true });
+  }
 
   function assign(slotId: string) {
     if (disabled || !selected) return;
@@ -77,20 +89,18 @@ export function StationBoardTask({ payload, placements, onChange, disabled = fal
   return (
     <div className={`station-board-workspace ${dense ? 'is-dense' : ''}`}>
       <div className="station-board-toolbar">
-        <div>
-          <span>Наблюдения · {payload.stations.length} станций</span>
-          <strong>Размещено {placed}/{payload.observations.length}</strong>
-        </div>
-        <p>Выберите значение и укажите его позицию около нужной станции.</p>
+        <strong role="status">Размещено {placed}/{payload.observations.length}</strong>
+        {!disabled && <p>Выберите значение и нажмите на позицию рядом со станцией. Карту можно прокручивать.</p>}
       </div>
 
-      <div className="station-board-observations" aria-label={`Наблюдения ${payload.stations.length} станций`}>
+      <div className="station-board-observations" role="group" aria-label="Наблюдения по станциям">
         {payload.observations.map((observation) => (
           <button
             key={observation.id}
             type="button"
             className={`${selectedId === observation.id ? 'is-selected' : ''} ${placements[observation.id] ? 'is-placed' : ''}`}
             disabled={disabled}
+            aria-label={`${observation.label} · ${observation.value}${placements[observation.id] ? ', размещено' : ''}`}
             aria-pressed={selectedId === observation.id}
             onClick={() => setSelectedId(observation.id)}
           >
@@ -101,7 +111,12 @@ export function StationBoardTask({ payload, placements, onChange, disabled = fal
       </div>
 
       {!disabled && selected && (
-        <div className="station-board-selected">Выбрано: <strong>{selected.label}</strong> — {selected.value}</div>
+        <div className="station-board-selected" role="group" aria-label="Выбор наблюдения">
+          <button type="button" onClick={() => cycle(-1)} aria-label="Предыдущее наблюдение">←</button>
+          <span aria-live="polite" aria-atomic="true"><strong>{selected.label}</strong> {selected.value}</span>
+          <button type="button" ref={nextButton} onClick={() => cycle(1)} aria-label="Следующее наблюдение">→</button>
+          <button type="button" onClick={clearSelected} aria-label="Снять выбранное наблюдение" disabled={!placements[selected.id]}>Снять</button>
+        </div>
       )}
       <PixelScrollArea label="Карта наблюдений" className="station-board-map" orientation="both">
       <svg role="group" className="station-board-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" aria-label="Учебный метеорологический планшон">
@@ -145,8 +160,6 @@ export function StationBoardTask({ payload, placements, onChange, disabled = fal
         })}
       </svg>
       </PixelScrollArea>
-
-
     </div>
   );
 }

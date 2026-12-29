@@ -347,3 +347,43 @@ test('повреждённый сохранённый таймер не восс
     await assert.rejects(f.create(), /Повреждён сохранённый блиц/);
   } finally { await f.dispose(); }
 });
+
+test('журнал отделяет текущую смену, разбор и блиц разных учеников без запуска или продления раунда', async () => {
+  const f = await fixture();
+  try {
+    const user = 'student-one';
+    const blank = { active: null, latest: null, blitzEligible: false, blitz: null };
+    assert.deepEqual(f.service.practiceOverview(user), blank);
+    const first = await f.service.startShift(user);
+    assert.deepEqual(first.review, []);
+    assert.deepEqual(f.service.practiceOverview(user).active, first.progress);
+    const { nextTask } = await f.service.submitAnswer(user, first.shiftId, first.task.instanceId, answerFor(first.task));
+    const resumed = await f.service.startShift(user);
+    assert.equal(resumed.review.length, 1);
+    assert.equal(resumed.review[0].question, first.task.question);
+    assert.equal(resumed.task.instanceId, nextTask!.instanceId);
+    assert.ok(!JSON.stringify(resumed.review).includes(nextTask!.instanceId));
+    await f.qualify();
+    const view = f.service.practiceOverview(user);
+    const result = f.service.getResult(user, first.shiftId);
+    assert.equal(view.active, null);
+    assert.equal(view.blitzEligible, true);
+    assert.deepEqual(view.latest, { shiftId: first.shiftId, correct: result.correct, total: 10 });
+    assert.deepEqual(result.review.map(item => item.answered), [1,2,3,4,5,6,7,8,9,10]);
+    assert.doesNotMatch(JSON.stringify(result.review), /correctAnswer|nextTask|fingerprint|avatarPortrait|validationContext/);
+    const another = await f.service.startShift(user);
+    assert.notEqual(another.shiftId, first.shiftId);
+    assert.deepEqual(f.service.practiceOverview(user).latest, view.latest);
+    assert.deepEqual(f.service.getResult(user, first.shiftId), result);
+    assert.throws(() => f.service.getResult('student-two', first.shiftId), { status: 404 });
+    assert.deepEqual(f.service.practiceOverview('student-two'), blank);
+    const round = await f.service.startBlitz(user, DEFAULT_AVATAR, requestId());
+    const before = await readFile(f.storePath, 'utf8');
+    assert.equal(f.service.practiceOverview(user).blitz?.remainingMs, BLITZ_DURATION_MS);
+    assert.deepEqual(f.service.practiceOverview(user).active, another.progress);
+    f.setNow(startTime + BLITZ_DURATION_MS + 100);
+    assert.equal(f.service.practiceOverview(user).blitz?.remainingMs, 0);
+    assert.equal(await readFile(f.storePath, 'utf8'), before);
+    assert.equal((await f.service.blitzLobby(user)).session?.id, round.id);
+  } finally { await f.dispose(); }
+});

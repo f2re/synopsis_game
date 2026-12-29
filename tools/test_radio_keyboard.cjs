@@ -47,6 +47,7 @@ const blitz = load('apps/web/src/features/shift/BlitzWorkspace.tsx', {
   '../../api': {}, '../../brand': { GAME_MARK: '26063' },
   '../avatar/SavedAvatarPortrait': {}, '../ui': {},
   '../ui/radioGroupKeys': { handleRadioGroupKeyDown },
+  '../levelOne/levelOneModel': load('apps/web/src/features/levelOne/levelOneModel.ts'),
   './StationPlotTask': {}, './ShiftWorkspace.css': {}, './BlitzWorkspace.css': {},
   './WorkroomBackdrop': require('./workroom_test_fixture.cjs'),
 }, {}, '\nexports.testQuestion = BlitzQuestion;');

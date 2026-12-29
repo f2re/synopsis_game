@@ -175,6 +175,9 @@
   pointer-events: none;
 }
 
+.station-slot:not(.is-filled) .station-wind-line { stroke: #8197ad; stroke-dasharray: 22 20; }
+.station-slot .wind-hit ~ .station-slot-text { paint-order: stroke; stroke: #fff; stroke-width: 12px; }
+
 .station-wind-end {
   fill: #273941;
   pointer-events: none;
@@ -182,7 +185,7 @@
 
 .station-wind-speed {
   fill: #263842;
-  font: 700 32px/1 system-ui, sans-serif;
+  font: 700 38px/1 system-ui, sans-serif;
   pointer-events: none;
 }
 
@@ -211,3 +214,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Keep the shared station diagram and its exact pointer geometry untouched. */
+.duty-desk .station-observation { color: #f5f9ff; border-color: var(--desk-edge); background: #142e59; }
+.duty-desk .station-observation span { font-size: 14px; color: var(--desk-muted); }
+.duty-desk .station-observation strong { font-size: 16px; }
+.duty-desk .station-observation.is-placed { background: #0e4552; box-shadow: inset 3px 0 #73f7d3; }
+.duty-desk .station-observation.is-selected { background: #264679; border-color: var(--desk-gold); }
+.duty-desk .station-observation:hover:not(:disabled) { border-color: #91deff; }
+.duty-desk .station-plot-caption { color: #3b5060; font-size: 14px; }
+.duty-desk .station-plot-hint { color: #3b5060; font-size: 14px; }

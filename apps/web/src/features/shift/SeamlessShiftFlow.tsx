@@ -1,12 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { GAME_MARK } from '../../brand';
-import type { ShiftProgress, ShiftReward } from '../../api';
+import type { PracticeReviewEntry, ShiftProgress, ShiftReward } from '../../api';
+import { SavedShiftReport, ShiftReport, AnswerNotes, type ReportActions } from './ShiftReport';
 import { PixelIcon } from '../ui';
 import { PixelScrollArea } from '../ui/PixelScrollArea';
-import { keepTabInDialog } from '../ui/modalFocus';
-import { AwardBadgeAnimation } from './AwardBadgeAnimation';
-import { WorkroomBackdrop } from './WorkroomBackdrop';
-import { RewardGrants } from '../rewards/RewardGrants';
 import {
   ShiftWorkspace,
   type ShiftAnswerEvent,
@@ -15,26 +11,24 @@ import {
 import {
   getSynopticRhythm,
   MENTOR_TOPICS,
-  SHIFT_DEBRIEF,
 } from './shiftLore';
 import './SeamlessShiftFlow.css';
 import './LivingShiftFeedback.css';
 
-type MentorReaction = {
-  correct: boolean;
-  text: string;
-};
+interface ShiftFlowProps extends ReportActions {
+  resultId: string | null;
+  onRecord: (id: string) => void;
+}
 
-export function SeamlessShiftFlow({ onExit, onEquipment, onOpenRewards }: { onExit: () => void; onEquipment?: () => void; onOpenRewards?: () => void }) {
+export function SeamlessShiftFlow({ resultId, onRecord, ...actions }: ShiftFlowProps) {
+  const [liveId, setLiveId] = useState<string | null>(null);
   const [mentorOpen, setMentorOpen] = useState(false);
   const [mentorTopicId, setMentorTopicId] = useState<string>(MENTOR_TOPICS[0].id);
-  const [journal, setJournal] = useState<ShiftAnswerEvent[]>([]);
-  const [mentorReaction, setMentorReaction] = useState<MentorReaction | null>(null);
+  const [journal, setJournal] = useState<PracticeReviewEntry[]>([]);
   const [debriefReason, setDebriefReason] = useState<Exclude<ShiftExitReason, 'startup-error'> | null>(null);
   const [serverProgress, setServerProgress] = useState<ShiftProgress | null>(null);
   const [assistedTasks, setAssistedTasks] = useState(0);
   const [reward, setReward] = useState<ShiftReward | null>(null);
-  const debriefDialog = useRef<HTMLDialogElement>(null);
   const mentorTrigger = useRef<HTMLButtonElement>(null);
   const mentorClose = useRef<HTMLButtonElement>(null);
   const mentorViewport = useRef<HTMLDivElement>(null);
@@ -42,17 +36,10 @@ export function SeamlessShiftFlow({ onExit, onEquipment, onOpenRewards }: { onEx
   const journalActive = mentorTopicId === 'journal';
   const mentorTopic = MENTOR_TOPICS.find((topic) => topic.id === mentorTopicId) ?? MENTOR_TOPICS[0];
   const mistakes = journal.filter((entry) => !entry.firstAttemptCorrect);
-  useEffect(() => {
-    const dialog = debriefDialog.current;
-    if (!debriefReason || !dialog) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!dialog.open) dialog.showModal();
-    return () => { dialog.close(); if (opener?.isConnected) opener.focus({ preventScroll: true }); };
-  }, [debriefReason]);
   useEffect(() => { if (mentorOpen) mentorClose.current?.focus(); }, [mentorOpen]);
   useEffect(() => { mentorViewport.current?.scrollTo({ top: 0, behavior: 'instant' }); }, [mentorTopicId]);
 
-  function closeMentor() { setMentorOpen(false); mentorTrigger.current?.focus({ preventScroll: true }); }
+  function closeMentor() { setMentorOpen(false); mentorTrigger.current?.focus(); }
   function handleMentorTabs(event: KeyboardEvent<HTMLDivElement>) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     const ids = [...MENTOR_TOPICS.map(topic => topic.id), 'journal'];
@@ -64,11 +51,10 @@ export function SeamlessShiftFlow({ onExit, onEquipment, onOpenRewards }: { onEx
 
   function handleShiftExit(reason: ShiftExitReason) {
     if (reason === 'startup-error') {
-      onExit();
+      actions.onExit();
       return;
     }
     setMentorOpen(false);
-    setMentorReaction(null);
     setDebriefReason(reason);
   }
 
@@ -79,56 +65,27 @@ export function SeamlessShiftFlow({ onExit, onEquipment, onOpenRewards }: { onEx
       return [...withoutDuplicate, event];
     });
 
-    if (event.correct) {
-      setMentorReaction({
-        correct: true,
-        text: event.retried ? 'Повтор помог исправить ответ. Первую ошибку сохраним в разборе смены.' : 'Принято. Теперь свяжи цифру с процессом и не теряй ход анализа.',
-      });
-      return;
-    }
-
-    setMentorTopicId('journal');
-    setMentorReaction({
-      correct: false,
-      text: 'Не исправляй ответ вслепую. Я положил принцип ошибки в разбор смены.',
-    });
+    if (!event.correct) setMentorTopicId('journal');
+    // Preserve the last feedback on screen, but make reload and browser
+    // history safe as soon as the last answer is committed.
+    if (event.answered === event.total && liveId) onRecord(liveId);
   }
 
-  function openMentor() {
-    setMentorOpen(true);
-    setMentorReaction(null);
+  if (resultId !== null && resultId !== liveId) {
+    return <SavedShiftReport key={resultId} id={resultId} {...actions} />;
   }
 
-  // The server may finish the last answer while the early-exit dialog is open.
-  // Both exit buttons must show the same final result and earned badges.
-  const completed = debriefReason === 'completed' || Boolean(serverProgress && serverProgress.total > 0 && serverProgress.answered >= serverProgress.total);
-
-  return (
-    <div className="seamless-shift-host">
-      {/* Route entry starts or resumes one server-owned shift. Optional notes never remount it. */}
-      <ShiftWorkspace onExit={handleShiftExit} onAnswerEvaluated={handleAnswerEvaluated} onProgressChanged={(progress, assisted) => { setServerProgress(progress); setAssistedTasks(assisted); }} />
-
-      {mentorReaction && !mentorOpen && !debriefReason && (
-        <button
-          type="button"
-          className={`shift-mentor-reaction ${mentorReaction.correct ? 'is-correct' : 'is-wrong'}`}
-          onClick={openMentor}
-          aria-label="Открыть разбор Иннокентия Борисовича"
-        >
-          <PixelIcon name={mentorReaction.correct ? 'guide' : 'alert'} size="sm" />
-          <span><strong>Ольхин:</strong> «{mentorReaction.text}»</span>
-        </button>
-      )}
-
+  const mentor = <>
       <button
         ref={mentorTrigger}
         type="button"
         className="shift-mentor-trigger"
         aria-expanded={mentorOpen}
-        aria-controls="shift-mentor-panel"
+        aria-label="Спросить Ольхина"
+        aria-controls={mentorOpen ? 'shift-mentor-panel' : undefined}
         onClick={() => {
           if (mentorOpen) closeMentor();
-          else openMentor();
+          else setMentorOpen(true);
         }}
       >
         <PixelIcon name="guide" size="sm" />
@@ -146,7 +103,7 @@ export function SeamlessShiftFlow({ onExit, onEquipment, onOpenRewards }: { onEx
             <button ref={mentorClose} type="button" onClick={closeMentor} aria-label="Закрыть тетрадь">×</button>
           </header>
           <PixelScrollArea label="Тетрадь наставника" className="shift-mentor-scroll" viewportRef={mentorViewport}>
-          <p className="shift-mentor-greeting">«Не бойся спросить до того, как провёл линию. Ластик бумагу трёт, а разговор — мысль чистит».</p>
+          <p className="shift-mentor-greeting">Откройте нужную тему или просмотрите уже проверенные задания.</p>
           <div className="shift-mentor-tabs" role="tablist" aria-label="Закладки тетради" onKeyDown={handleMentorTabs}>
             {MENTOR_TOPICS.map((topic) => (
               <button
@@ -180,25 +137,8 @@ export function SeamlessShiftFlow({ onExit, onEquipment, onOpenRewards }: { onEx
           {journalActive ? (
             <section id="mentor-topic-panel" role="tabpanel" aria-labelledby="mentor-tab-journal" className="shift-mentor-page shift-journal-page">
               <h2>Разбор текущей смены</h2>
-              {journal.length === 0 ? (
-                <p>Здесь появятся задания, разобранные в этом посещении. Итоговый прогресс смены сохраняется на сервере.</p>
-              ) : (
-                <div className="shift-journal-list">
-                  {[...journal].reverse().map((entry) => (
-                    <article key={entry.instanceId} className={`shift-journal-entry ${entry.correct ? 'is-correct' : 'is-wrong'}`}>
-                      <header>
-                        <strong>Задание {entry.answered}</strong>
-                        <span>{entry.correct ? entry.retried ? 'исправлено повтором' : entry.assisted ? 'с помощью' : 'принято' : 'нужен разбор'}</span>
-                      </header>
-                      <p>{entry.question}</p>
-                      <div className="shift-journal-explanation">{entry.explanation}</div>
-                      {entry.principleTags.length > 0 && (
-                        <small>{entry.principleTags.join(' · ')}</small>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              )}
+              {journal.length === 0 ? <p>Здесь появятся вопросы и объяснения после проверки.</p>
+                : <AnswerNotes entries={[...journal].reverse()} />}
             </section>
           ) : (
             <section id="mentor-topic-panel" role="tabpanel" aria-labelledby={`mentor-tab-${mentorTopic.id}`} className="shift-mentor-page">
@@ -216,45 +156,15 @@ export function SeamlessShiftFlow({ onExit, onEquipment, onOpenRewards }: { onEx
         </aside>
       )}
 
-      {debriefReason && (
-        <dialog ref={debriefDialog} className="shift-debrief-overlay" tabIndex={-1} aria-labelledby="shift-debrief-title" onKeyDown={keepTabInDialog} onCancel={(event) => { event.preventDefault(); if (completed) onExit(); else setDebriefReason(null); }}>
-          <WorkroomBackdrop room="reading" />
-          <section className="shift-lore-card shift-debrief-card">
-            <PixelScrollArea label="Итоги смены" className="shift-debrief-scroll">
-            <div className="shift-lore-eyebrow">
-              <PixelIcon name="guide" size="sm" />
-              <span>{GAME_MARK} · сдача смены</span>
-            </div>
-            <h1 id="shift-debrief-title">{completed ? SHIFT_DEBRIEF.title : 'Смена сдаётся досрочно'}</h1>
-            <p className="shift-debrief-quote">
-              <strong>{SHIFT_DEBRIEF.author}:</strong>{' '}
-              «{completed
-                ? SHIFT_DEBRIEF.text
-                : 'Если нужно отойти — сначала зафиксируй, где остановился. Незаконченная работа не должна превращаться в потерянный ход мысли.'}»
-            </p>
-            <p className="shift-debrief-next">
-              {completed
-                ? SHIFT_DEBRIEF.next
-                : 'Проверенные ответы, текущее задание и оставшиеся заряды сохранены на сервере. Можно продолжить сейчас или вернуться к этой смене позже.'}
-            </p>
-            <div className="shift-term-strip">
-              <span>Текущий цикл: {rhythm.previousTermUtc} → {rhythm.nextTermUtc}</span>
-              <span>Ответов: {serverProgress?.answered ?? 0} · верно с первой попытки: {serverProgress?.correct ?? 0}</span>
-              <span>Заданий с помощью: {assistedTasks}</span>
-            </div>
-            {completed && reward && <RewardGrants rewards={reward.newRewards} onOpenRewards={onOpenRewards} />}
-            {completed && reward && <section className="shift-earned" aria-labelledby="shift-earned-title"><h2 id="shift-earned-title">{!reward.newRewards?.length && reward.newBadges.length > 0 ? 'Новые знаки в вашей коллекции' : 'Учебный журнал обновлён'}</h2>{!reward.newRewards?.length && reward.newBadges.length > 0 && <div className="shift-earned__badges">{reward.newBadges.map((badge) => <article key={badge.id}><AwardBadgeAnimation badgeId={badge.id} image={badge.image} size={88} /><div><strong>{badge.name}</strong><span>{badge.effectDescription}</span></div></article>)}</div>}<p>Завершено смен: {reward.completedShifts} · верно самостоятельно: {reward.unassistedCorrect} · учебных дней: {reward.practiceDays}.</p><p>Выберите учебный знак перед новой сменой. Снаряжение не влияет на рейтинговые результаты.</p></section>}
-            <div className="shift-lore-actions">
-              <button type="button" className="shift-primary" onClick={onExit}>На станцию</button>
-              {completed && onEquipment && <button type="button" className="secondary-button" onClick={onEquipment}>{reward?.newBadges.length ? 'Выбрать полученный знак' : 'Открыть снаряжение'}</button>}
-              {!completed && (
-                <button type="button" className="secondary-button" onClick={() => setDebriefReason(null)}>Продолжить эту смену</button>
-              )}
-            </div>
-            </PixelScrollArea>
-          </section>
-        </dialog>
-      )}
+  </>;
+
+  return (
+    <div className="seamless-shift-host">
+      <ShiftWorkspace mentorButton={mentor} onExit={handleShiftExit} onAnswerEvaluated={handleAnswerEvaluated}
+        onJournalLoaded={(entries, id) => { setJournal(entries); setLiveId(id); }}
+        onProgressChanged={(progress, assisted) => { setServerProgress(progress); setAssistedTasks(assisted); }} />
+      {debriefReason && serverProgress && <ShiftReport {...actions} progress={serverProgress}
+        assisted={assistedTasks} entries={journal} reward={reward} onContinue={() => setDebriefReason(null)} />}
     </div>
   );
 }

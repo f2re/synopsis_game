@@ -236,9 +236,11 @@ export function App() {
             : <LevelOneScreen key={user.id} user={user} onExit={returnFromPage} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={openRewards} />
         : path === '/blitz'
           ? <BlitzWorkspace key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} />
-          : <SeamlessShiftFlow key={user.id} onExit={returnFromPage} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;
+          : <SeamlessShiftFlow key={user.id} resultId={query.get('result')} onExit={returnFromPage}
+              onRecord={id => navigate('/shift?result=' + encodeURIComponent(id), true)}
+              onOpenBlitz={startBlitz} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;
   } else if (path === '/' || path === '/campus') screen = <HubScreen
-    user={user} onLoginClick={openLogin} onLogout={requestExit}
+    user={user} onOpenReport={id => navigate('/shift?result=' + encodeURIComponent(id))} onLoginClick={openLogin} onLogout={requestExit}
     onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne}
     onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={openAdmin}
     onOpenLibrary={() => navigate('/library')} onVisitArchive={() => {

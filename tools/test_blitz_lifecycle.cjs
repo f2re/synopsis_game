@@ -51,6 +51,7 @@ const deps = {
   '../../api': { api, ApiError: class ApiError extends Error {} }, '../../brand': { GAME_MARK: '26063' },
   '../avatar/SavedAvatarPortrait': portraitModule, '../ui': { PixelIcon: 'PixelIcon', PixelProgressBar: 'PixelProgressBar' },
   '../ui/radioGroupKeys': load('apps/web/src/features/ui/radioGroupKeys.ts'),
+  '../levelOne/levelOneModel': load('apps/web/src/features/levelOne/levelOneModel.ts', {}, { crypto: { randomUUID: () => `fixture-start-${++requestId}` } }),
   './StationPlotTask': { StationPlotTask: 'StationPlotTask' }, './ShiftWorkspace.css': {}, './BlitzWorkspace.css': {},
   './WorkroomBackdrop': require('./workroom_test_fixture.cjs'),
 };
@@ -59,7 +60,7 @@ const code = ts.transpileModule(fs.readFileSync('apps/web/src/features/shift/Bli
 }).outputText;
 const exported = {};
 vm.runInNewContext(code, { exports: exported, require: (id) => { assert(id in deps, id); return deps[id]; },
-  window, document, performance: { now: () => now }, crypto: { randomUUID: () => `fixture-start-${++requestId}` } });
+  window, document, AbortSignal, performance: { now: () => now }, crypto: { randomUUID: () => `fixture-start-${++requestId}` } });
 
 class Runner {
   hooks = []; effects = []; cursor = 0; dirty = true; live = true; lateWrites = 0;
@@ -178,5 +179,34 @@ function tick(runner, value) { now = value; for (const callback of [...timers.va
   assert.match(text(legacy.output), /Портрет не сохранён для этого раунда/);
   legacy.unmount();
   assert.equal(timers.size, 0); assert.equal(window.count(), 0); assert.equal(document.count(), 0);
-  console.log(JSON.stringify({ status: 'PASS', test: 'actual BlitzWorkspace hooks with deferred API and event doubles', cases: ['lobby confirmed portrait', 'historical snapshot stable after new outfit save', 'honest missing historical portrait', 'StrictMode stale initial response', 'old and equal serverNow do not extend display timer', 'identity clears session and clock', 'old account poll and answer ignored', 'late start/load after unmount ignored', 'interval and reconnect listener cleanup'], limits: 'No real browser layout, authentication or authoritative 90-second server verification.' }));
+  const retry = new Runner(user('E'));
+  await settle(retry, calls.blitzLobby.at(-1), lobby(session('retry', 0)));
+  const previous = question(retry).props;
+  previous.onSubmit({ value: -0.8 });
+  const response = calls.submitBlitzAnswer.at(-1);
+  assert.ok(response.args[3] instanceof AbortSignal, 'Blitz requests have a deadline');
+  response.reject(new Error('lost response'));
+  await flush(retry);
+  assert.equal(calls.blitzSession.at(-1).args[0], 'retry');
+  await settle(retry, calls.blitzSession.at(-1), session('retry', 1000, 1));
+  assert.equal(question(retry).props.task.instanceId, 'retry:2', 'Reconcile an accepted answer after losing its HTTP response');
+  previous.onSubmit({ value: -0.8 });
+  assert.equal(calls.submitBlitzAnswer.at(-1), response, 'An obsolete form cannot submit the same task again');
+  tick(retry, now + 90_000);
+  assert.equal(timer(retry).props['aria-label'], 'Осталось 0 секунд');
+  assert.equal(question(retry).props.disabled, true, 'No answer after zero while waiting for the server');
+  question(retry).props.onSubmit({ value: 0 });
+  assert.equal(calls.submitBlitzAnswer.at(-1), response);
+  await settle(retry, calls.blitzSession.at(-1), { ...fixture.timeout, id: 'retry' });
+  assert.match(text(retry.output), /Время вышло/);
+  assert.equal(timer(retry), undefined);
+  assert.equal(question(retry), undefined);
+  assert.equal(timers.size, 0);
+  retry.unmount();
+  const offline = new Runner(user('F'));
+  await settle(offline, calls.blitzLobby.at(-1), {});
+  assert.match(text(offline.output), /Повторить загрузку/);
+  assert(!text(offline.output).includes('К учебной смене'), 'A failed lobby response cannot be shown as locked');
+  offline.unmount();
+  console.log(JSON.stringify({ status: 'PASS', test: 'actual BlitzWorkspace hooks with deferred API and event doubles', cases: ['lobby confirmed portrait', 'historical snapshot stable after new outfit save', 'honest missing historical portrait', 'StrictMode stale initial response', 'old and equal serverNow do not extend display timer', 'identity clears session and clock', 'old account poll and answer ignored', 'late start/load after unmount ignored', 'interval and reconnect listener cleanup', 'lost response reconciliation', 'no late or stale submissions', 'confirmed timeout', 'invalid lobby offers retry'], limits: 'No real browser layout, authentication or authoritative 90-second server verification.' }));
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -268,3 +268,35 @@ button.hub-lesson:hover:enabled { background: #163776; border-color: #ffe8ad; }
   .hub-lesson > span { gap: 0; }
   .hub-lesson > span > b { margin-top: 4px; }
 }
+
+/* Keep the entire playable route together, even on a short landscape screen. */
+.hub-route-list .hub-route-card[data-available=true] {
+  border-color: #69bfd1;
+  background: linear-gradient(105deg, #133b69, #124465);
+}
+.hub-route-list .hub-route-card[data-available=true] small { color: #adffe9; }
+.hub-route-list .hub-route-card[data-available=true]:hover:enabled { background: #225887; border-color: #ffda7a; }
+.hub-journal .hub-journal-report { margin-top: 8px; }
+.hub-journal .hub-journal-report > span { grid-column: 1; }
+.hub-journal .hub-journal-report > b { grid-column: 2; }
+@media (max-width: 640px) {
+  .hub-journal .hub-journal-report { display: flex; }
+  .hub-journal .hub-journal-report > b { margin-left: auto; }
+  .hub-journal .hub-journal-report strong { font-size: 16px; }
+}
+@media (max-height: 540px) and (min-width: 560px) {
+  .hub-dialog:has(.hub-route-list) { width: min(840px, calc(100vw - 26px)); max-height: calc(100dvh - 20px); }
+  .hub-dialog:has(.hub-route-list) .hub-dialog__header { padding: 4px 10px 8px; }
+  .hub-dialog:has(.hub-route-list) .hub-dialog__header > div { display: flex; align-items: baseline; gap: 10px; }
+  .hub-dialog:has(.hub-route-list) .hub-dialog__body { padding: 0 8px 8px; }
+  .hub-route-list { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hub-route-list button.hub-lesson { grid-row: span 2; height: 100%; padding: 10px 12px; }
+  .hub-route-list .hub-lesson strong { font-size: 18px; }
+  .hub-route-list .hub-lesson::after { background: linear-gradient(90deg,#07193d, #0c2143de 54%, #06163060); }
+  .hub-route-list .hub-route-card:not(.hub-lesson) { display: flex; padding: 6px 10px; gap: 8px; }
+  .hub-route-list .hub-route-card:not(.hub-lesson) strong { font-size: 16px; }
+  .hub-route-list .hub-route-card > b { display: none; }
+  .hub-route-list .hub-reference-links { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hub-route-list .hub-reference-links button { min-height: 52px; }
+  .hub-route-list .hub-reference-links small { display: none; }
+}

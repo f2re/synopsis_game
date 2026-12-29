@@ -139,8 +139,9 @@ async function runRewardChecks({ base, browser, report, capture }) {
       assert.equal((await read('/api/equipment')).stats.completedShifts, 0);
       // A completed training level is visible even before the first full shift.
       await page.getByRole('button', { name: 'На станцию', exact: true }).first().click();
-      await page.locator('.hub-dock__primary').getByText('Итоги уровня', { exact: true }).waitFor();
+      await page.locator('.hub-dock__primary').getByText('Начать смену', { exact: true }).waitFor();
       await page.getByRole('button', { name: 'Журнал занятий', exact: true }).click();
+      await page.locator('.hub-lesson').getByText(/Итоги уровня/).waitFor();
       await page.locator('.hub-lesson').getByText('Верно 6 из 6', { exact: true }).waitFor();
       assert.equal(await page.locator('.hub-journal__summary dd').first().innerText(), '0');
       await capture(page, `rewards-journal-level-${tag}`);

@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { api, getSessionToken, type EquipmentResponse, type SessionUser } from '../../api';
+import { api, getSessionToken, type EquipmentResponse, type PracticeOverview, type SessionUser } from '../../api';
 
 interface StudyJournalProps {
   user: SessionUser | null;
+  overview?: PracticeOverview | null;
+  onReport: (id: string) => void;
+  onBlitz: () => void;
   onLogin: () => void;
   onOpenEquipment: () => void;
 }
 
 /** Only completed, server-accepted practice contributes to this journal. */
-export function StudyJournal({ user, onLogin, onOpenEquipment }: StudyJournalProps) {
+export function StudyJournal({ user, overview, onReport, onBlitz, onLogin, onOpenEquipment }: StudyJournalProps) {
   const [equipment, setEquipment] = useState<EquipmentResponse | null>(null);
   const [error, setError] = useState(false);
   const [request, setRequest] = useState(0);
@@ -43,6 +46,8 @@ export function StudyJournal({ user, onLogin, onOpenEquipment }: StudyJournalPro
 
   if (!equipment) return <div className="hub-journal hub-journal__status" role="status" aria-busy="true">Открываем журнал…</div>;
 
+  const latest = overview?.latest;
+  const round = overview?.blitz;
   const earned = equipment.catalog.filter((badge) => badge.unlocked && badge.earnedAt);
   return <section className="hub-journal" aria-label="Результаты занятий">
     <h2>Дежурные смены КН-01</h2>
@@ -52,8 +57,17 @@ export function StudyJournal({ user, onLogin, onOpenEquipment }: StudyJournalPro
       <div><dt>Дней занятий</dt><dd>{equipment.stats.practiceDays}</dd></div>
     </dl>
     {equipment.stats.completedShifts === 0
-      ? <p className="hub-dialog__lead">Начните первую смену. Сюда попадут результаты смен из 10 заданий.</p>
-      : <p className="hub-note">Самостоятельные ответы даны верно с первой попытки без подсказки. Для разбора смены выберите «Спросить Ольхина» на рабочем месте.</p>}
+      ? <p className="hub-dialog__lead">{overview?.active ? 'Смена начата. Завершите её, чтобы открыть блиц.' : 'Начните первую смену. Сюда попадут результаты смен из 10 заданий.'}</p>
+      : <p className="hub-note">Здесь учтены самостоятельные ответы, верные с первой попытки.</p>}
+    {overview === null && <p role="status">Сведения о последней смене и блице временно недоступны.</p>}
+    {latest && <button type="button" className="hub-route-card hub-journal-report" onClick={() => onReport(latest.shiftId)}>
+      <span><strong>Разбор последней смены</strong><small>Верно с первой попытки {latest.correct} из {latest.total}</small></span><b>Открыть ›</b>
+    </button>}
+    {overview?.blitzEligible && <button type="button" className="hub-route-card hub-journal-report" onClick={onBlitz}>
+      <span><strong>Блиц-практика · 90 с</strong><small>{!round ? 'Открыт · 6 заданий' : round.remainingMs > 0
+        ? 'Раунд начат · отсчёт идёт' : `Последний раунд · верно ${round.progress.correct} из ${round.progress.total}`}</small></span>
+      <b>{round && !round.remainingMs ? 'Итоги' : 'К блицу'} ›</b>
+    </button>}
     {earned.length > 0 && <>
       <h2>Знаки за занятия</h2>
       <ul className="hub-journal__badges">{earned.map((badge) => <li className="hub-journal__badge" key={badge.id}>

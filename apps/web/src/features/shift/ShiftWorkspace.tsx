@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   api,
   type FindErrorPayload,
   type EquipmentSnapshot,
   type ShiftAnswerResponse,
+  type PracticeReviewEntry,
   type ShiftReference,
   type ShiftReward,
   type ShiftProgress,
@@ -12,6 +13,8 @@ import {
   type StationPlotPayload,
   type TaskStep,
 } from '../../api';
+import { levelOneNumber, toggleLevelOneSign } from '../levelOne/levelOneModel';
+import { stationPositionLabel } from './stationPositionLabel';
 import { GAME_MARK } from '../../brand';
 import { PixelIcon, PixelProgressBar } from '../ui';
 import { handleRadioGroupKeyDown } from '../ui/radioGroupKeys';
@@ -27,11 +30,28 @@ import { WorkroomBackdrop, taskWorkroom } from './WorkroomBackdrop';
 import { SHIFT_HANDOVER_NOTE } from './shiftLore';
 import './ShiftWorkspace.css';
 
-function normalizedNumber(value: string): number { return Number(value.trim().replace(',', '.')); }
 function correctAnswerText(value: unknown): string {
   if (Array.isArray(value)) return value.join(' → ');
   if (value === null || value === undefined) return '—';
-  return String(value);
+  return typeof value === 'number' ? String(value).replace('.', ',') : String(value);
+}
+
+// Use only positions returned by the server. A wrong assignment can hide
+// another expected cell, so colour alone would not explain how to fix it.
+function PlacementReview({ task, result }: { task: ShiftTask; result: ShiftAnswerResponse }) {
+  const mistakes = result.feedback.details?.components?.filter(item => !item.correct);
+  if (!mistakes?.length) return null;
+  return <ul className="shift-placements">
+    {mistakes.map(item => {
+      const observation = task.payload?.observations?.find(value => value.id === item.observationId);
+      const slot = task.payload?.slots?.find(value => value.id === item.expectedSlotId);
+      if (!observation || !slot) return null;
+      const station = task.payload?.stations?.find(value => value.id === slot.stationId);
+      return <li key={item.observationId}>{observation.label} · {observation.value} → <strong>
+        {station && station.name + ', '}{stationPositionLabel(slot.x, slot.y, station?.x, station?.y)}
+      </strong></li>;
+    })}
+  </ul>;
 }
 
 export type ShiftExitReason = 'manual' | 'completed' | 'startup-error';
@@ -55,12 +75,14 @@ export interface ShiftAnswerEvent {
 }
 
 interface ShiftWorkspaceProps {
+  mentorButton?: ReactNode;
+  onJournalLoaded?: (entries: PracticeReviewEntry[], shiftId: string) => void;
   onExit: (reason: ShiftExitReason) => void;
   onAnswerEvaluated?: (event: ShiftAnswerEvent) => void;
   onProgressChanged?: (progress: ShiftProgress, assistedTasks: number) => void;
 }
 
-export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }: ShiftWorkspaceProps) {
+export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswerEvaluated, onProgressChanged }: ShiftWorkspaceProps) {
   const [shiftId, setShiftId] = useState('');
   const [task, setTask] = useState<ShiftTask | null>(null);
   const [progress, setProgress] = useState({ answered: 0, correct: 0, current: 1, total: 0 });
@@ -81,7 +103,16 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
   const [openingReference, setOpeningReference] = useState(false);
   const [resumed, setResumed] = useState(false);
   const requestInFlight = useRef(false);
+  const firstAttempt = useRef<{
+    numeric: string; choiceIndex: number | null; placements: Record<string, string>; selectedStationId: string | null;
+  } | null>(null);
   const answerInput = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const retryHeading = useRef<HTMLHeadingElement>(null);
+  const referenceHeading = useRef<HTMLHeadingElement>(null);
+  const number = levelOneNumber(numeric);
+  const invalidNumber = Boolean(numeric.trim()) && number === null && !/^[+−-]$/.test(numeric.trim());
 
   useEffect(() => {
     let active = true;
@@ -99,6 +130,7 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
         setRetryOffered(started.retryAvailable);
         setResumed(started.progress.answered > 0 || started.retryAvailable || Boolean(started.reference));
         onProgressChanged?.(started.progress, started.equipment.assistedTasks);
+        onJournalLoaded?.(started.review ?? [], started.shiftId);
       })
       .catch((reason) => active && setError(abort.signal.aborted ? 'Сервер не ответил вовремя. Вернитесь на станцию и откройте смену ещё раз.' : reason instanceof Error ? reason.message : 'Не удалось начать смену'))
       .finally(() => { window.clearTimeout(timeout); if (active) setLoading(false); });
@@ -115,9 +147,24 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
     setReference((current) => current?.instanceId === task?.instanceId ? current : null);
   }, [task?.instanceId]);
 
+  // A previous answer can leave the page scrolled far down a map. Start
+  // the next question at its heading, without summoning a phone keyboard.
+  useEffect(() => {
+    if (!task || loading) return;
+    const status = reviewHeading.current ?? retryHeading.current;
+    if (status) {
+      status.focus({ preventScroll: true });
+      status.scrollIntoView({ block: 'nearest' });
+      status.closest('section')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.closest('.app-page-viewport')?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [loading, task?.instanceId, feedback, retryOffered]);
+
   const canSubmit = useMemo(() => {
     if (!task || feedback || submitting || openingReference || retryOffered) return false;
-    if (task.response.kind === 'numeric') return numeric.trim() !== '' && Number.isFinite(normalizedNumber(numeric));
+    if (task.response.kind === 'numeric') return number !== null;
     if (task.response.kind === 'choice') return choiceIndex !== null;
     if (task.response.kind === 'sequence' || task.response.kind === 'dependencySequence') return steps.length > 0;
     if (task.response.kind === 'stationPlot' || task.response.kind === 'stationBoard') {
@@ -126,15 +173,22 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
     }
     if (task.response.kind === 'findError') return Boolean(selectedStationId);
     return false;
-  }, [choiceIndex, feedback, numeric, placements, selectedStationId, steps.length, submitting, openingReference, retryOffered, task]);
+  }, [choiceIndex, feedback, number, placements, selectedStationId, steps.length, submitting, openingReference, retryOffered, task]);
 
-  function moveStep(index: number, direction: -1 | 1) {
+  function moveStep(index: number, direction: -1 | 1, button: HTMLButtonElement) {
     const target = index + direction;
     if (target < 0 || target >= steps.length) return;
+    const row = button.closest('.shift-sequence-row');
     setSteps((current) => {
       const next = [...current];
       [next[index], next[target]] = [next[target], next[index]];
       return next;
+    });
+    window.requestAnimationFrame(() => {
+      if (!row?.isConnected) return;
+      const active = button.disabled ? row.querySelector<HTMLButtonElement>('button:enabled') : button;
+      active?.focus({ preventScroll: true });
+      row.scrollIntoView({ block: 'nearest' });
     });
   }
 
@@ -182,7 +236,7 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
     setError('');
     try {
       let answer: unknown;
-      if (task.response.kind === 'numeric') answer = { value: normalizedNumber(numeric) };
+      if (task.response.kind === 'numeric') answer = { value: number };
       else if (task.response.kind === 'choice') answer = { choiceIndex };
       else if (task.response.kind === 'sequence' || task.response.kind === 'dependencySequence') answer = { order: steps.map((step) => step.id) };
       else if (task.response.kind === 'findError') answer = { stationId: selectedStationId };
@@ -204,6 +258,7 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
     try {
       const result = await api.shiftReference(shiftId, task.instanceId);
       setReference(result); setEquipment(result.equipment);
+      window.requestAnimationFrame(() => referenceHeading.current?.focus());
       onProgressChanged?.(progress, result.equipment.assistedTasks);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Не удалось открыть справку. Попробуйте ещё раз.');
@@ -213,6 +268,9 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
   }
 
   function beginRetry() {
+    // Revealing without submitting a second answer grades the original submission.
+    // After a reload the local fields are empty, which also clears any new draft.
+    firstAttempt.current = { numeric, choiceIndex, placements, selectedStationId };
     setAttempt(2); setRetryOffered(false); setError('');
     window.requestAnimationFrame(() => answerInput.current?.focus());
   }
@@ -220,7 +278,17 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
   async function reveal() {
     if (!task || requestInFlight.current) return;
     requestInFlight.current = true; setSubmitting(true); setError('');
-    try { acceptAnswerResult(await api.revealShiftAnswer(shiftId, task.instanceId)); }
+    try {
+      const result = await api.revealShiftAnswer(shiftId, task.instanceId);
+      const original = firstAttempt.current;
+      if (original) {
+        setNumeric(original.numeric);
+        setChoiceIndex(original.choiceIndex);
+        setPlacements(original.placements);
+        setSelectedStationId(original.selectedStationId);
+      }
+      acceptAnswerResult(result);
+    }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось открыть разбор.'); }
     finally { requestInFlight.current = false; setSubmitting(false); }
   }
@@ -238,6 +306,7 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
       setPlacements({});
       setSelectedStationId(null);
       setError('');
+      firstAttempt.current = null;
       setAttempt(1);
       setRetryOffered(false);
       setReference(null);
@@ -248,7 +317,7 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
 
   if (loading) {
     return (
-      <main className="shift-shell workroom-screen">
+      <main className="shift-shell workroom-screen duty-desk">
         <WorkroomBackdrop />
         <section className="shift-loading" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <img src="/ui/ui_station_crest_badge_v2.png" alt="26063" className="overlay-crest" style={{ width: 52, height: 52 }} />
@@ -260,7 +329,7 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
   }
   if (error && !task) {
     return (
-      <main className="shift-shell workroom-screen">
+      <main className="shift-shell workroom-screen duty-desk">
         <WorkroomBackdrop />
         <section className="shift-loading" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <img src="/ui/ui_station_crest_badge_v2.png" alt="26063" className="overlay-crest" style={{ width: 52, height: 52 }} />
@@ -279,14 +348,17 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
   const dependencySequence = task.response.kind === 'dependencySequence';
   const stationTask = stationPlot || stationBoard;
   const wideTask = stationTask || findError || dependencySequence;
+  const unit = task.response.unit === 'degC' ? '°C' : task.response.unit === 'hPa' ? 'гПа' : task.response.unit;
+  const selectedAnswer = task.payload?.options?.find(option => option.id === choiceIndex)?.label;
   const heldTool = OPTIONS.heldItem.find((item) => item.id === equipment?.heldItem);
   const answerBlocked = Boolean(feedback) || retryOffered || submitting || openingReference;
   // Feedback still belongs to the answered task; the server already points to
   // the next unanswered one while the player is reading this explanation.
   const displayedTaskNumber = feedback ? feedback.progress.answered : progress.current;
+  const violations = feedback?.feedback.details?.violations ?? [];
 
   return (
-    <main className={`shift-shell workroom-screen${wideTask ? ' workroom-screen--map' : ''}`}>
+    <main className={`shift-shell workroom-screen duty-desk${wideTask ? ' workroom-screen--map' : ''}`}>
       <WorkroomBackdrop room={taskWorkroom(task.response.kind)} />
       <header className="shift-topbar">
         <div className="shift-heading">
@@ -305,10 +377,10 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
           <PixelProgressBar
             value={progress.answered}
             max={progress.total}
-            variant="teal"
+            variant="gold"
             size="sm"
             stepText={`Задание ${displayedTaskNumber} из ${progress.total}`}
-            showPercent
+            ariaLabel="Проверено заданий"
           />
         </div>
         <button type="button" className="shift-exit" onClick={() => onExit('manual')}>
@@ -317,62 +389,62 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
         </button>
       </header>
 
-      {equipment && <section className="shift-equipment" aria-label="Снаряжение этой смены">
-        <div className="shift-equipment__identity"><SavedAvatarPortrait portrait={equipment.avatarPortrait} size={40} label="Портрет на начало смены" missingLabel="Портрет не сохранён для этой смены" />{heldTool?.image && <img src={heldTool.image} alt="" width={44} height={44} />}<div><strong>{heldTool?.name ?? 'Без инструмента'}</strong><span>{equipment.badgeName ?? 'Учебный знак не выбран'}</span><span>{isSavedAvatarPortrait(equipment.avatarPortrait) ? 'Портрет и комплект на начало смены' : 'Портрет не сохранён для этой смены'}</span></div></div>
-        <div className="shift-equipment__charges"><span>Справка <strong>{equipment.remaining.reference} / {equipment.charges.reference}</strong></span><span>Повтор <strong>{equipment.remaining.retry} / {equipment.charges.retry}</strong></span></div>
-        <p>Комплект на начало смены<span>Помощь учитывается отдельно</span></p>
-      </section>}
       {resumed && <p className="shift-resumed" role="status">Продолжена ваша незавершённая смена. Задание, снаряжение и оставшиеся заряды восстановлены.</p>}
 
-      <section className="shift-stage" aria-live="polite">
-        <details className="shift-context">
-          <summary className="shift-context-topic-badge">
-            <PixelIcon name={stationTask ? 'cartography' : dependencySequence ? 'trend' : 'doc'} size="sm" />
-            <span>Как работать с заданием</span>
-          </summary>
-          <strong>{dependencySequence ? 'Конструктор зависимостей анализа' : findError ? 'Критика и физический контроль' : stationBoard ? 'Планшет приземных наблюдений' : stationPlot ? 'Нанесение данных станции' : 'Дешифрирование КН-01'}</strong>
-          <p>{dependencySequence
-            ? 'Здесь нет единственной правильной линейной цепочки. Расположите операции так, чтобы соблюдались обязательные зависимости методического профиля.'
-            : findError
-              ? 'Проверьте согласованность уже нанесённых наблюдений. Выберите станцию, в которой нарушено заданное физическое условие.'
-              : stationBoard
-                ? 'Нанесите наблюдения возле соответствующих станций.'
-                : stationPlot
-                  ? 'Разместите метеоэлементы по их нормативным позициям вокруг знака станции.'
-                  : 'Сначала читаем кодовую группу, затем переводим её в физическую величину или смысл.'}</p>
-        </details>
-        {contentStatus !== 'published' && <div className="shift-draft">Задания проходят методическую проверку.</div>}
-
-        <article className={`shift-card ${wideTask ? 'shift-card-wide' : ''}`}>
+      <section className="shift-stage">
+        <article key={task.instanceId} className={`shift-card ${wideTask ? 'shift-card-wide' : ''}`} data-task-kind={task.response.kind}>
           <div className="shift-card-meta">
-            <span className="shift-card-meta-pill">
-              <PixelIcon name="doc" size="sm" />
-              <span>Задание {displayedTaskNumber}</span>
-            </span>
-            <span className="shift-card-meta-pill">
-              <PixelIcon name="trend" size="sm" />
-              <span>Сложность {task.difficulty}</span>
-            </span>
+            <span>Сложность {task.difficulty}</span>
+            {contentStatus !== 'published' && <span className="shift-draft">Задания проходят методическую проверку.</span>}
           </div>
-          <h1>{task.question}</h1>
-          {progress.current === 1 && !feedback && !retryOffered && <p className="shift-entry-cue">Дайте ответ и нажмите «Проверить». Затем разберите объяснение.</p>}
-
+          <h1 ref={heading} tabIndex={-1}>{task.question}</h1>
           {task.payload?.encoded && <div className="kn01-code" aria-label={`Кодовая группа ${task.payload.encoded}`}>{task.payload.encoded}</div>}
           {task.payload?.group && <div className="kn01-group">Структура: <code>{task.payload.group}</code></div>}
 
           {!feedback && !retryOffered && task.response.kind === 'numeric' && (
-            <label className="shift-numeric"><span>{attempt === 2 ? 'Повторная попытка' : 'Ответ'}</span><div><input ref={answerInput} autoFocus disabled={answerBlocked} inputMode="decimal" value={numeric} onChange={(event) => setNumeric(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && canSubmit) void submit(); }} aria-label="Числовой ответ" />{task.response.unit && <b>{task.response.unit === 'degC' ? '°C' : task.response.unit}</b>}</div></label>
+            <div className="shift-numeric">
+              <label htmlFor="shift-number">{attempt === 2 ? 'Повторная попытка' : 'Числовой ответ'}</label>
+              <div>
+                <button type="button" className="shift-sign" aria-label="Изменить знак числа" disabled={answerBlocked}
+                  onClick={() => { setNumeric(toggleLevelOneSign); answerInput.current?.focus(); }}>±</button>
+                <input id="shift-number" ref={answerInput} disabled={answerBlocked} inputMode="decimal" maxLength={80} autoComplete="off"
+                  value={numeric} onChange={event => setNumeric(event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && canSubmit) void submit(); }}
+                  aria-label="Числовой ответ" aria-describedby="shift-number-hint" aria-invalid={invalidNumber} />
+                {unit && <b>{unit}</b>}
+              </div>
+              <p id="shift-number-hint" role="status">{invalidNumber ? 'Введите число без единиц измерения. Отделите дробную часть запятой или точкой.' : 'Подходит запятая или точка. Кнопка ± меняет знак.'}</p>
+            </div>
           )}
 
           {!feedback && !retryOffered && task.response.kind === 'choice' && (
             <div className="shift-options" role="radiogroup" aria-label="Варианты ответа" onKeyDown={handleRadioGroupKeyDown}>
-              {(task.payload?.options ?? []).map((option) => <button key={option.id} disabled={answerBlocked} type="button" role="radio" tabIndex={!answerBlocked && (choiceIndex ?? task.payload?.options?.[0]?.id) === option.id ? 0 : -1} aria-checked={choiceIndex === option.id} className={choiceIndex === option.id ? 'is-selected' : ''} onClick={() => setChoiceIndex(option.id)}><span>{String.fromCharCode(65 + option.id)}</span>{option.label}</button>)}
+              {(task.payload?.options ?? []).map((option, index) => <button key={option.id} disabled={answerBlocked} type="button" role="radio" tabIndex={!answerBlocked && (choiceIndex ?? task.payload?.options?.[0]?.id) === option.id ? 0 : -1} aria-checked={choiceIndex === option.id} className={choiceIndex === option.id ? 'is-selected' : ''} onClick={() => setChoiceIndex(option.id)}><span aria-hidden="true">{index + 1}</span>{option.label}</button>)}
             </div>
           )}
 
           {!feedback && !retryOffered && (task.response.kind === 'sequence' || dependencySequence) && (
             <div className="shift-sequence" aria-label={dependencySequence ? 'Порядок операций анализа' : 'Порядок групп'}>
-              {steps.map((step, index) => <div key={step.id} className="shift-sequence-row"><b>{index + 1}</b><code>{step.label}</code><div><button type="button" onClick={() => moveStep(index, -1)} disabled={index === 0 || answerBlocked} aria-label={`Поднять ${step.label}`}>↑</button><button type="button" onClick={() => moveStep(index, 1)} disabled={index === steps.length - 1 || answerBlocked} aria-label={`Опустить ${step.label}`}>↓</button></div></div>)}
+              <span className="shift-sequence-help">Меняйте порядок строк стрелками ↑ и ↓.</span>
+              {steps.map((step, index) => (
+                <div key={step.id} className="shift-sequence-row">
+                  <b>{index + 1}</b><code>{step.label}</code>
+                  <div>
+                    {([-1, 1] as const).map(direction => (
+                      <button key={direction} type="button" onClick={event => moveStep(index, direction, event.currentTarget)}
+                        onKeyDown={event => {
+                          if (event.altKey || event.ctrlKey || event.metaKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+                          event.preventDefault();
+                          moveStep(index, event.key === 'ArrowUp' ? -1 : 1, event.currentTarget);
+                        }}
+                        disabled={answerBlocked || index + direction < 0 || index + direction >= steps.length}
+                        aria-label={`${direction < 0 ? 'Поднять' : 'Опустить'} ${step.label}, строка ${index + 1} из ${steps.length}`}>
+                        {direction < 0 ? '↑' : '↓'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
@@ -380,54 +452,91 @@ export function ShiftWorkspace({ onExit, onAnswerEvaluated, onProgressChanged }:
           {stationBoard && task.payload?.observations && task.payload?.slots && task.payload?.stations && task.payload?.canvas && <StationBoardTask payload={task.payload as StationBoardPayload} placements={placements} onChange={setPlacements} disabled={answerBlocked} results={feedback?.feedback.details?.components} />}
           {findError && task.payload?.observations && task.payload?.stations && task.payload?.canvas && <FindErrorTask payload={task.payload as FindErrorPayload} selectedStationId={selectedStationId} onSelect={setSelectedStationId} disabled={answerBlocked} feedback={feedback?.feedback.details} />}
 
-          {!feedback && equipment?.enabled && <div className="shift-assistance">
-            <button type="button" className="shift-assistance__button" disabled={Boolean(reference) || equipment.remaining.reference < 1 || submitting || openingReference || retryOffered} onClick={() => void openReference()}><img src="/assets/items/held_map_folder.png" alt="" width={28} height={28} /><span>{openingReference ? 'Открываем справку…' : reference ? 'Справка открыта' : 'Открыть справку'}<small>{reference ? 'Помощь отмечена' : `Осталось: ${equipment.remaining.reference}`}</small></span></button>
-            <p>Справка содержит объяснение задания. Ответ после её открытия учитывается как выполненный с помощью.</p>
-          </div>}
-          {reference && !feedback && <aside className="shift-reference" aria-labelledby="shift-reference-title"><h2 id="shift-reference-title">Справка к заданию</h2><span className="shift-assisted-label">С помощью</span><p>{reference.explanation}</p>{reference.sources.map((source) => <div className="shift-source" key={`${source.sourceId}-${source.locator}`}><strong>{source.title}</strong><span>{source.locator}</span></div>)}</aside>}
-
-          {retryOffered && <section className="shift-retry" aria-labelledby="shift-retry-title"><h2 id="shift-retry-title">Есть возможность исправить ответ</h2><p>Первая попытка неверна. Потратьте один заряд повтора, чтобы решить задание ещё раз, или откройте разбор. Заряд расходуется при проверке повторного ответа.</p><div><button type="button" className="shift-primary" disabled={submitting || openingReference} onClick={beginRetry}>Повторить ответ · 1 заряд</button><button type="button" className="shift-assistance__button" disabled={submitting || openingReference} onClick={() => void reveal()}>{submitting ? 'Открываем…' : 'Показать разбор'}</button></div></section>}
+          {retryOffered && <section className="shift-retry" aria-labelledby="shift-retry-title"><h2 ref={retryHeading} tabIndex={-1} id="shift-retry-title">Попробовать ещё раз?</h2><p>Первая попытка неверна. Потратьте один заряд повтора, чтобы решить задание ещё раз, или откройте разбор. Заряд расходуется при проверке повторного ответа.</p><div><button type="button" className="shift-primary" disabled={submitting || openingReference} onClick={beginRetry}>Повторить ответ · 1 заряд</button><button type="button" className="shift-assistance__button" disabled={submitting || openingReference} onClick={() => void reveal()}>{submitting ? 'Открываем…' : 'Показать разбор'}</button></div></section>}
           {attempt === 2 && !feedback && !retryOffered && <p className="shift-retry-note">Повторная попытка · исправление поможет разобраться, но не заменит результат первой попытки. <button type="button" disabled={submitting || openingReference} onClick={() => void reveal()}>Перейти к разбору</button></p>}
 
           {error && <div className="shift-error" role="alert">{error}</div>}
 
           {feedback ? (
             <section className={`shift-feedback ${feedback.feedback.correct ? 'is-correct' : 'is-wrong'}`}>
-              <div className="shift-feedback-title">
+              <h2 className="shift-feedback-title" ref={reviewHeading} tabIndex={-1}>
                 <PixelIcon name={feedback.feedback.correct ? 'trophy' : 'alert'} size="sm" />
-                <span>{feedback.feedback.correct ? feedback.feedback.retried ? 'Верно после повтора' : feedback.feedback.assisted ? 'Верно с помощью' : 'Верно' : 'Нужно исправить принцип'}</span>
-              </div>
+                <span>{feedback.feedback.correct ? feedback.feedback.retried ? 'Верно после повтора' : feedback.feedback.assisted ? 'Верно с помощью' : 'Верно' : 'Ответ неверный'}</span>
+              </h2>
               {feedback.feedback.assisted && <p className="shift-assisted-label">Задание выполнено с помощью. Самостоятельность учитывается отдельно.</p>}
-              {!feedback.feedback.correct && !stationTask && !findError && !dependencySequence && <p><strong>Правильный ответ:</strong> {correctAnswerText(feedback.feedback.correctAnswer)}</p>}
-              {!feedback.feedback.correct && stationTask && <p>Красным отмечено ошибочное размещение, жёлтым — нормативная позиция для пропущенного или неверно размещённого элемента.</p>}
+              {task.response.kind === 'numeric' && numeric && <p>Ваш ответ <strong>{numeric} {unit}</strong></p>}
+              {selectedAnswer && <p>Ваш ответ <strong>{selectedAnswer}</strong></p>}
+              {!feedback.feedback.correct && !stationTask && !findError && !dependencySequence && <p><strong>Правильный ответ:</strong> {correctAnswerText(feedback.feedback.correctAnswer)} {unit}</p>}
+              {!feedback.feedback.correct && stationTask && <>
+                <p>Ошибочные позиции выделены красным. Ниже указаны верные места.</p>
+                <PlacementReview task={task} result={feedback} />
+              </>}
               {!feedback.feedback.correct && findError && <p><strong>Физическое нарушение:</strong> станция {correctAnswerText(feedback.feedback.correctAnswer)}. На планшоне она отмечена зелёным, ваш выбор — красным.</p>}
               {dependencySequence && !feedback.feedback.correct && (
-                <div>
-                  <p><strong>Нарушенные зависимости:</strong></p>
-                  <ul>
-                    {(feedback.feedback.details?.violations ?? []).map((item) => <li key={`${item.before}-${item.after}`}><strong>{item.before}</strong> должно быть раньше «{item.after}».</li>)}
-                  </ul>
-                  <p><strong>Один из допустимых порядков:</strong> {correctAnswerText(feedback.feedback.correctAnswer)}</p>
-                </div>
+                <>
+                  {violations.length > 0 && <p>Сначала «{violations[0].before}», затем «{violations[0].after}».</p>}
+                  {violations.length > 1 && <details className="shift-citations">
+                    <summary>Нарушенные зависимости · {violations.length}</summary>
+                    <ul>
+                      {violations.map(item => <li key={`${item.before}-${item.after}`}>{item.before} → {item.after}</li>)}
+                    </ul>
+                  </details>}
+                  <details className="shift-citations">
+                    <summary>Один из допустимых порядков</summary>
+                    {Array.isArray(feedback.feedback.correctAnswer)
+                      ? <ol>{feedback.feedback.correctAnswer.map((step, index) => <li key={index}>{correctAnswerText(step)}</li>)}</ol>
+                      : <p>{correctAnswerText(feedback.feedback.correctAnswer)}</p>}
+                  </details>
+                </>
               )}
               {dependencySequence && feedback.feedback.correct && <p>Порядок допустим. Другие линейные порядки также могут быть правильными, если сохраняют все обязательные зависимости.</p>}
               {task.payload?.encoded && (
                 <DigitAnatomy
                   codeGroup={task.payload.encoded}
                   groupType={task.payload.group}
-                  isCorrect={feedback.feedback.correct}
-                  explanation={feedback.feedback.explanation}
                   resolvedValue={typeof feedback.feedback.correctAnswer === 'number' ? feedback.feedback.correctAnswer : undefined}
                 />
               )}
               <p>{feedback.feedback.explanation}</p>
-              {feedback.feedback.principleTags.length > 0 && <div className="shift-principles" aria-label="Проверяемые принципы">{feedback.feedback.principleTags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
-              {feedback.feedback.sources.map((source) => <div className="shift-source" key={`${source.sourceId}-${source.locator}`}><strong>{source.title}</strong><span>{source.locator}</span></div>)}
+              {feedback.feedback.sources.length > 0 && <details className="shift-citations">
+                <summary>Источники и правила</summary>
+                {feedback.feedback.sources.map((source) => <div className="shift-source" key={`${source.sourceId}-${source.locator}`}><strong>{source.title}</strong><span>{source.locator}</span></div>)}
+              </details>}
               {feedback.completed && <section className="shift-completion-summary"><strong>Смена завершена</strong><span>С первой попытки: {feedback.progress.correct} из {feedback.progress.total} · с помощью: {feedback.equipment.assistedTasks}</span>{feedback.reward && feedback.reward.newBadges.length > 0 && <span>Получены знаки: {feedback.reward.newBadges.map((badge) => badge.name).join(', ')}</span>}</section>}
               <button className="shift-primary" type="button" onClick={advance}>{feedback.completed ? `Завершить смену · ${feedback.progress.correct}/${feedback.progress.total}` : 'Следующее задание'}</button>
             </section>
           ) : !retryOffered && <button className="shift-primary" type="button" onClick={() => void submit()} disabled={!canSubmit}>{submitting ? 'Проверяем…' : attempt === 2 ? 'Проверить повторную попытку' : 'Проверить'}</button>}
+          {!feedback && !retryOffered && equipment?.enabled && <div className="shift-assistance">
+            <button type="button" className="shift-assistance__button" disabled={Boolean(reference) || equipment.remaining.reference < 1 || submitting || openingReference} onClick={() => void openReference()}><img src="/assets/items/held_map_folder.png" alt="" width={28} height={28} /><span>{openingReference ? 'Открываем справку…' : reference ? 'Справка открыта' : 'Открыть справку'}<small>{reference ? 'Помощь отмечена' : `Осталось: ${equipment.remaining.reference}`}</small></span></button>
+            <p>{reference ? 'Ответ будет отмечен как выполненный с помощью.' : equipment.remaining.reference > 0 ? 'Справка откроет объяснение. Ответ засчитается с помощью.' : 'Заряды справки на эту смену закончились.'}</p>
+          </div>}
+          {reference && !feedback && <aside className="shift-reference" aria-labelledby="shift-reference-title"><h2 ref={referenceHeading} tabIndex={-1} id="shift-reference-title">Справка к заданию</h2><span className="shift-assisted-label">С помощью</span><p>{reference.explanation}</p>{reference.sources.map((source) => <div className="shift-source" key={`${source.sourceId}-${source.locator}`}><strong>{source.title}</strong><span>{source.locator}</span></div>)}</aside>}
         </article>
+        <div className="shift-tools">
+          <details className="shift-context">
+            <summary className="shift-context-topic-badge">
+              <PixelIcon name={stationTask ? 'cartography' : dependencySequence ? 'trend' : 'doc'} size="sm" />
+              <span>Как выполнить</span>
+            </summary>
+            <strong>{dependencySequence ? 'Конструктор зависимостей анализа' : findError ? 'Критика и физический контроль' : stationBoard ? 'Планшет приземных наблюдений' : stationPlot ? 'Нанесение данных станции' : 'Дешифрирование КН-01'}</strong>
+            <p>{dependencySequence
+              ? 'Здесь нет единственной правильной линейной цепочки. Расположите операции так, чтобы соблюдались обязательные зависимости методического профиля.'
+              : findError
+                ? 'Проверьте согласованность уже нанесённых наблюдений. Выберите станцию, в которой нарушено заданное физическое условие.'
+                : stationBoard
+                  ? 'Нанесите наблюдения возле соответствующих станций.'
+                  : stationPlot
+                    ? 'Разместите метеоэлементы по их нормативным позициям вокруг знака станции.'
+                    : task.response.kind === 'sequence'
+                      ? 'Перемещайте строки кнопками вверх и вниз. С клавиатуры установите фокус на кнопку строки и нажмите ↑ или ↓.'
+                      : 'Сначала читаем кодовую группу, затем переводим её в физическую величину или смысл.'}</p>
+          </details>
+          {mentorButton}
+        </div>
+        {equipment && <section className="shift-equipment" aria-label="Снаряжение этой смены">
+          <div className="shift-equipment__identity"><SavedAvatarPortrait portrait={equipment.avatarPortrait} size={40} label="Портрет на начало смены" missingLabel="Портрет не сохранён для этой смены" />{heldTool?.image && <img src={heldTool.image} alt="" width={44} height={44} />}<div><strong>{heldTool?.name ?? 'Без инструмента'}</strong><span>{equipment.badgeName ?? 'Учебный знак не выбран'}</span><span>{isSavedAvatarPortrait(equipment.avatarPortrait) ? 'Портрет и комплект на начало смены' : 'Портрет не сохранён для этой смены'}</span></div></div>
+          <div className="shift-equipment__charges"><span>Справка <strong>{equipment.remaining.reference} / {equipment.charges.reference}</strong></span><span>Повтор <strong>{equipment.remaining.retry} / {equipment.charges.retry}</strong></span></div>
+        </section>}
         <details className="shift-desk-note">
           <summary>Записка Полины</summary>
           <blockquote>

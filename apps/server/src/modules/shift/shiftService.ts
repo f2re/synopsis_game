@@ -243,6 +243,39 @@ export class ShiftService {
     });
   }
 
+  /** Reading the station or the journal must never start or complete a game. */
+  practiceOverview(userId: string) {
+    const state = this.equipment.store.read();
+    const own = Object.values(state.shifts).filter(shift => shift.userId === userId);
+    const practice = own.filter(shift => effectsAllowed(shift.mode));
+    const active = practice.find(shift => shift.currentIndex < shift.taskIds.length);
+    const latest = practice.filter(shift => shift.currentIndex === shift.taskIds.length).at(-1);
+    const blitz = own.filter(shift => shift.mode === BLITZ_MODE).at(-1);
+    return {
+      active: active ? this.progress(active) : null,
+      latest: latest ? { shiftId: latest.id, correct: latest.correct, total: latest.taskIds.length } : null,
+      blitzEligible: (state.users[userId]?.completedShifts ?? 0) >= 1,
+      blitz: blitz?.blitz ? { progress: this.progress(blitz),
+        remainingMs: blitz.completedAt ? 0 : Math.max(0, Date.parse(blitz.blitz.deadlineAt) - Date.parse(this.now())) } : null,
+    };
+  }
+
+  /** Include only final, accepted answers. Never expose an open retry, the
+   * following task, or the stored checker data in the notebook. */
+  private practiceReview(state: ShiftState) {
+    if (!effectsAllowed(state.mode) || state.contentPack !== this.contentPackId(this.requirePack())) return [];
+    return Object.values(state.responses)
+      .map(item => item.response as ShiftAnswerResult)
+      .filter(item => item.status === 'answered' && item.answered >= 1 && item.answered <= state.currentIndex)
+      .sort((left, right) => left.answered - right.answered)
+      .map(({ answered, feedback }) => {
+        const { publicTask } = this.buildCurrentTask({ ...state, currentIndex: answered - 1 });
+        return { answered, instanceId: publicTask.instanceId, question: publicTask.question,
+          correct: feedback.correct, firstAttemptCorrect: feedback.firstAttemptCorrect, retried: feedback.retried,
+          assisted: feedback.assisted, explanation: feedback.explanation };
+      });
+  }
+
   getResult(userId: string, shiftId: string) {
     const state = this.requirePracticeShift(userId, shiftId);
     return {
@@ -252,6 +285,7 @@ export class ShiftService {
       correct: state.correct,
       total: state.taskIds.length,
       startedAt: state.createdAt,
+      review: this.practiceReview(state),
       contentPack: state.contentPack,
       equipment: state.equipment,
       unassistedCorrect: state.unassistedCorrect,
@@ -588,6 +622,7 @@ export class ShiftService {
     const task = this.buildCurrentTask(state).publicTask;
     return { shiftId: state.id, mode: state.mode, contentPack: state.contentPack, contentStatus: state.contentStatus,
       task, progress: this.progress(state), equipment: state.equipment,
+      review: this.practiceReview(state),
       retryAvailable: Boolean(state.pendingRetry),
       ...(state.references[task.instanceId] ? { reference: state.references[task.instanceId] } : {}),
     };

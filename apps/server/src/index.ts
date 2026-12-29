@@ -254,6 +254,11 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === 'GET' && path === '/api/shifts/overview') {
+      const user = identity.me(bearer(request));
+      sendJson(response, 200, shifts.practiceOverview(user.id));
+      return;
+    }
     if (request.method === 'POST' && path === '/api/shifts') {
       const user = identity.me(bearer(request));
       sendJson(response, 201, await shifts.startShift(user.id, user.avatar, user.avatarPortrait));

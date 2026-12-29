@@ -64,7 +64,7 @@ export function FindErrorTask({ payload, selectedStationId, onSelect, disabled =
       <div className="find-error-legend">
         <span><b>T</b> — слева сверху</span>
         <span><b>Td</b> — слева снизу</span>
-        {!disabled && <strong>{selectedStationId ? `Выбрана станция ${payload.stations.find((item) => item.id === selectedStationId)?.name ?? selectedStationId}` : 'Выберите подозрительную станцию'}</strong>}
+        {!disabled && <strong role="status">{selectedStationId ? `Выбрана станция ${payload.stations.find((item) => item.id === selectedStationId)?.name ?? selectedStationId}` : 'Выберите подозрительную станцию'}</strong>}
       </div>
     </div>
   );
