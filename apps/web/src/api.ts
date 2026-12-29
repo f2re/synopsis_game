@@ -360,29 +360,46 @@ async function request<T>(path: string, init: RequestInit = {}, authenticated = 
   return payload as T;
 }
 
+// Both sign-in forms and session restoration must receive the same usable
+// profile. A proxy may return an HTML page with a successful HTTP status.
+function checkedProfile(user: SessionUser): SessionUser {
+  if (!user || typeof user.id !== 'string' || !user.id.trim() || typeof user.displayName !== 'string' ||
+      typeof user.groupId !== 'string' || !Array.isArray(user.roles) || user.status !== 'active' ||
+      !user.avatar || typeof user.avatar !== 'object') {
+    throw new ApiError(502, 'Сервер не вернул профиль. Повторите вход.', 'invalid_profile');
+  }
+  return user;
+}
+
+async function signIn(path: string, credentials: { code: string; userId?: string }): Promise<SessionUser> {
+  const generation = ++authenticationGeneration;
+  const result = await request<{ token: string; user: SessionUser }>(path, { method: 'POST', body: JSON.stringify(credentials) });
+  if (typeof result?.token !== 'string' || !result.token.trim()) {
+    throw new ApiError(502, 'Сервер не подтвердил вход. Попробуйте ещё раз.', 'invalid_session_reply');
+  }
+  try {
+    if (generation !== authenticationGeneration) throw new ApiError(409, 'Вход отменён. Войдите снова.', 'login_cancelled');
+    const profile = checkedProfile(result.user);
+    if ((credentials.userId !== undefined && profile.id !== credentials.userId) ||
+        (path === '/api/admin/login' && !profile.roles.includes('admin'))) {
+      throw new ApiError(502, 'Сервер вернул другой профиль. Повторите вход.', 'invalid_profile');
+    }
+    setSessionToken(result.token);
+    return profile;
+  } catch (error) {
+    // Discard only the orphaned session. Never log out a newer profile.
+    if (getSessionToken() !== result.token) {
+      void request('/api/identity/logout', { method: 'POST', headers: { authorization: `Bearer ${result.token}` } }).catch(() => undefined);
+    }
+    throw error;
+  }
+}
+
 export const api = {
   async groups(signal?: AbortSignal): Promise<string[]> { return (await request<{ groups: string[] }>('/api/identity/groups', { signal })).groups; },
   async roster(groupId: string, signal?: AbortSignal): Promise<RosterUser[]> { return (await request<{ users: RosterUser[] }>(`/api/identity/roster?group=${encodeURIComponent(groupId)}`, { signal })).users; },
-  async login(userId: string, code: string): Promise<SessionUser> {
-    const generation = ++authenticationGeneration;
-    const result = await request<{ token: string; user: SessionUser }>('/api/identity/login', { method: 'POST', body: JSON.stringify({ userId, code }) });
-    if (generation !== authenticationGeneration) {
-      // The cancelled response must never restore the profile. Revoke its orphaned server session.
-      void request('/api/identity/logout', { method: 'POST', headers: { authorization: `Bearer ${result.token}` } }).catch(() => undefined);
-      throw new ApiError(409, 'Вход отменён. Откройте журнал допуска ещё раз.', 'login_cancelled');
-    }
-    setSessionToken(result.token); return result.user;
-  },
-  async adminLogin(code: string): Promise<SessionUser> {
-    const generation = ++authenticationGeneration;
-    const result = await request<{ token: string; user: SessionUser }>('/api/admin/login', { method: 'POST', body: JSON.stringify({ code }) });
-    if (generation !== authenticationGeneration) {
-      // The cancelled response must never restore the profile. Revoke its orphaned server session.
-      void request('/api/identity/logout', { method: 'POST', headers: { authorization: `Bearer ${result.token}` } }).catch(() => undefined);
-      throw new ApiError(409, 'Вход отменён. Откройте журнал допуска ещё раз.', 'login_cancelled');
-    }
-    setSessionToken(result.token); return result.user;
-  },
+  login(userId: string, code: string) { return signIn('/api/identity/login', { userId, code }); },
+  adminLogin(code: string) { return signIn('/api/admin/login', { code }); },
   async setCode(newCode: string, currentCode?: string): Promise<SessionUser> { return (await request<{ user: SessionUser }>('/api/identity/set-code', { method: 'POST', body: JSON.stringify({ newCode, currentCode }) }, true)).user; },
   async logout(signal?: AbortSignal): Promise<void> {
     cancelPendingLogin();
@@ -392,7 +409,7 @@ export const api = {
     setSessionToken(null);
     await revocation;
   },
-  async me(signal?: AbortSignal): Promise<SessionUser> { return (await request<{ user: SessionUser }>('/api/identity/me', { signal }, true)).user; },
+  async me(signal?: AbortSignal): Promise<SessionUser> { return checkedProfile((await request<{ user: SessionUser }>('/api/identity/me', { signal }, true))?.user); },
   async renewStationPresence(signal: AbortSignal): Promise<number> {
     const { online } = await request<{ online: unknown }>('/api/station/presence', { method: 'POST', signal }, true);
     return typeof online === 'number' && Number.isSafeInteger(online) && online >= 0 ? online : 0;
@@ -408,7 +425,19 @@ export const api = {
   async submitTaskAnswer(shiftId: string, instanceId: string, answer: unknown, attempt: 1 | 2 = 1): Promise<ShiftAnswerResponse> { return request<ShiftAnswerResponse>(`/api/tasks/${encodeURIComponent(instanceId)}/answer`, { method: 'POST', body: JSON.stringify({ shiftId, answer, attempt }) }, true); },
   async shiftResult(shiftId: string): Promise<{ shiftId: string; completed: boolean; answered: number; correct: number; total: number; equipment: EquipmentSnapshot; reward?: ShiftReward }> { return request(`/api/shifts/${encodeURIComponent(shiftId)}/result`, {}, true); },
   async blitzLobby(): Promise<BlitzLobby> { return request('/api/blitz-practice', {}, true); },
-  async levelOneLobby(signal?: AbortSignal): Promise<LevelOneLobby> { return request('/api/level-one', { signal }, true); },
+  async levelOneLobby(signal?: AbortSignal): Promise<LevelOneLobby> {
+    const lobby = await request<LevelOneLobby>('/api/level-one', { signal }, true);
+    const session = lobby?.session;
+    // A missing record is not a new game. The server explicitly sends null
+    // when a player has never started the level.
+    if (lobby?.levelId !== 'first-codepost' || !Number.isInteger(lobby.total) || lobby.total < 1 ||
+        (session !== null && (!session?.progress || session.progress.total !== lobby.total ||
+          !['active', 'completed'].includes(session.status) || !Array.isArray(session.review) ||
+          !Number.isInteger(session.progress.answered) || !Number.isInteger(session.progress.correct)))) {
+      throw new ApiError(502, 'Не удалось прочитать прогресс. Повторите подключение.', 'invalid_level_lobby');
+    }
+    return lobby;
+  },
   async startLevelOne(requestId: string, signal?: AbortSignal): Promise<LevelOneSession> { return request('/api/level-one', { method: 'POST', body: JSON.stringify({ requestId }), signal }, true); },
   async levelOneSession(id: string, signal?: AbortSignal): Promise<LevelOneSession> { return request(`/api/level-one/${encodeURIComponent(id)}`, { signal }, true); },
   async submitLevelOneAnswer(id: string, instanceId: string, answer: unknown, signal?: AbortSignal): Promise<LevelOneAnswerResponse> { return request(`/api/level-one/${encodeURIComponent(id)}/answer`, { method: 'POST', body: JSON.stringify({ instanceId, answer }), signal }, true); },

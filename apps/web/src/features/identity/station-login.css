@@ -1,0 +1,105 @@
+/* The modal owns its frame and scroll rail. Direct links use the same artwork
+   inside the ordinary page viewport, without a nested scrolling region. */
+.hub-auth-dialog[open]:has(.station-login) .hub-auth-scroll {
+  width: min(680px, 100%);
+  background: #0a1937;
+  border-color: #688fca;
+  box-shadow: inset 0 2px #9cd2ff6b, 0 0 0 2px #061126, 0 5px #050c1b;
+}
+.panel.station-login {
+  width: min(680px, 100%);
+  padding: 0;
+  background: linear-gradient(#193767, #0c1c3c);
+  font: 16px/1.4 var(--font-pixel-ui);
+  --entry-pad: clamp(14px, 3vw, 24px);
+}
+.hub-auth-dialog .panel.station-login { width: 100%; }
+.station-login__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 128px;
+  padding: 14px var(--entry-pad);
+  background:
+    linear-gradient(90deg, #081735fa, #0b1b40da 35%, #09183720 78%),
+    url('/ui/ui_login_terminal_backdrop_v1.png') 50% 23% / cover no-repeat;
+  border-bottom: 2px solid #5275a9;
+  text-shadow: 0 2px #051026;
+}
+.station-login__header span { color: #ffd47a; }
+.station-login .station-login__header h1 { font-size: 30px; font-weight: normal; }
+.station-login .login-close-button {
+  align-self: flex-start;
+  flex: none;
+  --control-fill: #10234c;
+  --control-border: #749dcc;
+}
+.station-login__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: var(--entry-pad); }
+.station-login__form p { margin: 0; }
+.station-login__fields, .station-login__actions, .station-login__recovery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+}
+.station-login__actions, .station-login__recovery { align-items: stretch; }
+.station-login__actions > :only-child, .station-login__recovery > :only-child { grid-column: 1 / -1; }
+.station-login__actions button { padding: 8px; }
+.station-login__actions .primary-button { font-size: 20px; }
+.station-login__actions .primary-button:enabled {
+  --control-fill: linear-gradient(#ffda78, #ffac39);
+  --control-ink: #221737;
+  --control-border: #ffe39a;
+}
+.station-login .login-field label { color: #e1edff; }
+.station-login .login-field :is(input, select) {
+  min-height: 46px;
+  background: #081735;
+  border-color: #476da6;
+  color: #fff;
+  font: 16px/1.35 var(--font-pixel-ui);
+}
+.station-login .login-field :is(input, select):hover:enabled { border-color: #9dd4ff; }
+.station-login .login-field :is(input, select):focus { border-color: var(--ui-focus); }
+.station-login .login-field input::placeholder { opacity: 1; color: #adc5e8; }
+.station-login .login-field select:disabled { color: #aec1de; }
+.station-login__hint { color: #bdd7ff; font-size: 15px; align-self: center; }
+.station-login__fields .station-login__hint { align-self: end; padding-bottom: 2px; }
+.station-login__form .form-error { overflow-wrap: anywhere; background: #462038; border-color: #ef9892; }
+@media (max-width: 550px), (max-width: 630px) and (min-height: 541px) {
+  .station-login__fields, .station-login__actions, .station-login__recovery { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .station-login__form { gap: 12px; }
+  .station-login__header { min-height: 106px; background-position: center, 68% 20%; }
+  .station-login .station-login__header h1 { font-size: 24px; }
+  .station-login__header span { font-size: 14px; }
+}
+@media (max-height: 540px) {
+  .panel.station-login { --entry-pad: 12px; }
+  .identity-shell:has(.station-login) { padding-block: 8px; }
+  .station-login__header { min-height: 64px; padding-block: 8px; }
+  .station-login .station-login__header h1 { font-size: 22px; }
+  .station-login__form { gap: 10px; }
+  .station-login .login-field { gap: 4px; }
+}
+
+@media (max-height: 380px) and (min-width: 551px) {
+  .hub-auth-dialog[open]:has(.station-login) { padding-block: 6px; }
+  .hub-auth-dialog[open]:has(.station-login) .hub-auth-scroll { max-height: calc(100dvh - 12px); }
+  .station-login__header { min-height: 54px; padding-block: 4px; }
+  .station-login__header > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
+  .station-login__header span { font-size: 14px; }
+  .station-login__form { gap: 8px; padding-block: 8px; }
+  .station-login__fields, .station-login__actions { column-gap: 10px; }
+  .station-login .login-field label, .station-login__actions .ghost-button { font-size: 14px; }
+  .station-login .login-field :is(input, select) { min-height: 44px; padding: 8px 6px; }
+  .station-login__actions button { padding-block: 6px; }
+  .station-login__hint { font-size: 14px; }
+}
+@media (max-height: 630px) and (max-width: 550px) {
+  .station-login__header { min-height: 66px; padding-block: 8px; }
+  .station-login__form { padding-block: 10px; }
+  .station-login__form, .station-login__fields, .station-login__actions { gap: 8px; }
+  .station-login .login-field { gap: 4px; }
+  .station-login .login-field label, .station-login__hint { font-size: 14px; }
+}

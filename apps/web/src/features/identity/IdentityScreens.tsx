@@ -3,6 +3,7 @@ import { api, ApiError, cancelPendingLogin, getSessionToken, type AdminUser, typ
 import { PixelSwitch } from '../ui/PixelSwitch';
 import { HubModalLayer } from '../hub/HubModalLayer';
 import { PixelScrollArea } from '../ui/PixelScrollArea';
+import './station-login.css';
 
 function highlightMatch(text: string, query: string) {
   const trimmed = query.trim();
@@ -20,19 +21,34 @@ function highlightMatch(text: string, query: string) {
   );
 }
 
+const loginDestinations = {
+  '/level-one': 'Первый уровень',
+  '/shift': 'Дежурная смена',
+  '/blitz': 'Блиц-практика',
+  '/profile/avatar': 'Персонаж',
+  '/rewards': 'Награды',
+  journal: 'Журнал занятий',
+};
+
 export function LoginScreen({
   onLogin,
   onClose,
   isModal = false,
   sessionNotice,
+  intent,
+  onOpenAdmin,
 }: {
   onLogin: (user: SessionUser) => void;
   onClose?: () => void;
   isModal?: boolean;
   sessionNotice?: string;
+  intent?: keyof typeof loginDestinations | null;
+  onOpenAdmin?: () => void;
 }) {
   const fieldId = useId();
   const [groups, setGroups] = useState<string[]>([]);
+  const requestedGroup = useRef('');
+  const codeInput = useRef<HTMLInputElement>(null);
   const [groupId, setGroupId] = useState('');
   const [users, setUsers] = useState<RosterUser[]>([]);
   const [userId, setUserId] = useState('');
@@ -67,7 +83,8 @@ export function LoginScreen({
           throw new Error('Invalid group list');
         }
         setGroups(items);
-        if (items[0]) setGroupId(items[0]);
+        // Retrying a roster request should bring the learner back to that group.
+        setGroupId(items.includes(requestedGroup.current) ? requestedGroup.current : items[0] ?? '');
       })
       .catch(() => {
         if (disposed) return;
@@ -98,7 +115,8 @@ export function LoginScreen({
           throw new Error('Invalid group roster');
         }
         setUsers(items);
-        setUserId(items[0]?.id ?? '');
+        // Never submit a classmate's profile just because they appear first.
+        setUserId(items.length === 1 ? items[0].id : '');
       })
       .catch(() => {
         if (disposed) return;
@@ -110,8 +128,18 @@ export function LoginScreen({
   }, [groupId]);
 
   const selectedUser = users.find((u) => u.id === userId);
-  const isFirstTime = selectedUser ? selectedUser.hasCode === false : false;
-  const canSubmit = !loading && !rosterLoading && Boolean(selectedUser && selectedUser.groupId === groupId) && (isFirstTime || Boolean(code));
+  const codeOptional = selectedUser?.hasCode === false;
+  const busy = loading || rosterLoading;
+  const empty = !busy && !loadError && users.length === 0;
+  const canSubmit = !busy && selectedUser?.groupId === groupId && (codeOptional || Boolean(code.trim()));
+
+  useEffect(() => {
+    // Native forms lose the focused element while submission disables it.
+    if (error && !loadError && !submitting) {
+      codeInput.current?.focus();
+      codeInput.current?.select();
+    }
+  }, [error, loadError, submitting]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -124,103 +152,95 @@ export function LoginScreen({
       submittingRef.current = false;
       onLogin(profile);
     } catch (reason) {
-      if (mounted.current) setError(reason instanceof Error ? reason.message : 'Не удалось войти');
+      if (mounted.current) setError(reason instanceof ApiError ? reason.message : 'Не удалось войти. Проверьте соединение и попробуйте ещё раз.');
     } finally {
       submittingRef.current = false;
       if (mounted.current) setSubmitting(false);
     }
   }
 
+  function chooseGroup(next: string) {
+    if (next === groupId) return;
+    requestedGroup.current = next;
+    setUsers([]); setUserId(''); setCode(''); setError('');
+    setLoadError(false); setRosterLoading(true); setGroupId(next);
+  }
+
   const content = (
-    <section className="panel login-panel" aria-labelledby="login-title">
-      <div className="login-header-row auth-panel-header">
-        <div className="brand-mark" aria-hidden="true">
-          <img src="/ui/ui_station_crest_badge_v2.png" alt="" width={56} height={64} className="brand-mark-img" onError={(e) => { e.currentTarget.style.display = 'none'; if (e.currentTarget.parentElement) e.currentTarget.parentElement.dataset.imageFailed = 'true'; }} />
-          <span className="brand-mark-fallback">☁</span>
+    <section className="panel login-panel station-login" aria-labelledby="login-title">
+      <header className="station-login__header">
+        <div>
+          <span>26063 · {intent ? loginDestinations[intent] : 'Учебная группа'}</span>
+          <h1 id="login-title">Вход на станцию</h1>
         </div>
-        {onClose && (
-          <button type="button" className="ghost-button login-close-button auth-panel-close" onClick={onClose} aria-label="Закрыть">
-            ✕
-          </button>
-        )}
-      </div>
-      <span className="prototype-kicker">26063 · Вход пользователя</span>
-      <h1 id="login-title">Вход в систему</h1>
-      <p className="muted">Выберите свою учебную группу и имя, затем введите код входа.</p>
-      {sessionNotice && <p className="form-note" role="status">{sessionNotice}</p>}
+        {onClose && <button type="button" className="ghost-button login-close-button" onClick={onClose} aria-label="Закрыть">✕</button>}
+      </header>
 
-      <form className="form-stack" onSubmit={submit} aria-busy={loading || rosterLoading || submitting}>
-        <div className="login-field">
-          <label htmlFor={`${fieldId}-group`}>Группа</label>
-          <select id={`${fieldId}-group`} value={groupId} onChange={(e) => { if (e.target.value === groupId) return; setUsers([]); setUserId(''); setCode(''); setRosterLoading(true); setGroupId(e.target.value); }} disabled={loading || submitting || groups.length === 0}>
-            {groups.map((group) => <option key={group} value={group}>{group}</option>)}
-          </select>
-        </div>
-        <div className="login-field">
-          <label htmlFor={`${fieldId}-user`}>Пользователь</label>
-          <select id={`${fieldId}-user`} value={userId} onChange={(e) => { setUserId(e.target.value); setCode(''); setError(''); }} disabled={loading || rosterLoading || submitting || users.length === 0}>
-            {users.map((user) => <option key={user.id} value={user.id}>{user.displayName}</option>)}
-          </select>
-        </div>
-
-        {isFirstTime ? (
-          <div className="login-first-time-box">
-            <div className="form-note">
-              <strong>Первый вход:</strong> код не требуется. Вы можете войти сразу или задать свой персональный код сейчас.
-            </div>
-            <label>
-              Задать персональный код (необязательно)
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                autoComplete="new-password"
-                type="password"
-                inputMode="numeric"
-                maxLength={12}
-                disabled={loading || rosterLoading || submitting}
-                placeholder="Придумайте код или оставьте пустым"
-              />
-            </label>
+      <form className="station-login__form" onSubmit={submit} aria-busy={busy || submitting}>
+        {sessionNotice && <p className="form-note" role="status">{sessionNotice}</p>}
+        {(!empty || groups.length > 0) && <div className="station-login__fields">
+          <div className="login-field">
+            <label htmlFor={`${fieldId}-group`}>Группа</label>
+            <select id={`${fieldId}-group`} value={groupId} onChange={event => chooseGroup(event.target.value)}
+              disabled={loading || submitting || !groups.length}>
+              {!groups.length && <option value="">{loading ? 'Загрузка…' : 'Нет доступных групп'}</option>}
+              {groups.map(group => <option key={group} value={group}>{group}</option>)}
+            </select>
           </div>
-        ) : (
-          <label>
-            Персональный код
+          <div className="login-field">
+            <label htmlFor={`${fieldId}-user`}>Пользователь</label>
+            <select id={`${fieldId}-user`} value={userId} onChange={event => { setUserId(event.target.value); setCode(''); setError(''); }}
+              disabled={busy || submitting || !users.length}>
+              {!userId && <option value="" disabled>{busy ? 'Загрузка…' : users.length ? 'Выберите своё имя' : 'Список недоступен'}</option>}
+              {users.map(user => <option key={user.id} value={user.id}>{user.displayName}</option>)}
+            </select>
+          </div>
+        </div>}
+
+        {selectedUser && <div className="station-login__fields">
+          <div className="login-field">
+            <label htmlFor={`${fieldId}-code`}>{codeOptional ? 'Задать персональный код (необязательно)' : 'Персональный код'}</label>
             <input
+              ref={codeInput}
+              id={`${fieldId}-code`}
+              aria-describedby={`${fieldId}-hint`}
               value={code}
-              onChange={(e) => setCode(e.target.value)}
-              autoComplete="current-password"
+              onChange={event => { setCode(event.target.value); setError(''); }}
+              autoComplete={codeOptional ? 'new-password' : 'current-password'}
               type="password"
-              inputMode="numeric"
               maxLength={12}
-              disabled={loading || rosterLoading || submitting}
-              placeholder="Введите код, который задали ранее"
+              disabled={busy || submitting}
+              placeholder={codeOptional ? 'Можно оставить пустым' : 'Введите свой код'}
             />
-          </label>
-        )}
-
-        {error && <div className="form-error" role="alert">{error}</div>}
-        {loadError && <button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)} disabled={loading || rosterLoading}>Повторить загрузку списка</button>}
-        {(loading || rosterLoading) && <p className="form-note" role="status">{loading ? 'Открываем учебные группы…' : 'Открываем список группы…'}</p>}
-        {!loading && !rosterLoading && groupId && users.length === 0 && !loadError && <p className="form-note" role="status">В этой группе пока нет доступных пользователей. Выберите другую группу или обратитесь к преподавателю.</p>}
-        {groups.length === 0 && !loading && !error && (
-          <div className="form-note">
-            Список учебных групп пока пуст. Ожидайте добавления преподавателем.
           </div>
-        )}
+          <p className="station-login__hint" role="status" id={`${fieldId}-hint`}>
+            {codeOptional
+              ? 'Если зададите код сейчас, при следующем входе он понадобится.'
+              : 'Забыли код? Попросите преподавателя сбросить его.'}
+          </p>
+        </div>}
 
-        <div className="login-actions-row">
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={!canSubmit || submitting}
-          >
-            {submitting ? 'Входим…' : 'Войти'}
+        {busy && <p className="station-login__hint" role="status">{loading ? 'Открываем учебные группы…' : 'Открываем список группы…'}</p>}
+        {!busy && users.length > 0 && !selectedUser && <p className="station-login__hint" role="status">
+          Нет вашей группы или имени? Попросите преподавателя добавить вас в список.
+        </p>}
+        {empty && <p className="station-login__hint" role="status">
+          {groups.length ? 'В этой группе пока нет учеников. Проверьте выбор группы или обратитесь к преподавателю.'
+            : 'Список учебных групп пока пуст. Попросите преподавателя добавить вас в группу.'}
+          {' '}Помощь и библиотека доступны без входа.
+        </p>}
+        {error && <div className="form-error" role="alert">{error}</div>}
+        {(empty || loadError) && <div className="station-login__recovery">
+          <button type="button" className="secondary-button" onClick={() => setReload(value => value + 1)} disabled={busy}>
+            {loadError ? 'Повторить загрузку списка' : 'Обновить список'}
           </button>
-          {onClose && (
-            <button className="ghost-button" type="button" onClick={onClose}>
-              Продолжить как наблюдатель
-            </button>
-          )}
+          {empty && onOpenAdmin && <button type="button" className="ghost-button" onClick={onOpenAdmin}>Вход для администратора</button>}
+        </div>}
+        <div className="station-login__actions">
+          {!empty && <button className="primary-button" type="submit" disabled={!canSubmit || submitting}>
+            {submitting ? 'Входим…' : 'Войти'}
+          </button>}
+          {onClose && <button className="ghost-button" type="button" onClick={onClose}>Продолжить как наблюдатель</button>}
         </div>
       </form>
     </section>

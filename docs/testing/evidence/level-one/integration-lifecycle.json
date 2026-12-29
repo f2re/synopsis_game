@@ -36,9 +36,9 @@
     "In-process request routing mirrors the endpoint mapping; production HTTP dispatch and deployment are not exercised."
   ],
   "sha256": {
-    "apps/web/src/features/levelOne/LevelOneScreen.tsx": "5cf29131574a98d12c0c1c410cd5483e5ec7c24745aae33222c354a761825c83",
+    "apps/web/src/features/levelOne/LevelOneScreen.tsx": "524f6f8b633b005eafa6958f59c1c471051f166d99d30a63892cbaaf7df9a228",
     "apps/web/src/features/levelOne/levelOneModel.ts": "c05bf9eeb229851d8bd1c2522bcf3af796c89ca79d7d6c0491202a5b2b1a250a",
-    "apps/web/src/api.ts": "aa8001e465ed3fba951c4e1e7fa60d36d7f1880b7ca632a3499fc5e90a21a46e",
+    "apps/web/src/api.ts": "cbf1b753ce94ac900f0153d0488f9c50bde42aad9b59b0f8a866647c8492c3f1",
     "apps/web/src/features/avatar/AvatarEditor.tsx": "57b885459c8f49e7f91debfb25f60429ebd403f7a258dcf8eb96564110eaea8b",
     "apps/web/src/features/avatar/SavedAvatarPortrait.tsx": "28517d16993de6468879d77eada5c9399509b5130aa6a8ed028c3c8a87034f57",
     "apps/server/src/modules/shift/shiftService.ts": "66a0db23197b8525db811c1e68f8a5a09bb34289f3f7704fcbe30aa1182f75eb",

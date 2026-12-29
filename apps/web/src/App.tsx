@@ -27,6 +27,14 @@ const RewardsScreen = lazy(() => import('./features/rewards/RewardsScreen').then
 
 type StudyDestination = '/shift' | '/blitz' | '/level-one';
 
+function closeGuestPage() {
+  // A protected deep link can itself name another protected destination.
+  // Cancelling login must always land the guest on a public screen.
+  const parent = window.history.state?.stationParent;
+  if (typeof parent === 'string' && ['/', '/campus'].includes(parent.split('?')[0])) window.history.back();
+  else navigate('/', true);
+}
+
 function currentLocation(): string { return window.location.pathname + window.location.search; }
 function navigate(path: string, replace = false): void {
   const current = currentLocation();
@@ -80,7 +88,7 @@ export function App() {
   const [sessionNotice, setSessionNotice] = useState('');
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [setCodeModalOpen, setSetCodeModalOpen] = useState(false);
-  const [pendingDestination, setPendingDestination] = useState<StudyDestination | null>(null);
+  const [pendingDestination, setPendingDestination] = useState<StudyDestination | 'journal' | null>(null);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [exitNotice, setExitNotice] = useState('');
@@ -111,18 +119,19 @@ export function App() {
   }, [path]);
 
   useEffect(() => {
-    if (!['/archive', '/help', '/library', '/settings', '/rewards'].includes(path)) return;
-    if (path === '/rewards' && !user) return;
+    const guestPage = !booting && !user && ['/profile/avatar', '/rewards', '/level-one', '/shift', '/blitz'].includes(path);
+    if (!guestPage && !['/archive', '/help', '/library', '/settings', '/rewards'].includes(path)) return;
     function onEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
       // A dialog, the current reading mode or a search field handles Escape first.
       if (document.querySelector('dialog[open]') || (event.target instanceof Element && event.target.closest('input[type=search], textarea, [contenteditable]'))) return;
       event.preventDefault();
-      returnFromPage();
+      if (guestPage) closeGuestPage();
+      else returnFromPage();
     }
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
-  }, [path, user]);
+  }, [path, user, booting]);
 
   useEffect(() => {
     if (window.location.pathname === '/arena-tv') { setBooting(false); return; }
@@ -153,10 +162,15 @@ export function App() {
   const startLevelOne = () => openStudy('/level-one');
   const openRewards = () => navigate('/rewards');
   function openLevelCharacter() { navigate('/profile/avatar?section=appearance&returnTo=/level-one'); }
+  function openLogin(origin?: 'journal') {
+    setPendingDestination(origin ?? null);
+    setLoginModalOpen(true);
+  }
+  function openAdmin() { navigate('/admin'); }
   function closeLogin() { cancelPendingLogin(); setLoginModalOpen(false); setPendingDestination(null); }
   function finishLogin(profile: SessionUser) {
     setUser(profile); setSessionNotice(''); setLoginModalOpen(false);
-    if (pendingDestination) navigate(pendingDestination);
+    if (pendingDestination && pendingDestination !== 'journal') navigate(pendingDestination);
     setPendingDestination(null);
   }
   function requestExit() { setExitDialogOpen(true); }
@@ -194,7 +208,7 @@ export function App() {
   else if (path === '/archive') screen = <ReadingRoomScreen onBack={returnFromPage} onOpenLibrary={() => navigate('/library')} onOpenHelp={() => navigate('/help')} onOpenSettings={() => navigate('/settings')} />;
   else if (path === '/art/r08') screen = <R08PreviewScreen onBack={() => navigate('/')} onVisitArchive={() => navigate('/archive?returnTo=/art/r08')} />;
   else if (path === '/codebook') screen = <Codebook isOpen onClose={returnFromPage} />;
-  else if (path === '/help') screen = <HelpScreen onBack={returnFromPage} onOpenLibrary={() => navigate('/library')} onOpenSettings={() => navigate('/settings')} onOpenCampus={() => navigate('/')} onStartShift={startShift} />;
+  else if (path === '/help') screen = <HelpScreen onBack={returnFromPage} onOpenLibrary={() => navigate('/library')} onOpenSettings={() => navigate('/settings')} onOpenCampus={() => navigate('/')} onStartLevel={startLevelOne} onStartShift={startShift} />;
   else if (path === '/settings') screen = <Settings onClose={returnFromPage} />;
   else if (path === '/exit') {
     screen = getSessionToken()
@@ -206,7 +220,7 @@ export function App() {
       : <AdminLoginScreen currentUser={user} onLogin={(adminUser) => { setUser(adminUser); navigate('/admin', true); }} onBack={() => navigate('/')} />;
   } else if (path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/rewards') {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : !user
-      ? <LoginScreen onLogin={(profile) => { setUser(profile); setSessionNotice(''); }} onClose={() => navigate('/')} sessionNotice={sessionNotice} />
+      ? <LoginScreen intent={path} onOpenAdmin={openAdmin} onLogin={(profile) => { setUser(profile); setSessionNotice(''); }} onClose={closeGuestPage} sessionNotice={sessionNotice} />
       : path === '/profile/avatar'
         ? <AvatarEditor key={user.id} user={user} onSaved={acceptUpdatedProfile}
             onBack={returnFromPage}
@@ -224,9 +238,9 @@ export function App() {
           ? <BlitzWorkspace key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} />
           : <SeamlessShiftFlow key={user.id} onExit={returnFromPage} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;
   } else if (path === '/' || path === '/campus') screen = <HubScreen
-    user={user} onLoginClick={() => setLoginModalOpen(true)} onLogout={requestExit}
+    user={user} onLoginClick={openLogin} onLogout={requestExit}
     onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne}
-    onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={() => navigate('/admin')}
+    onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={openAdmin}
     onOpenLibrary={() => navigate('/library')} onVisitArchive={() => {
       const useR08 = query.get('stationArt') === 'r08';
       navigate(useR08 ? `/archive?returnTo=${encodeURIComponent(R08_STATION_PATH)}` : '/archive');
@@ -244,7 +258,7 @@ export function App() {
     <WorldLoadBoundary key={path} fallback={<main className="app-shell app-loading"><section className="panel compact-panel" role="alert"><h1>Не удалось открыть экран</h1><p>Проверьте соединение и перезагрузите страницу.</p><div className="hub-profile-actions"><button type="button" className="hub-action hub-action--primary" onClick={() => window.location.reload()}>Перезагрузить страницу</button><button type="button" className="hub-action" onClick={() => navigate('/help')}>Открыть помощь</button></div></section></main>}>
       <Suspense fallback={<LoadingScreen text="Открываем станцию…" />}>{stationWorld || path === '/codebook' ? routeContent : <PixelScrollArea key={focusKey} label={SCREEN_TITLES[path] ?? 'Страница'} className="app-page-scroll" viewportClassName="app-page-viewport">{routeContent}</PixelScrollArea>}</Suspense>
     </WorldLoadBoundary>
-    {loginModalOpen && <HubModalLayer label="Вход в учебную группу" onClose={closeLogin}><LoginScreen onLogin={finishLogin} onClose={closeLogin} isModal /></HubModalLayer>}
+    {loginModalOpen && <HubModalLayer label="Вход в учебную группу" onClose={closeLogin}><LoginScreen intent={pendingDestination} onOpenAdmin={openAdmin} onLogin={finishLogin} onClose={closeLogin} isModal /></HubModalLayer>}
     {setCodeModalOpen && user && <HubModalLayer label="Персональный код входа" onClose={() => setSetCodeModalOpen(false)}><SetCodeModal user={user} onSuccess={acceptUpdatedProfile} onClose={() => setSetCodeModalOpen(false)} /></HubModalLayer>}
     {exitDialogOpen && <HubDialog title="Завершить сеанс?" subtitle={user ? `Наблюдатель: ${user.displayName}` : 'Выход со станции'} icon="exit" onClose={() => { if (!exiting) setExitDialogOpen(false); }} footer={<div className="station-confirm-actions"><button type="button" className="hub-action" onClick={() => setExitDialogOpen(false)} disabled={exiting}>Остаться</button><button type="button" className="hub-action hub-action--primary" onClick={() => void finishExit()} disabled={exiting}>{exiting ? 'Завершаем сеанс…' : 'Выйти из игры'}</button></div>}>
       <p className="station-confirm-copy">{user ? 'Вы выйдете из профиля. Результаты и сохранённый персонаж останутся в вашей учётной записи.' : 'Музыка, фоновые звуки и игровая сцена остановятся.'}</p><p className="station-confirm-copy">Вернуться можно в любое время. Настройки этого браузера и закладки библиотеки сохранятся.</p>

@@ -10,7 +10,7 @@ import { StudyJournal } from './StudyJournal';
 import { WorldLoadBoundary } from './WorldLoadBoundary';
 import { HubDialog } from './HubDialog';
 import { StationHeader } from './StationHeader';
-import { StationActivities } from './StationActivities';
+import { StationActivities, LevelShortcut } from './StationActivities';
 import { usePresentationPreferences } from '../settings/settingsStore';
 
 const WorldCanvas = lazy(() => import('../../game/WorldCanvas').then((module) => ({ default: module.WorldCanvas })));
@@ -18,7 +18,7 @@ const ExperimentalWorldCanvas = lazy(() => import('../../game/ExperimentalWorldC
 
 interface HubScreenProps {
   user: SessionUser | null;
-  onLoginClick: () => void;
+  onLoginClick: (origin?: 'journal') => void;
   onLogout: () => void;
   onOpenSetCode: () => void;
   onStartShift: () => void;
@@ -38,10 +38,10 @@ interface HubScreenProps {
   stationPresence: number;
 }
 
-const facilities: Record<string, { title: string; icon: string; description: string; action?: 'shift' | 'archive' }> = {
+const facilities: Record<string, { title: string; icon: string; description: string; action?: 'archive' }> = {
   'meteo-site': { title: 'Метеоплощадка', icon: 'weather', description: 'Площадка для знакомства с метеорологическими приборами. Учебный модуль наблюдений находится в разработке.' },
   canteen: { title: 'Дежурная столовая', icon: 'observer', description: 'Место отдыха между занятиями.' },
-  codepost: { title: 'Кодовый пост', icon: 'kn01', description: 'Рабочее место дежурного. Примите смену, выполните задания КН-01 и разберите ответы с наставником.', action: 'shift' },
+
   archive: { title: 'Архив наблюдений', icon: 'archive', description: 'Читальный зал, понятия и определения, проверенные источники и памятки. Посетите комнату или откройте библиотеку.', action: 'archive' },
   cartography: { title: 'Картографический класс', icon: 'cartography', description: 'Самостоятельный модуль анализа карт находится в разработке. Доступные учебные задания входят в смену КН-01.' },
   radar: { title: 'Радарный комплекс', icon: 'radar', description: 'Учебный модуль радиолокации находится в разработке.' },
@@ -61,7 +61,9 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
   const [sceneError, setSceneError] = useState(false);
   const [slowScene, setSlowScene] = useState(false);
   const [selectedFacility, setSelectedFacility] = useState<string | null>(null);
-  const [levelOne, setLevelOne] = useState<LevelOneLobby | null>(null);
+  // The lobby belongs to one profile. Never flash the last player's score
+  // or offer a fresh start while a saved attempt is still being fetched.
+  const [levelOne, setLevelOne] = useState<{ owner: string; lobby: LevelOneLobby | null } | null>(null);
   const bridge = useRef<WorldBridge | null>(null);
   const preferencesRef = useRef(preferences);
   const modalRef = useRef(Boolean(activeModal || selectedFacility || externalModalOpen));
@@ -74,7 +76,10 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
     let active = true;
     const abort = new AbortController();
     const timer = window.setTimeout(() => abort.abort(), 8_000);
-    api.levelOneLobby(abort.signal).then(state => { if (active) setLevelOne(state); }).catch(() => { /* The level screen provides explicit recovery. */ }).finally(() => window.clearTimeout(timer));
+    api.levelOneLobby(abort.signal)
+      .then(lobby => { if (active) setLevelOne({ owner: user.id, lobby }); })
+      .catch(() => { if (active) setLevelOne({ owner: user.id, lobby: null }); })
+      .finally(() => window.clearTimeout(timer));
     return () => { active = false; abort.abort(); window.clearTimeout(timer); };
   }, [user?.id]);
 
@@ -97,7 +102,7 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
         setSceneError(true);
       }));
       unsubscribers.push(worldBridge.on('world:building_click', (buildingId: string) => {
-        if (!facilities[buildingId]) return;
+        if (buildingId !== 'codepost' && !facilities[buildingId]) return;
         setActiveModal(null);
         setSelectedFacility(buildingId);
       }));
@@ -153,9 +158,17 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
     else bridge.current?.emit('ui:open_scene', { scene });
   }
 
-  const level = levelOne?.session;
-  const levelAction = level?.status === 'active' ? 'Продолжить' : level?.status === 'completed' ? 'Итоги' : 'Начать';
-  const levelLabel = level?.status === 'completed' ? 'Итоги уровня' : `${levelAction} уровень`;
+  const status = user && levelOne?.owner === user.id ? levelOne.lobby : undefined;
+  const level = status?.session;
+  const checking = sessionPending || (user && status === undefined);
+  const levelLabel = checking || status === null ? 'К уровню'
+    : level?.status === 'completed' ? 'Итоги уровня' : level ? 'Продолжить уровень' : 'Начать уровень';
+  const detail = checking ? 'Проверяем прогресс…' : status === null ? 'Прогресс недоступен'
+    : level?.status === 'completed' ? `Верно ${level.progress.correct} из ${level.progress.total}`
+    : level ? `Проверено ${level.progress.answered} из ${level.progress.total}`
+    : user ? 'Первый бланк · КН-01' : '6 заданий · Вход по группе';
+  const shortcut = <LevelShortcut label={levelLabel} detail={detail} progress={level?.progress}
+    disabled={sessionPending} onOpen={() => closeThen(onStartLevelOne)} />;
 
   return (
     <main className="game-viewport hub-screen" aria-label={GAME_TITLE} data-world-state={sceneError ? 'error' : sceneReady ? 'ready' : 'loading'}>
@@ -168,14 +181,14 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
       </section>}
 
       <StationHeader user={user} pending={sessionPending} onProfile={() => setActiveModal('profile')}
-        onLogin={onLoginClick} onJournal={() => setActiveModal('journal')} onRewards={onOpenRewards} onSettings={onOpenSettings} />
+        onLogin={() => onLoginClick()} onJournal={() => setActiveModal('journal')} onRewards={onOpenRewards} onSettings={onOpenSettings} />
 
       {sessionNotice && <p className="hub-session-notice" role="status">{sessionNotice}</p>}
 
       <StationNavDock
         onStartLevel={onStartLevelOne}
         primaryLabel={levelLabel}
-        primaryDescription={level ? `Проверено ${level.progress.answered} из ${level.progress.total}` : 'Первый бланк · КН-01'}
+        primaryDescription={detail}
         onOpenHelp={onOpenHelp}
         onOpenActivities={() => setActiveModal('route')}
         onOpenLibrary={currentScene === 'archive' ? () => openScene('hub') : onOpenLibrary}
@@ -190,9 +203,7 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
           subtitle={facilities[selectedFacility].action ? 'Занятия и материалы' : 'Раздел закрыт'}
           icon={facilities[selectedFacility].icon}
           onClose={() => setSelectedFacility(null)}
-          footer={facilities[selectedFacility].action === 'shift'
-            ? <><button type="button" className="hub-action hub-action--primary" disabled={sessionPending} onClick={() => closeThen(onStartLevelOne)}>{levelLabel}</button><button type="button" className="hub-action" disabled={sessionPending} onClick={() => closeThen(onStartShift)}>Начать смену</button><button type="button" className="hub-action" disabled={sessionPending} onClick={() => closeThen(onStartBlitz)}>Блиц-практика · 90 с</button></>
-            : facilities[selectedFacility].action === 'archive'
+          footer={facilities[selectedFacility].action === 'archive'
               ? <><button type="button" className="hub-action hub-action--primary" onClick={() => closeThen(onOpenLibrary)}>Открыть библиотеку</button><button type="button" className="hub-action" onClick={() => openScene('archive')}>Посетить читальный зал</button></>
               : <button type="button" className="hub-action" onClick={() => setSelectedFacility(null)}>Вернуться на площадь</button>}
         >
@@ -200,15 +211,21 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
         </HubDialog>
       )}
 
-      {activeModal === 'route' && <StationActivities
-        sessionPending={sessionPending} onClose={() => setActiveModal(null)} levelAction={levelAction}
-        onLevel={() => closeThen(onStartLevelOne)} onShift={() => closeThen(onStartShift)}
+      {(activeModal === 'route' || selectedFacility === 'codepost') && <StationActivities
+        atPost={selectedFacility === 'codepost'} shortcut={shortcut}
+        sessionPending={sessionPending} onClose={() => { setActiveModal(null); setSelectedFacility(null); }}
+        onShift={() => closeThen(onStartShift)}
         onBlitz={() => closeThen(onStartBlitz)} onLibrary={() => closeThen(onOpenLibrary)}
         onArchive={() => openScene('archive')} />}
 
       {activeModal === 'journal' && (
-        <HubDialog title="Журнал занятий" subtitle={user ? user.displayName : 'Ваши занятия и достижения'} icon="telegram" onClose={() => setActiveModal(null)} footer={<button type="button" className="hub-action hub-action--primary" disabled={sessionPending} onClick={() => closeThen(onStartShift)}>Начать смену</button>}>
-          <StudyJournal key={user?.id ?? 'guest'} user={user} onLogin={() => closeThen(onLoginClick)} onOpenEquipment={() => closeThen(onOpenAvatar)} />
+        <HubDialog title="Журнал занятий" subtitle={user ? user.displayName : 'Ваши занятия и достижения'} icon="telegram" onClose={() => setActiveModal(null)}>
+          {user && shortcut}
+          <StudyJournal key={user?.id ?? 'guest'} user={user} onLogin={() => onLoginClick('journal')} onOpenEquipment={() => closeThen(onOpenAvatar)} />
+          {user && <div className="hub-journal-links">
+            <button type="button" className="hub-action" onClick={() => closeThen(onStartShift)}>К смене КН-01</button>
+            {onOpenRewards && <button type="button" className="hub-action" onClick={() => closeThen(onOpenRewards)}>Все награды</button>}
+          </div>}
         </HubDialog>
       )}
 

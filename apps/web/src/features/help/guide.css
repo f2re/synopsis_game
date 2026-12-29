@@ -1,0 +1,44 @@
+.station-page.station-help {
+  --station-ink: #f2f7ff;
+  --station-muted: #cce0ff;
+  --station-gold: #ffda7a;
+  background: radial-gradient(ellipse at 65% 0%, #1e477b 0, #102750 35%, #070f28 80%);
+  padding-inline: max(24px, (100vw - 1100px) / 2);
+}
+.station-help .station-page__header { margin: 0; padding-bottom: 16px; }
+.station-help .station-page__brand { color: #ffda7a; }
+.guide-desk {
+  padding: 26px 32px;
+  margin-bottom: 26px;
+  background: linear-gradient(90deg,#091939 0 30%,#091939d9 40%, #09193900 75%),
+    url('/assets/atmosphere/workrooms-r01/telegraph/room-front.png') right 72% / 70% auto no-repeat,
+    url('/assets/atmosphere/workrooms-r01/telegraph/window-view.png') right 72% / 70% auto no-repeat, #091939;
+  image-rendering: pixelated;
+  border: 2px solid #5988ba;
+  box-shadow: 0 3px #040822;
+}
+.guide-desk .station-eyebrow { color: #ffd780; }
+.guide-desk h1 { font-size: clamp(29px, 4vw, 42px); font-weight: normal; text-shadow: 0 3px #0b1632; }
+.guide-desk p { color: #d7edff; margin: 0 0 20px; font-size: 17px; }
+.guide-desk button { font-size: 19px; min-height: 50px; padding-inline: 24px; }
+.station-help .station-paper { background: #fff0ce; color: #152542; border: 2px solid #fff9e6; box-shadow: inset 0 -4px #e4bd79, 0 4px #030d21; }
+.station-help .station-paper li::marker { color: #875225; }
+.station-help .station-paper li { line-height: 1.55; margin-bottom: 15px; }
+.station-help .station-paper strong { font-size: 19px; color: #103764; }
+.station-help .station-paper h2 { font-size: 25px; color: #142f60; }
+.station-help .station-help-aside { gap: 12px; }
+.station-help .station-help-aside h2 { margin-bottom: 4px; color: #ffdf9b; }
+.station-help-aside .station-menu-button { color: #fff; background: linear-gradient(#1f4074,#132a53); border-color: #5985be; }
+.station-help-aside .station-menu-button small { color: #c7deff; }
+.station-help-aside .station-menu-button:hover { background: #224d83; border-color: #ffda83; }
+.station-help .station-help-shortcuts, .station-help-faq details { background: #0f2446; border-color: #355d97; }
+.station-help .station-help-shortcuts dd, .station-help-faq details p, .station-help-aside .station-notice { color: #c4defd; }
+.station-help .station-help-shortcuts kbd { background: #1c3c6c; border-color: #5686b5; }
+.station-help .station-help-faq summary:hover { background: #193461; }
+@media(max-width: 700px) {
+  .station-page.station-help { padding: 14px 14px 32px; }
+  .guide-desk { padding: 18px; margin-bottom: 18px; background-size: cover, cover, cover; background-position: center, 32% 66%, 32% 66%; }
+  .guide-desk h1, .guide-desk p, .guide-desk .station-eyebrow { text-shadow: 0 2px 2px #030d21, 0 1px 6px #030d21; }
+  .station-help .station-page__brand { max-width: 50%; }
+  .station-help .station-help-layout { gap: 18px; }
+}

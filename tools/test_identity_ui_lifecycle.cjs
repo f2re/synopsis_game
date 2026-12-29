@@ -17,6 +17,7 @@ const window = {
   clearTimeout(id) { clearTimeout(id); timers.delete(id); },
 };
 const identity = load('apps/web/src/features/identity/IdentityScreens.tsx', {
+  './station-login.css': {},
   '../../api': { api, ApiError: Error, getSessionToken: () => sessionToken, cancelPendingLogin() { cancellations++; } },
   '../ui/PixelSwitch': { PixelSwitch: 'PixelSwitch' },
   '../hub/HubModalLayer': { HubModalLayer: 'HubModalLayer' },
@@ -81,6 +82,44 @@ const profile = { id: 'observer-b', displayName: 'Наблюдатель Б', gr
   assert.equal(list(retry, 'select')[1].props.value, profile.id);
   assert.doesNotMatch(text(retry.output), /Не удалось загрузить/);
   retry.unmount();
+
+  let openedAdmin = 0;
+  const classroom = new Runner(identity.LoginScreen, {
+    intent: '/level-one', onLogin() {}, onOpenAdmin() { openedAdmin++; },
+  });
+  recent('groups').resolve([]); await flush(classroom);
+  assert.match(text(classroom.output), /Первый уровень/);
+  assert.match(text(classroom.output), /Помощь и библиотека доступны без входа/);
+  button(classroom, 'Вход для администратора').props.onClick();
+  assert.equal(openedAdmin, 1);
+  button(classroom, 'Обновить список').props.onClick(); classroom.render();
+  recent('groups').resolve(['А', 'Б']); await flush(classroom);
+  recent('roster').resolve([]); await flush(classroom);
+  assert.match(text(classroom.output), /В этой группе пока нет учеников/);
+  list(classroom, 'select')[0].props.onChange({ target: { value: 'Б' } }); classroom.render();
+  recent('roster').reject(new Error('Disconnected')); await flush(classroom);
+  button(classroom, 'Повторить загрузку списка').props.onClick(); classroom.render();
+  recent('groups').resolve(['А', 'Б']); await flush(classroom);
+  assert.equal(recent('roster').args[0], 'Б', 'Retry preserves the selected group');
+  recent('roster').resolve([
+    { ...profile, hasCode: false },
+    { ...profile, id: 'other', displayName: 'Другой ученик', hasCode: true },
+  ]); await flush(classroom);
+  assert.equal(list(classroom, 'select')[1].props.value, '', 'A classmate must not be chosen by default');
+  assert.ok(button(classroom, 'Войти').props.disabled);
+  const previousLogin = recent('login');
+  await form(classroom).props.onSubmit(event);
+  assert.equal(recent('login'), previousLogin);
+  list(classroom, 'select')[1].props.onChange({ target: { value: 'other' } }); classroom.render();
+  assert.ok(button(classroom, 'Войти').props.disabled);
+  list(classroom, 'input')[0].props.onChange({ target: { value: '   ' } }); classroom.render();
+  assert.ok(button(classroom, 'Войти').props.disabled);
+  list(classroom, 'input')[0].props.onChange({ target: { value: 'Б7_v-' } }); classroom.render();
+  assert.ok(!button(classroom, 'Войти').props.disabled);
+  list(classroom, 'select')[1].props.onChange({ target: { value: profile.id } }); classroom.render();
+  assert.equal(list(classroom, 'input')[0].props.value, '', 'Changing learners clears the previous code');
+  assert.ok(!button(classroom, 'Войти').props.disabled);
+  classroom.unmount();
 
   const admin = new Runner(identity.AdminLoginScreen, { currentUser: null, onLogin: user => accepted.push(user), onBack() {} });
   list(admin, 'input')[0].props.onChange({ target: { value: 'test-only-code' } }); admin.render();
