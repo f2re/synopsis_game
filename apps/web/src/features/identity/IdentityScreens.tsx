@@ -63,6 +63,9 @@ export function LoginScreen({
     api.groups(abort.signal)
       .then((items) => {
         if (disposed) return;
+        if (!Array.isArray(items) || !items.every(name => typeof name === 'string' && name.trim())) {
+          throw new Error('Invalid group list');
+        }
         setGroups(items);
         if (items[0]) setGroupId(items[0]);
       })
@@ -88,6 +91,12 @@ export function LoginScreen({
     api.roster(groupId, abort.signal)
       .then((items) => {
         if (disposed) return;
+        if (!Array.isArray(items) || !items.every(user =>
+          typeof user?.id === 'string' && user.id.trim() &&
+          typeof user.displayName === 'string' && user.displayName.trim() &&
+          user.groupId === groupId && (user.hasCode === undefined || typeof user.hasCode === 'boolean'))) {
+          throw new Error('Invalid group roster');
+        }
         setUsers(items);
         setUserId(items[0]?.id ?? '');
       })

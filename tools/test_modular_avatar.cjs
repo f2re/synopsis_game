@@ -124,19 +124,32 @@ async function screenChecks() {
   titleRunner.unmount();
 
   // The hub's real markup consumes the same confirmed PNG without loading its effects or Phaser.
+  const header = load('apps/web/src/features/hub/StationHeader.tsx', {
+    '../../brand': { GAME_MARK: '26063', GAME_CALLSIGN: 'Синоптик', GAME_TITLE: '26063' },
+    '../avatar/SavedAvatarPortrait': portraitModule,
+    '../ui/PixelIcon': { PixelIcon: 'PixelIcon' }, './HubIcon': { HubIcon: 'HubIcon' },
+  });
   const hub = load('apps/web/src/features/hub/HubScreen.tsx', {
     '@synopsis/world-engine/renderer-mode': load('packages/world-engine/src/runtime/hubRendererMode.ts'),
     '../../api': { api: { levelOneLobby: async () => ({ levelId: 'first-codepost', title: 'Первый бланк: температура и точка росы', total: 6, help: { reference: 'free', retry: false, timer: false }, completedRuns: 0, bestCorrect: 0, session: null }) } },
     '../../brand': { GAME_MARK: '26063', GAME_CALLSIGN: 'Синоптик', GAME_TITLE: '26063' }, '../avatar/SavedAvatarPortrait': portraitModule,
     '../ui/PixelIcon': { PixelIcon: 'PixelIcon' }, '../ui/PixelSwitch': { PixelSwitch: 'PixelSwitch' }, '../ui/StationNavDock': { StationNavDock: 'StationNavDock' },
     './StudyJournal': { StudyJournal: 'StudyJournal' }, './WorldLoadBoundary': { WorldLoadBoundary: 'WorldLoadBoundary' },
-    './HubDialog': { HubDialog: 'HubDialog' }, './HubIcon': { HubIcon: 'HubIcon' },
+    './HubDialog': { HubDialog: 'HubDialog' }, './StationHeader': header,
+    './StationActivities': { StationActivities: 'StationActivities' },
     '../settings/settingsStore': { usePresentationPreferences: () => ({}) },
   }, { window: { matchMedia: () => ({ matches: false }) } });
   const hubRunner = new Runner(hub.HubScreen, { user: user('hub') }, { effects: false });
-  assert.equal(image(portraitNode(hubRunner).props.portrait).props.src, first.avatarPortrait.pngDataUrl);
+  const headerProps = () => nodes(hubRunner.output).find(node => node.type === header.StationHeader).props;
+  const headerRunner = new Runner(header.StationHeader, headerProps(), { effects: false });
+  assert.equal(image(portraitNode(headerRunner).props.portrait).props.src, first.avatarPortrait.pngDataUrl);
   hubRunner.render({ user: user('hub', second) });
-  assert.equal(portraitNode(hubRunner).props.portrait.sha256, second.avatarPortrait.sha256);
+  headerRunner.render(headerProps());
+  assert.equal(portraitNode(headerRunner).props.portrait.sha256, second.avatarPortrait.sha256);
+  hubRunner.render({ user: null });
+  headerRunner.render(headerProps());
+  assert.equal(portraitNode(headerRunner), undefined, 'The guest header never keeps a former portrait');
+  headerRunner.unmount();
   hubRunner.unmount();
 
   const starts = [];
@@ -218,7 +231,7 @@ async function screenChecks() {
   assert.equal(window.count(), 0);
 
   await staticCompositorCheck(); await screenChecks();
-  for (const file of ['apps/web/src/features/title/TitleScreen.tsx', 'apps/web/src/features/hub/HubScreen.tsx', 'apps/web/src/features/shift/ShiftWorkspace.tsx', 'apps/web/src/features/shift/BlitzWorkspace.tsx', 'apps/web/src/game/WorldCanvas.tsx']) {
+  for (const file of ['apps/web/src/features/title/TitleScreen.tsx', 'apps/web/src/features/hub/HubScreen.tsx', 'apps/web/src/features/hub/StationHeader.tsx', 'apps/web/src/features/shift/ShiftWorkspace.tsx', 'apps/web/src/features/shift/BlitzWorkspace.tsx', 'apps/web/src/game/WorldCanvas.tsx']) {
     const source = fs.readFileSync(file, 'utf8');
     assert(!/\bAvatarPreview\b|modularAvatarCompositor|LegacyAvatarPreview|world-engine\/avatar/.test(source), `Fitting compositor leaked into ${file}`);
   }

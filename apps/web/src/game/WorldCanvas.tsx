@@ -32,8 +32,8 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
 
   function publishBuildingFocus() {
     const active = document.activeElement;
-    const keyboardTarget = active instanceof HTMLElement && active.matches('[data-building-id]:focus-visible')
-      ? active.dataset.buildingId ?? null : null;
+    const keyboardTarget = active instanceof HTMLElement && active.matches('[data-building-id]:focus-visible, [data-facade-id]:focus-visible')
+      ? active.dataset.buildingId ?? active.dataset.facadeId ?? null : null;
     const buildingId = keyboardTarget ?? hoveredBuilding.current;
     if (hostRef.current) hostRef.current.dataset.focusedBuilding = buildingId ?? '';
     worldBridge.emit('ui:focus_building', { buildingId });
@@ -282,8 +282,10 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
           type="button"
           aria-label={`${target.label}. ${target.state === 'locked' ? 'Модуль готовится' : 'Открыть'}`}
           title={target.label}
-          data-building-id={target.id}
-          data-entrance-state={showR08 ? target.state : undefined}
+          data-building-id={target.signOnly ? undefined : target.id}
+          data-facade-id={target.sign ? target.id : undefined}
+          data-entrance-state={target.state}
+          className={stationView ? 'station-door' : undefined}
           onFocus={publishBuildingFocus}
           onBlur={publishBuildingFocus}
           onPointerEnter={() => { hoveredBuilding.current = target.id; publishBuildingFocus(); }}
@@ -295,25 +297,43 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
             padding: 0, margin: 0, border: 0, outline: showR08 ? undefined : 'none',
             background: 'transparent', cursor: 'pointer', zIndex: 2,
           }}
-        >{showR08 && <>
-          <span className="r08-entrance-icon" aria-hidden="true" />
-          <span className="r08-entrance-label" aria-hidden="true">{target.label}</span>
-        </>}</button>
+        >
+          {stationView && target.sign && (
+            <span aria-hidden="true" className="station-sign" data-compact={target.sign.compact}
+              style={{ left: target.sign.x, top: target.sign.y, width: target.sign.width }}>
+              <span className="station-sign__face">
+                <i />
+                {!target.sign.compact && target.label}
+              </span>
+            </span>
+          )}
+          {stationView && !target.sign && <span aria-hidden="true" className="station-door__marker" />}
+          {showR08 && <>
+            <span className="r08-entrance-icon" aria-hidden="true" />
+            <span className="r08-entrance-label" aria-hidden="true">{target.label}</span>
+          </>}
+        </button>
       ))}
       {stationView && (
         <div className="station-pan-controls" role="group" aria-label="Вид станции">
           <button type="button" className="station-pan-controls__view" data-station-view-mode={stationView.mode}
+            aria-label={stationView.mode === 'overview' ? 'Приблизить' : 'Вся станция'}
+            title={stationView.mode === 'overview' ? 'Приблизить' : 'Вся станция'}
             onClick={() => worldBridge.emit('ui:station_view', stationView.mode === 'overview' ? 'detail' : 'overview')}>
-            {stationView.mode === 'overview' ? 'Приблизить' : 'Вся станция'}
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+              <path fillRule="evenodd" d="M4 1h9v2h2v2h2v8h-2v2h-2v2H5v-2H3v-2H1V5h2V3h1z M5 4v1H4v8h1v1h8v-1h1V5h-1V4z" />
+              <path d="M14 13h3v2h2v2h2v4h-4v-2h-2v-2h-2v-3zM6 8h6v2H6z" />
+              {stationView.mode === 'overview' && <path d="M8 6h2v6H8z" />}
+            </svg>
           </button>
           {(stationView.canPanLeft || stationView.canPanRight) && <>
             <button type="button" data-station-pan="left" aria-label="Посмотреть влево"
               disabled={!stationView.canPanLeft} onClick={() => worldBridge.emit('ui:station_pan', 'left')}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3H8v3H5v6h3v3h3v-3H8V6h3z" fill="currentColor" /></svg>
+              <svg width="24" height="24" viewBox="0 0 18 18" aria-hidden="true"><path d="M13 2H9v3H6v2H3v4h3v2h3v3h4v-4h-3v-2H7V8h3V6h3Z" fill="currentColor" /></svg>
             </button>
             <button type="button" data-station-pan="right" aria-label="Посмотреть вправо"
               disabled={!stationView.canPanRight} onClick={() => worldBridge.emit('ui:station_pan', 'right')}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 3h3v3h3v6h-3v3H7v-3h3V6H7z" fill="currentColor" /></svg>
+              <svg width="24" height="24" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2h4v3h3v2h3v4h-3v2H9v3H5v-4h3v-2h3V8H8V6H5Z" fill="currentColor" /></svg>
             </button>
           </>}
         </div>

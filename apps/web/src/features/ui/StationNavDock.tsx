@@ -1,62 +1,49 @@
-import { HubIcon } from '../hub/HubIcon';
+import { PixelIcon } from './PixelIcon';
 
-export type StationDockModalId = 'guide' | 'route' | 'journal' | 'settings' | 'profile' | null;
+export type StationDockModalId = 'route' | 'journal' | 'profile' | null;
 
 export interface StationNavDockProps {
-  onStartShift: () => void;
-  onOpenModal: (modal: Exclude<StationDockModalId, null>) => void;
-  onOpenArchive: () => void;
-  onOpenLibrary?: () => void;
+  onStartLevel: () => void;
+  onOpenActivities: () => void;
+  onOpenHelp: () => void;
+  onOpenLibrary: () => void;
   onOpenProfile: () => void;
-  className?: string;
-  currentScene?: string;
-  sceneReady?: boolean;
-  sessionPending?: boolean;
-  primaryLabel?: string;
-  primaryDescription?: string;
+  inArchive: boolean;
+  sessionPending: boolean;
+  primaryLabel: string;
+  primaryDescription: string;
 }
 
-/** R01: the central amber action is the only primary action on the campus. */
+/** Each visible destination is also reachable without the world renderer. */
 export function StationNavDock({
-  onStartShift,
-  onOpenModal,
-  onOpenArchive,
-  onOpenLibrary,
-  onOpenProfile,
-  className = '',
-  currentScene = 'hub',
-  sceneReady = false,
-  sessionPending = false,
-  primaryLabel = 'Начать смену',
-  primaryDescription = 'КН-01 · приём дежурства',
+  onStartLevel, onOpenActivities, onOpenHelp, onOpenLibrary, onOpenProfile,
+  inArchive, sessionPending, primaryLabel, primaryDescription,
 }: StationNavDockProps) {
-  const inArchive = currentScene === 'archive';
   return (
-    <nav className={`hub-dock ${className}`.trim()} aria-label="Действия станции">
-      <button type="button" className="hub-dock__button hub-dock__guide" onClick={() => onOpenModal('guide')}>
-        <HubIcon name="guide" size={40} />
-        <span><strong>Управление</strong><small>Клавиши и помощь</small></span>
-        <span className="hub-dock__arrow" aria-hidden="true">›</span>
+    <nav className="hub-dock" aria-label="Действия станции">
+      <button type="button" className="hub-dock__button hub-dock__guide" onClick={onOpenHelp}>
+        <PixelIcon name="help" size={40} alt="" />
+        <span><strong>Помощь</strong><small>Управление</small></span>
       </button>
-      <button type="button" className="hub-dock__button hub-dock__route" onClick={() => onOpenModal('route')}>
-        <HubIcon name="cartography" size={40} />
-        <span><strong>Маршрут</strong><small>Помещения и задачи</small></span>
-        <span className="hub-dock__arrow" aria-hidden="true">›</span>
+      <button type="button" className="hub-dock__button hub-dock__route" onClick={onOpenActivities} aria-haspopup="dialog">
+        <PixelIcon name="cartography" size={40} alt="" />
+        <span><strong>Занятия</strong><small>Смена и блиц</small></span>
       </button>
-      <button type="button" className="hub-dock__button hub-dock__primary" onClick={onStartShift} disabled={sessionPending}>
-        <HubIcon name="weather" size={48} />
+      <button type="button" className="hub-dock__button hub-dock__primary" onClick={onStartLevel} disabled={sessionPending}>
+        <span className="hub-dock__plate" aria-hidden="true" />
+        <PixelIcon name="weather" size={48} alt="" />
         <span><strong>{primaryLabel}</strong><small>{primaryDescription}</small></span>
-        <span className="hub-dock__arrow" aria-hidden="true">›</span>
+        <svg className="hub-dock__arrow" aria-hidden="true" viewBox="0 0 12 18" width="12" height="18">
+          <path fill="currentColor" d="M0 0h6v3h3v3h3v6H9v3H6v3H0v-3h3v-3h3V6H3V3H0z" />
+        </svg>
       </button>
-      <button type="button" className="hub-dock__button hub-dock__archive" onClick={inArchive ? onOpenArchive : onOpenLibrary ?? onOpenArchive} disabled={inArchive && !sceneReady}>
-        <HubIcon name={inArchive ? 'map' : 'archive'} size={40} />
-        <span><strong>{inArchive ? 'На площадь' : 'Библиотека'}</strong><small>{inArchive ? 'Вернуться на площадь' : 'Понятия и справочник'}</small></span>
-        <span className="hub-dock__arrow" aria-hidden="true">›</span>
+      <button type="button" className="hub-dock__button hub-dock__archive" onClick={onOpenLibrary}>
+        <PixelIcon name={inArchive ? 'map' : 'library'} size={40} alt="" />
+        <span><strong>{inArchive ? 'На площадь' : 'Библиотека'}</strong><small>{inArchive ? 'Станция' : 'Справочник'}</small></span>
       </button>
       <button type="button" className="hub-dock__button hub-dock__profile" onClick={onOpenProfile} disabled={sessionPending}>
-        <HubIcon name="student" size={40} />
-        <span><strong>Персонаж</strong><small>Внешность и снаряжение</small></span>
-        <span className="hub-dock__arrow" aria-hidden="true">›</span>
+        <img className="hub-art-icon" src="/assets/items/wardrobe/backpack.city.png" width={40} height={40} alt="" draggable={false} />
+        <span><strong>Персонаж</strong><small>Снаряжение</small></span>
       </button>
     </nav>
   );

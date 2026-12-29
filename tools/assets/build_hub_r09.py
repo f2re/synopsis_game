@@ -3,7 +3,7 @@
 
 The provider clean plate is used only below explicitly selected moving pixels.
 Recombining the base layers at rest must reproduce the canonical master
-byte-for-byte in RGBA. The runtime architecture plane samples the same
+byte-for-byte in RGBA before the shared palette pass. The runtime architecture plane samples the same
 provider original at twice the texture density away from fixed edges. --check compares all generated
 manifest copies and PNG outputs.
 """
@@ -19,6 +19,11 @@ from pathlib import Path
 
 import PIL
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageMath
+
+if __package__:
+    from .r09_palette import StationPalette
+else:
+    from r09_palette import StationPalette
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = ROOT / "assets/source/environment/hub"
@@ -360,19 +365,19 @@ def build_outputs(spec: dict) -> tuple[dict[str, bytes], dict]:
 
     outputs: dict[str, bytes] = {}
     assets = []
+    pending: dict[str, tuple[Image.Image, tuple[int, ...]]] = {}
 
     def emit(asset_id: str, role: str, filename: str, full: Image.Image, depth: int, extra: dict | None = None, crop: bool = True, density: int = 1) -> None:
         if Path(filename).name != filename or not filename.endswith(".png"):
             raise ValueError("Export filenames must be plain PNG names")
-        if filename in outputs or any(a["id"] == asset_id for a in assets):
+        if filename in pending or any(a["id"] == asset_id for a in assets):
             raise ValueError("Duplicate output filename or semantic ID")
         box = full.getbbox() if crop else (0, 0, *CANVAS)
         if box is None:
             raise ValueError(f"Empty export: {asset_id}")
         image = full.crop(box)
         validate_rgba(image)
-        data = png_bytes(image)
-        outputs[filename] = data
+        pending[filename] = full, box
         x, y, logical_width, logical_height = (
             box[0] // density, box[1] // density, image.width // density, image.height // density,
         )
@@ -382,7 +387,7 @@ def build_outputs(spec: dict) -> tuple[dict[str, bytes], dict]:
             "url": PUBLIC_PREFIX + filename, "width": image.width, "height": image.height,
             "originalSceneXY": [x, y], "sourceBounds": [x, y, logical_width, logical_height],
             "pivotLocalPx": [image.width / 2, image.height], "anchorScenePx": anchor,
-            "depthSourceY": depth, "alphaPolicy": "binary", "sha256": digest(data), "bytes": len(data),
+            "depthSourceY": depth, "alphaPolicy": "binary",
         }
         if density != 1:
             asset["density"] = density
@@ -442,7 +447,7 @@ def build_outputs(spec: dict) -> tuple[dict[str, bytes], dict]:
     for asset_id, role, filename, image, depth in planes:
         if role in underpaint:
             image = cutout(base, underpaint[role])
-        extra = {"sourcePixelsExact": role == "clouds"}
+        extra = {"sourcePixelsExact": False}
         if role == "clouds":
             extra["motionReady"] = spec["review"].get("cloudMotionReady", False)
             extra["motionReview"] = spec["review"].get("cloudMotion", "pending-independent-review")
@@ -476,7 +481,7 @@ def build_outputs(spec: dict) -> tuple[dict[str, bytes], dict]:
         emit(entry["id"], "vegetation", entry["file"], image, entry["depthSourceY"], {
             "kind": entry["kind"], "rootFraction": entry["rootFraction"], "gain": entry["gain"],
             "maximumSourceDisplacement": entry["maximumSourceDisplacement"],
-            "sourcePixelsExact": True, "movingPixels": moving_pixels,
+            "sourcePixelsExact": False, "movingPixels": moving_pixels,
             "foregroundOccludesActors": foreground_pixels > 0,
             "maskRecipe": "editable-source-row-spans-or-polygons",
         })
@@ -549,6 +554,28 @@ def build_outputs(spec: dict) -> tuple[dict[str, bytes], dict]:
                     or not 0 <= falloff[1] <= falloff[0] <= 1):
                 raise ValueError("Light falloff must be two bounded descending source-row factors")
 
+    # Resolve receiver edits before grading the registered facade. The day
+    # and night passes share one mask. Never grade a white receiver itself.
+    window_file = next(r["file"] for r in spec["receivers"] if r["role"] == "window-light-mask")
+    palette = StationPalette(spec["palette"], spec["lightRegions"], pending[window_file][0].getchannel("A"),
+                             lighting_guide, sky_domain, water_domain)
+    by_key = {a["key"]: a for a in assets}
+    for asset in assets:
+        filename = Path(asset["url"]).name
+        image, box = pending.pop(filename)
+        if asset["role"] not in receiver_roles:
+            night = asset["role"] == "night-light"
+            role = by_key[asset["dayKey"]]["role"] if night else asset["role"]
+            source_alpha = image.getchannel("A")
+            image = palette.apply(image, role, night)
+            if image.getchannel("A").tobytes() != source_alpha.tobytes():
+                raise ValueError(f"The palette changed a silhouette: {filename}")
+        export = image.crop(box)
+        validate_rgba(export)
+        data = png_bytes(export)
+        outputs[filename] = data
+        asset.update(sha256=digest(data), bytes=len(data))
+
     runtime_domains = json.loads(json.dumps(spec["domains"]))
     runtime_domains["water"]["rowSpans"] = mask_row_spans(water_domain)
     runtime_domains["water"]["rowSpanConvention"] = "[sourceY, sourceXStart, sourceXEndExclusive]"
@@ -572,7 +599,8 @@ def build_outputs(spec: dict) -> tuple[dict[str, bytes], dict]:
             "cloudClipPixels": count(cloud_clip), "cloudClipDomain": "cloudClip",
             "skyPatchMode": spec.get("skyPatch", {}).get("kind", "provider-hidden-plate"),
             "masterRgbaSha256": digest(master.tobytes()), "exportResampling": "box, architecture detail only",
-            "paletteQuantization": False, "artAcceptanceImplied": False,
+            "paletteQuantization": False, "palette": spec["palette"]["kind"],
+            "paletteAlphaExact": True, "artAcceptanceImplied": False,
             "pngBytes": sum(len(data) for data in outputs.values()),
             "decodedRgbaBytes": sum(a["width"] * a["height"] * 4 for a in assets),
         },

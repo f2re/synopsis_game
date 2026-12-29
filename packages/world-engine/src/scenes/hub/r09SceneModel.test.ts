@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { R09_ENTRANCES, r09Viewport, r09Pan, r09EntranceTargets, r09PhaseStyle, r09CloudOffset } from './r09SceneModel.ts';
+import { R09_ENTRANCES, r09Viewport, r09Pan, r09EntranceTargets, r09InteractionLayout, r09PhaseStyle, r09CloudOffset } from './r09SceneModel.ts';
 
 test('portrait overview frames the entire painting below the HUD on request', () => {
   for (const [w, h] of [[390,844],[320,568]]) for (const dpr of [1,2]) {
@@ -83,5 +83,42 @@ test('local light hierarchy and clouds retain still pose and wrap outside the sc
     assert.ok(Number.isInteger(x) && x>=-31 && x<512);
     if(x<lastX)assert.ok(lastX>=511 && x+31<=1, 'wrap is outside visible sky');
     lastX=x;
+  }
+});
+
+test('signs share door focus and never steal taps from an adjacent entrance or the dock', () => {
+  for (const [width, height] of [[1366,768],[844,390],[1440,1000],[390,844],[320,568],[568,320],[640,360],[1920,1080]]) {
+    for (const dpr of [1, 1.25, 1.5, 2]) for (const mode of ['overview', 'detail'] as const) {
+      let v = r09Viewport(width * dpr, height * dpr, dpr, mode, 0);
+      for (let step = 0; step < 16; step++) {
+        const layout = r09InteractionLayout(v);
+        assert.equal(new Set(layout.map(t => t.id)).size, layout.length, 'one keyboard stop per building');
+        const boxes = layout.filter(t => !t.signOnly).map(({ x, y, width, height }) => ({ x, y, width, height }));
+        const panelLeft = width - (v.canPanLeft || v.canPanRight ? 176 : 76);
+        const panelBottom = height <= 600 ? 118 : 128;
+        assert.ok(boxes.every(b => b.y >= panelBottom || b.x + b.width <= panelLeft), 'doors clear camera controls');
+        boxes.push({ x: panelLeft, y: 0, width: width - panelLeft, height: panelBottom });
+        for (const t of layout) {
+          if (!t.sign) { assert.ok(!t.signOnly); continue; }
+          const left = t.x + t.sign.x - t.sign.width / 2, top = t.y + t.sign.y - 22;
+          assert.ok(t.sign.width >= 44 && left >= 0 && left + t.sign.width <= width);
+          assert.ok(top >= v.safeTop && top + 44 <= height - v.safeBottom);
+          assert.ok(boxes.every(b => b.x >= left + t.sign!.width || b.x + b.width <= left ||
+            b.y >= top + 44 || b.y + b.height <= top), `${t.id} at ${width} × ${height}, DPR ${dpr}`);
+          boxes.push({ x: left, y: top, width: t.sign.width, height: 44 });
+        }
+        if (!v.canPanRight) break;
+        v = r09Pan(v, 'right');
+      }
+    }
+  }
+});
+
+test('desktop and short landscape offer all six labeled facades, even above a cropped doorway', () => {
+  for (const [width, height] of [[1366,768],[844,390],[1920,1080]]) {
+    const layout = r09InteractionLayout(r09Viewport(width, height));
+    assert.equal(layout.length, R09_ENTRANCES.length);
+    assert.ok(layout.every(t => t.sign && !t.sign.compact));
+    assert.equal(Boolean(layout.find(t => t.id === 'archive')?.signOnly), width === 844);
   }
 });

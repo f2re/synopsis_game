@@ -34,7 +34,7 @@ async function checkRenderer(mode) {
     '../ui/StationNavDock': { StationNavDock: 'StationNavDock' },
     './StudyJournal': { StudyJournal: 'StudyJournal' },
     './WorldLoadBoundary': { WorldLoadBoundary: 'WorldLoadBoundary' },
-    './HubDialog': { HubDialog: 'HubDialog' }, './HubIcon': { HubIcon: 'HubIcon' },
+    './HubDialog': { HubDialog: 'HubDialog' }, './StationHeader': { StationHeader: 'StationHeader' }, './StationActivities': { StationActivities: 'StationActivities' },
     '../settings/settingsStore': { usePresentationPreferences: () => ({ soundEnabled: false, reducedMotion: false, lowPower: false }) },
   }, { window, document: { documentElement: { dataset: {} } } });
   const make = () => new Runner(HubScreen, { user: null, stationPresence: 0, onStartShift() {} });
