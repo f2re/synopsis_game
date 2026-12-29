@@ -189,7 +189,34 @@ export interface ShiftReward {
   practiceDays: number;
 }
 
+export interface PracticeReviewEntry {
+  answered: number;
+  instanceId: string;
+  question: string;
+  firstAttemptCorrect: boolean;
+  correct: boolean;
+  retried: boolean;
+  assisted: boolean;
+  explanation: string;
+}
+export interface PracticeResult {
+  shiftId: string;
+  completed: boolean;
+  answered: number;
+  correct: number;
+  total: number;
+  equipment: EquipmentSnapshot;
+  reward?: ShiftReward;
+  review: PracticeReviewEntry[];
+}
+export interface PracticeOverview {
+  active: ShiftProgress | null;
+  latest: { shiftId: string; correct: number; total: number } | null;
+  blitzEligible: boolean;
+  blitz: { progress: ShiftProgress; remainingMs: number } | null;
+}
 export interface ShiftStartResponse {
+  review: PracticeReviewEntry[];
   shiftId: string;
   mode: string;
   contentPack: string;
@@ -423,8 +450,18 @@ export const api = {
   async shiftReference(shiftId: string, instanceId: string): Promise<ShiftReference & { equipment: EquipmentSnapshot }> { return request(`/api/shifts/${encodeURIComponent(shiftId)}/reference`, { method: 'POST', body: JSON.stringify({ instanceId }) }, true); },
   async revealShiftAnswer(shiftId: string, instanceId: string): Promise<ShiftAnswerResponse> { return request(`/api/shifts/${encodeURIComponent(shiftId)}/reveal`, { method: 'POST', body: JSON.stringify({ instanceId }) }, true); },
   async submitTaskAnswer(shiftId: string, instanceId: string, answer: unknown, attempt: 1 | 2 = 1): Promise<ShiftAnswerResponse> { return request<ShiftAnswerResponse>(`/api/tasks/${encodeURIComponent(instanceId)}/answer`, { method: 'POST', body: JSON.stringify({ shiftId, answer, attempt }) }, true); },
-  async shiftResult(shiftId: string): Promise<{ shiftId: string; completed: boolean; answered: number; correct: number; total: number; equipment: EquipmentSnapshot; reward?: ShiftReward }> { return request(`/api/shifts/${encodeURIComponent(shiftId)}/result`, {}, true); },
-  async blitzLobby(): Promise<BlitzLobby> { return request('/api/blitz-practice', {}, true); },
+  async shiftResult(shiftId: string, signal?: AbortSignal): Promise<PracticeResult> {
+    return request(`/api/shifts/${encodeURIComponent(shiftId)}/result`, { signal }, true);
+  },
+  async practiceOverview(signal?: AbortSignal): Promise<PracticeOverview> {
+    const view = await request<PracticeOverview>('/api/shifts/overview', { signal }, true);
+    if (typeof view?.blitzEligible !== 'boolean' || (view.active !== null && !Number.isInteger(view.active?.answered)) ||
+        (view.latest !== null && !view.latest?.shiftId) || (view.blitz !== null && !view.blitz?.progress)) {
+      throw new ApiError(502, 'Не удалось прочитать журнал занятий.', 'invalid_practice_overview');
+    }
+    return view;
+  },
+  async blitzLobby(signal?: AbortSignal): Promise<BlitzLobby> { return request('/api/blitz-practice', { signal }, true); },
   async levelOneLobby(signal?: AbortSignal): Promise<LevelOneLobby> {
     const lobby = await request<LevelOneLobby>('/api/level-one', { signal }, true);
     const session = lobby?.session;
@@ -442,9 +479,9 @@ export const api = {
   async levelOneSession(id: string, signal?: AbortSignal): Promise<LevelOneSession> { return request(`/api/level-one/${encodeURIComponent(id)}`, { signal }, true); },
   async submitLevelOneAnswer(id: string, instanceId: string, answer: unknown, signal?: AbortSignal): Promise<LevelOneAnswerResponse> { return request(`/api/level-one/${encodeURIComponent(id)}/answer`, { method: 'POST', body: JSON.stringify({ instanceId, answer }), signal }, true); },
   async levelOneReference(id: string, instanceId: string, signal?: AbortSignal): Promise<ShiftReference & { equipment: EquipmentSnapshot }> { return request(`/api/level-one/${encodeURIComponent(id)}/reference`, { method: 'POST', body: JSON.stringify({ instanceId }), signal }, true); },
-  async startBlitz(requestId: string): Promise<BlitzSession> { return request('/api/blitz-practice', { method: 'POST', body: JSON.stringify({ requestId }) }, true); },
-  async blitzSession(id: string): Promise<BlitzSession> { return request(`/api/blitz-practice/${encodeURIComponent(id)}`, {}, true); },
-  async submitBlitzAnswer(id: string, instanceId: string, answer: unknown): Promise<BlitzAnswerResponse> { return request(`/api/blitz-practice/${encodeURIComponent(id)}/answer`, { method: 'POST', body: JSON.stringify({ instanceId, answer }) }, true); },
+  async startBlitz(requestId: string, signal?: AbortSignal): Promise<BlitzSession> { return request('/api/blitz-practice', { method: 'POST', signal, body: JSON.stringify({ requestId }) }, true); },
+  async blitzSession(id: string, signal?: AbortSignal): Promise<BlitzSession> { return request(`/api/blitz-practice/${encodeURIComponent(id)}`, { signal }, true); },
+  async submitBlitzAnswer(id: string, instanceId: string, answer: unknown, signal?: AbortSignal): Promise<BlitzAnswerResponse> { return request(`/api/blitz-practice/${encodeURIComponent(id)}/answer`, { method: 'POST', signal, body: JSON.stringify({ instanceId, answer }) }, true); },
   async adminUsers(): Promise<AdminUser[]> { return (await request<{ users: AdminUser[] }>('/api/admin/users', {}, true)).users; },
   async createUser(input: { displayName: string; groupId: string; roles?: UserRole[]; initialCode?: string }): Promise<AdminUser> { return (await request<{ user: AdminUser }>('/api/admin/users', { method: 'POST', body: JSON.stringify(input) }, true)).user; },
   async batchCreateUsers(input: { groupId: string; roles?: UserRole[]; users: Array<{ displayName: string; initialCode?: string }> }): Promise<{ groupId: string; count: number; created: Array<AdminUser & { initialCode: string }> }> { return request('/api/admin/users/batch', { method: 'POST', body: JSON.stringify(input) }, true); },

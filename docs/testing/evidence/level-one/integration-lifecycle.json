@@ -36,12 +36,12 @@
     "In-process request routing mirrors the endpoint mapping; production HTTP dispatch and deployment are not exercised."
   ],
   "sha256": {
-    "apps/web/src/features/levelOne/LevelOneScreen.tsx": "524f6f8b633b005eafa6958f59c1c471051f166d99d30a63892cbaaf7df9a228",
-    "apps/web/src/features/levelOne/levelOneModel.ts": "c05bf9eeb229851d8bd1c2522bcf3af796c89ca79d7d6c0491202a5b2b1a250a",
-    "apps/web/src/api.ts": "cbf1b753ce94ac900f0153d0488f9c50bde42aad9b59b0f8a866647c8492c3f1",
+    "apps/web/src/features/levelOne/LevelOneScreen.tsx": "3837965e32eafcaff016a8e937e5eb206a514331b64d7c5b4316df0539163a86",
+    "apps/web/src/features/levelOne/levelOneModel.ts": "074c66946640ee4fa782291c187384635bc6d7833c2a10106127172036c43db5",
+    "apps/web/src/api.ts": "986e264d098c33e509def1498c4aa02277d5a25b2d3f9f2fc049d7626346b616",
     "apps/web/src/features/avatar/AvatarEditor.tsx": "57b885459c8f49e7f91debfb25f60429ebd403f7a258dcf8eb96564110eaea8b",
     "apps/web/src/features/avatar/SavedAvatarPortrait.tsx": "28517d16993de6468879d77eada5c9399509b5130aa6a8ed028c3c8a87034f57",
-    "apps/server/src/modules/shift/shiftService.ts": "66a0db23197b8525db811c1e68f8a5a09bb34289f3f7704fcbe30aa1182f75eb",
+    "apps/server/src/modules/shift/shiftService.ts": "06c00a78df72f9dcb5532720f5b6f7fa982d3673a874fffa1ed40d608ae973f8",
     "apps/server/src/modules/shift/levelOneRules.ts": "734145fe24e6fb2c2353475b7029f158988930ca66d50be67467b71a2822c8a9",
     "apps/server/src/modules/equipment/trainingStore.ts": "fe95f88470b1d2692e6efccd481d77f22eb5fd122ff75a10324aeb6d55d0ed3d"
   }

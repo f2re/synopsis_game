@@ -3,7 +3,9 @@ import { PixelIcon } from './PixelIcon';
 export type StationDockModalId = 'route' | 'journal' | 'profile' | null;
 
 export interface StationNavDockProps {
-  onStartLevel: () => void;
+  onPrimary: () => void;
+  primaryPending: boolean;
+  primaryIcon: 'weather' | 'kn01' | 'trend';
   onOpenActivities: () => void;
   onOpenHelp: () => void;
   onOpenLibrary: () => void;
@@ -16,7 +18,7 @@ export interface StationNavDockProps {
 
 /** Each visible destination is also reachable without the world renderer. */
 export function StationNavDock({
-  onStartLevel, onOpenActivities, onOpenHelp, onOpenLibrary, onOpenProfile,
+  onPrimary, primaryIcon, primaryPending, onOpenActivities, onOpenHelp, onOpenLibrary, onOpenProfile,
   inArchive, sessionPending, primaryLabel, primaryDescription,
 }: StationNavDockProps) {
   return (
@@ -29,9 +31,9 @@ export function StationNavDock({
         <PixelIcon name="cartography" size={40} alt="" />
         <span><strong>Занятия</strong><small>Смена и блиц</small></span>
       </button>
-      <button type="button" className="hub-dock__button hub-dock__primary" onClick={onStartLevel} disabled={sessionPending}>
+      <button type="button" className="hub-dock__button hub-dock__primary" onClick={onPrimary} disabled={primaryPending}>
         <span className="hub-dock__plate" aria-hidden="true" />
-        <PixelIcon name="weather" size={48} alt="" />
+        <PixelIcon name={primaryIcon} size={48} alt="" />
         <span><strong>{primaryLabel}</strong><small>{primaryDescription}</small></span>
         <svg className="hub-dock__arrow" aria-hidden="true" viewBox="0 0 12 18" width="12" height="18">
           <path fill="currentColor" d="M0 0h6v3h3v3h3v6H9v3H6v3H0v-3h3v-3h3V6H3V3H0z" />

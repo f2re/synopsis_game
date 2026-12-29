@@ -8,7 +8,7 @@ import { handleRadioGroupKeyDown } from '../ui/radioGroupKeys';
 import { WorkroomBackdrop } from '../shift/WorkroomBackdrop';
 import { RewardGrants } from '../rewards/RewardGrants';
 import { SHIFT_HANDOVER_NOTE } from '../shift/shiftLore';
-import { clearLevelOneDraft, clearLevelOneStartKey, levelOneAnswer, levelOneCorrectAnswer, levelOneStartKey, readLevelOneDraft, reviewedLevelOneAnswer, saveLevelOneDraft, toggleLevelOneSign, type LevelOneDraft } from './levelOneModel';
+import { clearLevelOneDraft, clearLevelOneStartKey, levelOneAnswer, levelOneCorrectAnswer, levelOneStartKey, newStudyRequestId, readLevelOneDraft, reviewedLevelOneAnswer, saveLevelOneDraft, toggleLevelOneSign, type LevelOneDraft } from './levelOneModel';
 import '../shift/ShiftWorkspace.css';
 import './levelOne.css';
 
@@ -132,8 +132,8 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
     if (inFlight.current) return;
     const operation = ++operationSequence.current;
     inFlight.current = true; setBusy('starting'); setError('');
-    startKey.current ??= levelOneStartKey(localDraftStore(), user.id, () => crypto.randomUUID());
     try {
+      startKey.current ??= levelOneStartKey(localDraftStore(), user.id, newStudyRequestId);
       const next = await withRequest(signal => api.startLevelOne(startKey.current!, signal));
       if (!isCurrent(operation)) return;
       adoptSession(next); setNotice('');

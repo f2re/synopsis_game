@@ -39,9 +39,9 @@ const html = renderToStaticMarkup(React.createElement(DigitAnatomy, {
   groupType: fixture.payload.group,
   resolvedValue: fixture.answer.value,
 }));
-assert(html.includes('1021.8 гПа'), 'The component passes the resolved value to its parser');
+assert(html.includes('1021,8 гПа'), 'The component displays the resolved value with a decimal comma');
 const fallbackHtml = renderToStaticMarkup(React.createElement(DigitAnatomy, { codeGroup: '30218', groupType: '3PoPoPoPo' }));
 assert(fallbackHtml.includes('Расшифровка недоступна'));
-assert(!fallbackHtml.includes('21.8 гПа'));
+assert(!/21[.,]8 гПа/.test(fallbackHtml));
 assert.equal(parseGroupAnatomy('10234', '1snTTT', 999)[2].decodedValue, '+23.4 °C', 'Other group decoding stays unchanged');
 console.log('PASS: canonical station pressure, supplied high-altitude value, unavailable/non-finite fallback, component binding and unchanged temperature group.');

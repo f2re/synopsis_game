@@ -163,7 +163,7 @@ async function scrollSvgControl(page, control, requestedScrollTop) {
       const pixels = value.endsWith('px') ? Number.parseFloat(value) : NaN;
       return Number.isFinite(pixels) ? Math.max(8, pixels) : 8;
     };
-    // Honor the production 96px top inset under the sticky blitz timer.
+    // Honor the current CSS top inset under the sticky blitz timer.
     // This prepares the viewport with real wheel input before any sample.
     const left = frame.left + viewport.clientLeft + padding(style.scrollPaddingLeft);
     const top = frame.top + viewport.clientTop + padding(style.scrollPaddingTop);
@@ -535,6 +535,23 @@ async function fillTask(page, task, evidence) {
     assert.equal(await rows.nth(1).locator('code').innerText(), initial[0]);
     await rows.nth(1).getByRole('button', { name: /^Поднять/ }).press('Space');
     assert.deepEqual(await rows.locator('code').allTextContents(), initial, 'Both sequence controls preserve a complete order');
+    if (kind === 'dependencySequence' || evidence.phase === 'shift') {
+      // Move to another row before the next paint, as when rapidly
+      // reordering several groups. No deferred handler may steal its focus.
+      const retained = await rows.evaluateAll(async items => {
+        const down = items[0].querySelectorAll('button')[1];
+        const other = items[2].querySelector('button');
+        down.focus();
+        down.click();
+        await Promise.resolve();
+        other.focus();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return document.activeElement === other;
+      });
+      assert.ok(retained, 'A completed move must not steal focus from a later selection');
+      await rows.nth(1).getByRole('button', { name: /^Поднять/ }).press('ArrowUp');
+      assert.deepEqual(await rows.locator('code').allTextContents(), initial, 'ArrowUp restores the original order');
+    }
   } else if (kind === 'stationPlot' || kind === 'stationBoard') {
     const board = kind === 'stationBoard';
     const observations = page.locator(board ? '.station-board-observations button' : '.station-observation');
@@ -566,15 +583,48 @@ async function fillTask(page, task, evidence) {
           && page.context().browser().browserType().name() === 'firefox';
         const replacements = await clickSvgPosition(page, position, evidence, {
           indices: [3], fresh: false, name: 'filled-replacement',
-          ...(historical ? {
-            scrollTop: 158.51666259765625,
-            historicalGeometry: { scrollTop: 158.51666259765625,
-              bounds: { left: 889.4000244140625, top: 655.566650390625, width: 109.88334655761719, height: 53.55000305175781 } },
-          } : {}),
         });
         assert.ok(!replacements[0].after.observations[0].placed && replacements[0].after.observations[1].placed, 'The real edge click replaces T with the other observation');
         await observations.first().click();
         await clickSvgPosition(page, position, evidence, { indices: [0], fresh: false, name: 'restore-original' });
+
+        // The compact timer moved the diagram up. Also replay the original
+        // Firefox edge case with the old header height, after checking the
+        // current screen above. Neither the SVG nor its hit areas are modified.
+        if (historical) {
+          const desk = page.locator('.blitz-layout');
+          const geometry = { scrollTop: 158.51666259765625,
+            bounds: { left: 889.4000244140625, top: 655.566650390625, width: 109.88334655761719, height: 53.55000305175781 } };
+          await observations.nth(1).click();
+          try {
+            // The old heading + profile took 408.25px more vertical space.
+            // Direct wheel deltas snap to whole pixels, so place the first
+            // 40px above the viewport and let Firefox anchor the second block
+            // while adding the remaining fractional scroll to the first.
+            await desk.evaluate(node => {
+              const spacer = document.createElement('div');
+              spacer.style.height = '40px';
+              spacer.dataset.replayHeader = '';
+              const rest = spacer.cloneNode();
+              rest.style.height = '367.733333px';
+              node.before(spacer, rest);
+            });
+            await settleSvgLayout(page);
+            await scrollSvgControl(page, position, Math.floor(geometry.scrollTop));
+            await page.locator('[data-replay-header]').first().evaluate(node => { node.style.height = '40.516667px'; });
+            await settleSvgLayout(page);
+            const [replay] = await clickSvgPosition(page, position, evidence, {
+              indices: [3], fresh: false, name: 'historical-filled-replacement',
+              scrollTop: geometry.scrollTop, historicalGeometry: geometry,
+            });
+            assert.ok(!replay.after.observations[0].placed && replay.after.observations[1].placed, 'Historical Firefox edge still replaces T with Td');
+          } finally {
+            await page.locator('[data-replay-header]').evaluateAll(nodes => nodes.forEach(node => node.remove()));
+            await settleSvgLayout(page);
+          }
+          await observations.first().click();
+          await clickSvgPosition(page, position, evidence, { indices: [0], fresh: false, name: 'restore-after-replay' });
+        }
       }
     }
     assert.equal(await page.locator(board ? '.station-board-observations .is-placed' : '.station-observation.is-placed').count(), task.payload.observations.length);
@@ -810,8 +860,14 @@ async function checkShift({page, base, viewport, report, capture}) {
       } else {
         await page.getByRole('button', { name: 'Повторить ответ · 1 заряд', exact: true }).click();
         if (!skippedRetry) {
+          if (task.response.kind === 'numeric') await page.getByLabel('Числовой ответ', { exact: true }).fill('51,2');
           result = await afterClick(page, page.getByRole('button', { name: 'Перейти к разбору', exact: true }), `/api/shifts/${id}/reveal`);
           assert.equal(result.equipment.remaining.retry, 1, 'Leaving the second attempt does not spend its charge');
+          if (task.response.kind === 'numeric') {
+            const response = page.locator('.shift-feedback').getByText(/^Ваш ответ/);
+            await response.waitFor();
+            assert.match(await response.innerText(), /^Ваш ответ\s+0(?:\s|$)/, 'Reveal must show the first submitted answer, never the unsent retry draft');
+          }
           skippedRetry = true;
         } else {
           result = await afterClick(page, page.getByRole('button', { name: 'Проверить повторную попытку', exact: true }), `/api/tasks/${encodeURIComponent(task.instanceId)}/answer`);
@@ -837,13 +893,45 @@ async function checkShift({page, base, viewport, report, capture}) {
   const final = page.locator('.shift-debrief-overlay[open]'); await final.waitFor();
   await checkWorkroom(page, 'reading', report, 'shift-result');
   await exerciseScrollbar(page, final.locator('.shift-debrief-scroll'), report, `all-shift-result-scroll-${viewport.width}`);
+  const receipt = '/shift?result=' + id;
+  assert.equal(page.url(), base + receipt);
+  const startWrites = [];
+  const observe = request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/shifts') startWrites.push(request.url()); };
+  page.on('request', observe);
+  const verifyReport = async () => {
+    await final.waitFor();
+    assert.equal(page.url(), base + receipt);
+    assert.equal(await final.locator('.shift-journal-list li').count(), answered);
+    for (const label of ['На станцию', 'К блицу · 90 с']) {
+      const box = await final.getByRole('button', { name: label, exact: true }).boundingBox();
+      assert.ok(box && box.y >= 0 && box.y + box.height <= viewport.height && box.height >= 44, label + ' visible without scrolling');
+    }
+  };
+  await verifyReport();
+  await final.locator('.shift-debrief-scroll .pixel-scroll-area__viewport').evaluate(node => { node.scrollTop = 0; });
   await capture(page, `all-shift-result-${viewport.width}`);
+  await final.locator('.shift-journal-list summary').first().click();
+  await final.locator('.shift-journal-list details[open] p').first().waitFor();
+  await final.getByRole('button', { name: /Открыть награды/ }).click();
+  await page.locator('[data-reward-id]').first().waitFor();
+  await page.goBack();
+  await verifyReport();
+  await page.reload();
+  await verifyReport();
+  await final.getByRole('button', { name: /Открыть снаряжение|Выбрать полученный знак/ }).click();
+  await page.getByRole('button', { name: /К итогам смены/ }).first().click();
+  await verifyReport();
   await final.getByRole('button', { name: 'На станцию', exact: true }).click();
+  await page.getByRole('button', { name: 'Журнал занятий', exact: true }).click();
+  await page.getByRole('button', { name: /Разбор последней смены/ }).click();
+  await verifyReport();
+  assert.deepEqual(startWrites, [], 'History, reload and journal never start a new shift');
+  page.off('request', observe);
   report.cases.push({ name: `all-shift-controls-${viewport.width}`, actualAnswered: answered, kinds: [...kinds], reference, retried, revealed, skippedRetry, mentorTabs: true, earlyExitContinue: true, completed: true });
 }
 async function checkBlitz({page, base, viewport, report, capture}) {
   const pendingLobby = page.waitForResponse(response => pathOf(response) === '/api/blitz-practice' && response.request().method() === 'GET');
-  await page.goto(base + '/blitz');
+  await page.getByRole('dialog').getByRole('button', { name: 'К блицу · 90 с' }).click();
   const lobbyResponse = await pendingLobby;
   assert.ok(lobbyResponse.ok(), `GET /api/blitz-practice: ${lobbyResponse.status()}`);
   const lobby = await lobbyResponse.json();

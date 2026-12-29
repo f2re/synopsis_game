@@ -38,6 +38,10 @@ export function characterReturnPath(search: string): '/' | '/level-one' {
   return new URLSearchParams(search).get('returnTo') === '/level-one' ? '/level-one' : '/';
 }
 
+export function isShiftReportPath(path: string): boolean {
+  return /^\/shift\?result=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(path);
+}
+
 /** Keep a return only for an actual, permitted edge of the in-app history.
  * In particular a reading screen must never resume a task, and a shift
  * result must not be reconstructed by opening a new shift. */
@@ -46,6 +50,9 @@ export function pageReturnPath(location: string, previous: unknown): string {
   const search = location.slice(path.length);
   const from = typeof previous === 'string' ? previous : '';
   const source = from.split('?')[0];
+  // A saved receipt is read-only. Never allow a bare /shift here: it starts practice.
+  if ((path === '/rewards' || location === '/profile/avatar?section=badges') &&
+      isShiftReportPath(from)) return from;
   if (path === '/archive') {
     const preview = archiveReturnPath(search);
     if (preview !== '/') return preview;
@@ -62,6 +69,7 @@ export function pageReturnPath(location: string, previous: unknown): string {
 
 export function returnLabel(destination: string): string {
   switch (destination.split('?')[0]) {
+    case '/shift': return 'К итогам смены';
     case '/level-one': return 'К уровню';
     case '/profile/avatar': return 'К персонажу';
     case '/rewards': return 'К наградам';

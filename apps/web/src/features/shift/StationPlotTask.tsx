@@ -216,11 +216,15 @@ export function StationPlotTask({ payload, placements, onChange, disabled = fals
                 >
                   <circle className="station-slot-target" data-slot-id={slot.id} cx="500" cy="500" r={Math.max(127, minimumHitSize / 2)} stroke="none" strokeWidth="0" pointerEvents="all" aria-hidden="true" />
                   <circle className="station-slot-hit wind-hit" cx="500" cy="500" r="125" pointerEvents="none" />
-                  <line className="station-wind-line" x1="500" y1="500" x2={end.x} y2={end.y} />
+                  {(!observation || wind) && <line className="station-wind-line" x1="500" y1="500" x2={end.x} y2={end.y} />}
+                  {observation && !wind && (
+                    <text className="station-slot-text" x="500" y="515" textAnchor="middle">{observationText(observation)}</text>
+                  )}
                   {wind && (
                     <>
                       <circle className="station-wind-end" cx={end.x} cy={end.y} r="7" />
-                      <text className="station-wind-speed" x={end.x + 18} y={end.y - 18}>{wind.speedMs} м/с</text>
+                      <text className="station-wind-speed" x={end.x < 500 ? end.x - 18 : end.x + 18}
+                        textAnchor={end.x < 500 ? 'end' : 'start'} y={end.y - 18}>{wind.speedMs} м/с</text>
                     </>
                   )}
                 </g>
@@ -241,7 +245,8 @@ export function StationPlotTask({ payload, placements, onChange, disabled = fals
               >
                 <rect className="station-slot-target" data-slot-id={slot.id} x={slot.x - targetWidth / 2} y={slot.y - targetHeight / 2} width={targetWidth} height={targetHeight} rx="24" stroke="none" strokeWidth="0" pointerEvents="all" aria-hidden="true" />
                 <rect className="station-slot-hit" x={slot.x - 115} y={slot.y - 55} width="230" height="110" rx="22" pointerEvents="none" />
-                <text className="station-slot-text" x={slot.x} y={slot.y + 12} textAnchor="middle">
+                <text className="station-slot-text" x={slot.x} y={slot.y + 12} textAnchor="middle"
+                  textLength={observation?.wind ? 206 : undefined} lengthAdjust="spacingAndGlyphs">
                   {observation ? observationText(observation) : '· · ·'}
                 </text>
               </g>

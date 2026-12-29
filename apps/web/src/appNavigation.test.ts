@@ -66,3 +66,16 @@ test('direct links and unrelated screens have a safe fallback instead of a histo
   assert.equal(pageReturnPath('/rewards', '/rewards'), '/');
   assert.equal(pageReturnPath('/level-one', '/profile/avatar'), '/');
 });
+
+test('the collection can return only to an exact saved report without opening a new shift', () => {
+  const receipt = '/shift?result=5e23aae0-ae31-45c4-a8d3-804d53f2c197';
+  for (const dest of ['/rewards', '/profile/avatar?section=badges']) {
+    assert.equal(pageReturnPath(dest, receipt), receipt);
+    for (const invalid of ['/shift', '/shift?result=', '/shift?result=x', receipt + '&extra=1', '/shift?result=/admin']) {
+      assert.equal(pageReturnPath(dest, invalid), '/');
+    }
+  }
+  assert.equal(returnLabel(receipt), 'К итогам смены');
+  assert.equal(pageReturnPath('/profile/avatar', receipt), '/');
+  assert.equal(pageReturnPath('/library', receipt), '/');
+});

@@ -1,5 +1,12 @@
 import type { LevelOneReview, ShiftTask } from '../../api';
 
+/** Classroom HTTP origins do not always expose randomUUID. This key only
+ * deduplicates attempts, and is never used for login or access control. */
+export function newStudyRequestId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 type DraftStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export interface LevelOneDraft { numeric: string; choiceIndex: number | null }
 const emptyDraft = (): LevelOneDraft => ({ numeric: '', choiceIndex: null });

@@ -156,6 +156,8 @@ async function screenChecks() {
   const shift = load('apps/web/src/features/shift/ShiftWorkspace.tsx', {
     '../../api': { api: { startShift() { const request = deferred(); starts.push(request); return request.promise; } } }, '../../brand': { GAME_MARK: '26063' },
     '../ui': { PixelIcon: 'PixelIcon', PixelProgressBar: 'PixelProgressBar' }, './FindErrorTask': { FindErrorTask: 'FindErrorTask' }, './StationBoardTask': { StationBoardTask: 'StationBoardTask' }, './StationPlotTask': { StationPlotTask: 'StationPlotTask' },
+    '../levelOne/levelOneModel': load('apps/web/src/features/levelOne/levelOneModel.ts'),
+    './stationPositionLabel': load('apps/web/src/features/shift/stationPositionLabel.ts'),
     '../ui/radioGroupKeys': load('apps/web/src/features/ui/radioGroupKeys.ts'),
     './feedback/DigitAnatomy': { DigitAnatomy: 'DigitAnatomy' }, '../../game/worldBridge': { createCodePostBridge: () => ({}) }, '@synopsis/world-engine': { worldAudio: {} },
     '../avatar/avatarOptions': options, '../avatar/SavedAvatarPortrait': portraitModule, './ShiftWorkspace.css': {},

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { WorldBridge } from '@synopsis/world-engine';
 import { resolveHubRendererMode, supportsWebGL2 } from '@synopsis/world-engine/renderer-mode';
-import { api, type LevelOneLobby, type SessionUser } from '../../api';
+import { api, type LevelOneLobby, type PracticeOverview, type SessionUser } from '../../api';
 import { GAME_TITLE } from '../../brand';
 import { isSavedAvatarPortrait, SavedAvatarPortrait } from '../avatar/SavedAvatarPortrait';
 import { PixelIcon } from '../ui/PixelIcon';
@@ -21,6 +21,7 @@ interface HubScreenProps {
   onLoginClick: (origin?: 'journal') => void;
   onLogout: () => void;
   onOpenSetCode: () => void;
+  onOpenReport: (id: string) => void;
   onStartShift: () => void;
   onStartBlitz: () => void;
   onStartLevelOne: () => void;
@@ -49,7 +50,7 @@ const facilities: Record<string, { title: string; icon: string; description: str
   hall: { title: 'Турнирный зал', icon: 'trophy', description: 'Дуэли, турниры и рейтинговые матчи пока не доступны в этой версии.' },
 };
 
-export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStartShift, onStartBlitz, onStartLevelOne, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
+export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
   const requestedRenderer = resolveHubRendererMode();
   const rendererMode = useMemo(() => requestedRenderer === 'three2d' && supportsWebGL2() ? 'three2d' : 'legacy2d', [requestedRenderer]);
   const SelectedWorldCanvas = rendererMode === 'three2d' ? ExperimentalWorldCanvas : WorldCanvas;
@@ -64,11 +65,35 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
   // The lobby belongs to one profile. Never flash the last player's score
   // or offer a fresh start while a saved attempt is still being fetched.
   const [levelOne, setLevelOne] = useState<{ owner: string; lobby: LevelOneLobby | null } | null>(null);
+  const [practice, setPractice] = useState<{ owner: string; view: PracticeOverview | null } | null>(null);
   const bridge = useRef<WorldBridge | null>(null);
   const preferencesRef = useRef(preferences);
   const modalRef = useRef(Boolean(activeModal || selectedFacility || externalModalOpen));
   preferencesRef.current = preferences;
   modalRef.current = Boolean(activeModal || selectedFacility || externalModalOpen);
+
+  // Read-only summaries keep the dock, the code post and the journal in sync.
+  // No new shift or countdown is created by browsing the station.
+  useEffect(() => {
+    setPractice(null);
+    if (!user) return;
+    let active = true;
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => abort.abort(), 8_000);
+    let expiry: number | undefined;
+    api.practiceOverview(abort.signal).then(view => {
+      if (!active) return;
+      setPractice({ owner: user.id, view });
+      const blitz = view.blitz;
+      if (blitz && blitz.remainingMs > 0) {
+        expiry = window.setTimeout(() => {
+          if (active) setPractice({ owner: user.id, view: { ...view, blitz: { ...blitz, remainingMs: 0 } } });
+        }, blitz.remainingMs);
+      }
+    }).catch(() => { if (active) setPractice({ owner: user.id, view: null }); })
+      .finally(() => window.clearTimeout(timer));
+    return () => { active = false; window.clearTimeout(timer); window.clearTimeout(expiry); abort.abort(); };
+  }, [user?.id]);
 
   useEffect(() => {
     setLevelOne(null);
@@ -167,6 +192,30 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
     : level?.status === 'completed' ? `Верно ${level.progress.correct} из ${level.progress.total}`
     : level ? `Проверено ${level.progress.answered} из ${level.progress.total}`
     : user ? 'Первый бланк · КН-01' : '6 заданий · Вход по группе';
+  const view = user && practice?.owner === user.id ? practice.view : undefined;
+  const busy = Boolean(checking || (user && view === undefined));
+  const shift = view?.active;
+  const round = view?.blitz;
+  function suggestedActivity() {
+    // Give a running clock priority, then offer a saved task before a new one.
+    if (round && round.remainingMs > 0) {
+      return { label: 'Вернуться в блиц', detail: 'Отсчёт идёт', action: onStartBlitz, icon: 'trend' as const };
+    }
+    if (shift) {
+      return { label: 'Продолжить смену', detail: `Проверено ${shift.answered} из ${shift.total}`, action: onStartShift, icon: 'kn01' as const };
+    }
+    if (view?.blitzEligible && !round && level?.status !== 'active') {
+      return { label: 'К блицу', detail: '6 заданий · 90 с', action: onStartBlitz, icon: 'trend' as const };
+    }
+    if (level?.status === 'completed' && view && !view.blitzEligible) {
+      return { label: 'Начать смену', detail: '10 заданий · КН-01', action: onStartShift, icon: 'kn01' as const };
+    }
+    if (level?.status === 'completed' && round) {
+      return { label: 'Итоги блица', detail: `Верно ${round.progress.correct} из ${round.progress.total}`, action: onStartBlitz, icon: 'trend' as const };
+    }
+    return { label: levelLabel, detail, action: onStartLevelOne, icon: 'weather' as const };
+  }
+  const primary = suggestedActivity();
   const shortcut = <LevelShortcut label={levelLabel} detail={detail} progress={level?.progress}
     disabled={sessionPending} onOpen={() => closeThen(onStartLevelOne)} />;
 
@@ -186,9 +235,11 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
       {sessionNotice && <p className="hub-session-notice" role="status">{sessionNotice}</p>}
 
       <StationNavDock
-        onStartLevel={onStartLevelOne}
-        primaryLabel={levelLabel}
-        primaryDescription={detail}
+        onPrimary={primary.action}
+        primaryIcon={primary.icon}
+        primaryLabel={busy ? 'Занятия' : primary.label}
+        primaryDescription={busy ? 'Проверяем прогресс…' : primary.detail}
+        primaryPending={busy}
         onOpenHelp={onOpenHelp}
         onOpenActivities={() => setActiveModal('route')}
         onOpenLibrary={currentScene === 'archive' ? () => openScene('hub') : onOpenLibrary}
@@ -212,7 +263,7 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
       )}
 
       {(activeModal === 'route' || selectedFacility === 'codepost') && <StationActivities
-        atPost={selectedFacility === 'codepost'} shortcut={shortcut}
+        atPost={selectedFacility === 'codepost'} shortcut={shortcut} overview={view} signedIn={Boolean(user)}
         sessionPending={sessionPending} onClose={() => { setActiveModal(null); setSelectedFacility(null); }}
         onShift={() => closeThen(onStartShift)}
         onBlitz={() => closeThen(onStartBlitz)} onLibrary={() => closeThen(onOpenLibrary)}
@@ -221,9 +272,11 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onStart
       {activeModal === 'journal' && (
         <HubDialog title="Журнал занятий" subtitle={user ? user.displayName : 'Ваши занятия и достижения'} icon="telegram" onClose={() => setActiveModal(null)}>
           {user && shortcut}
-          <StudyJournal key={user?.id ?? 'guest'} user={user} onLogin={() => onLoginClick('journal')} onOpenEquipment={() => closeThen(onOpenAvatar)} />
+          <StudyJournal key={user?.id ?? 'guest'} user={user} overview={view}
+            onReport={id => closeThen(() => onOpenReport(id))} onBlitz={() => closeThen(onStartBlitz)}
+            onLogin={() => onLoginClick('journal')} onOpenEquipment={() => closeThen(onOpenAvatar)} />
           {user && <div className="hub-journal-links">
-            <button type="button" className="hub-action" onClick={() => closeThen(onStartShift)}>К смене КН-01</button>
+            <button type="button" className="hub-action" onClick={() => closeThen(onStartShift)}>{shift ? 'Продолжить смену' : 'К смене КН-01'}</button>
             {onOpenRewards && <button type="button" className="hub-action" onClick={() => closeThen(onOpenRewards)}>Все награды</button>}
           </div>}
         </HubDialog>

@@ -144,7 +144,9 @@ function submit(runner) {
       './EquipmentBadges': { EquipmentBadges: 'EquipmentBadges', EquipmentSummary: 'EquipmentSummary' },
       '../rewards/useRewards': rewards,
     }, { window, AbortController });
-    const model = load('apps/web/src/features/levelOne/levelOneModel.ts');
+    const model = load('apps/web/src/features/levelOne/levelOneModel.ts', {}, { crypto: { randomUUID } });
+    const classroom = load('apps/web/src/features/levelOne/levelOneModel.ts', {}, { crypto: { getRandomValues: buffer => buffer.fill(203) } });
+    assert.equal(classroom.newStudyRequestId(), 'cb'.repeat(16));
     const lore = load('apps/web/src/features/shift/shiftLore.ts');
     const { LevelOneScreen } = load('apps/web/src/features/levelOne/LevelOneScreen.tsx', {
       '../../api': apiModule, '../../brand': { GAME_MARK: '26063' },
