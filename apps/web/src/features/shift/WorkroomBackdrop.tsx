@@ -1,5 +1,5 @@
 import { StationRoomArt } from '../atmosphere/StationRoomArt';
-import { useAmbientWeather } from '../atmosphere/AtmosphereProvider';
+import { useAmbientWeather, useStudyBreak } from '../atmosphere/AtmosphereProvider';
 import { usePresentationPreferences } from '../settings/settingsStore';
 import type { ShiftTask } from '../../api';
 import './workrooms.css';
@@ -12,7 +12,8 @@ export function taskWorkroom(kind?: ShiftTask['response']['kind']): Workroom {
     ? 'synoptic' : 'telegraph';
 }
 
-export function WorkroomBackdrop({ room = 'telegraph' }: { room?: Workroom }) {
+export function WorkroomBackdrop({ room = 'telegraph', interlude = false }: { room?: Workroom; interlude?: boolean }) {
+  useStudyBreak(interlude);
   const weather = useAmbientWeather();
   const preferences = usePresentationPreferences();
   return <StationRoomArt room={room} presentation="scene" className="workroom-backdrop"

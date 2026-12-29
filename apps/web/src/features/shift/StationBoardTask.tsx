@@ -32,11 +32,11 @@ function slotStatus(slot: StationPlotSlot, results?: StationPlotComponentResult[
   return results.some((item) => !item.correct && item.expectedSlotId === slot.id) ? 'is-expected' : '';
 }
 
-function revealFocusedPosition(target: SVGGElement) {
+function revealFocusedPosition(target: SVGGElement, afterClick = false) {
   // Firefox does not reliably scroll SVG groups inside nested HTML viewports.
   // Apply the smallest movement after native focus scrolling has finished.
   requestAnimationFrame(() => {
-    if (!target.isConnected || document.activeElement !== target) return;
+    if (!target.isConnected || (!afterClick && document.activeElement !== target)) return;
     for (let parent = target.parentElement; parent; parent = parent.parentElement) {
       if (!parent.classList.contains('pixel-scroll-area__viewport')) continue;
       const rect = target.getBoundingClientRect();
@@ -45,9 +45,24 @@ function revealFocusedPosition(target: SVGGElement) {
       const top = frame.top + parent.clientTop + 8;
       const right = frame.left + parent.clientLeft + parent.clientWidth - 8;
       const bottom = frame.top + parent.clientTop + parent.clientHeight - 8;
+      let start = rect.top, end = rect.bottom;
+      if (parent.classList.contains('app-page-viewport') && (afterClick || target.matches(':focus-visible'))) {
+        // Once the inner map is scrolled, keep the selected value and the
+        // map together where they fit. Never pin a control over a map target.
+        const toolbar = target.closest('.station-board-workspace')?.querySelector('.station-board-selected');
+        const map = target.closest('.station-board-map');
+        if (toolbar && map) {
+          const toolbarTop = toolbar.getBoundingClientRect().top;
+          const mapBottom = map.getBoundingClientRect().bottom;
+          if (mapBottom - toolbarTop <= bottom - top) {
+            start = toolbarTop;
+            end = mapBottom;
+          }
+        }
+      }
       parent.scrollBy({
         left: rect.left < left ? rect.left - left : rect.right > right ? rect.right - right : 0,
-        top: rect.top < top ? rect.top - top : rect.bottom > bottom ? rect.bottom - bottom : 0,
+        top: start < top ? start - top : end > bottom ? end - bottom : 0,
         behavior: 'instant',
       });
     }
@@ -55,7 +70,8 @@ function revealFocusedPosition(target: SVGGElement) {
 }
 
 export function StationBoardTask({ payload, placements, onChange, disabled = false, results }: Props) {
-  const [selectedId, setSelectedId] = useState<string | null>(payload.observations[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    payload.observations.find(item => !placements[item.id])?.id ?? payload.observations[0]?.id ?? null);
   const selectedIndex = payload.observations.findIndex(item => item.id === selectedId);
   const selected = payload.observations[selectedIndex];
   const nextButton = useRef<HTMLButtonElement>(null);
@@ -81,6 +97,15 @@ export function StationBoardTask({ payload, placements, onChange, disabled = fal
     }
     next[selected.id] = slotId;
     onChange(next);
+    // Continue from the map without scrolling back to the list for every mark.
+    // Moving an existing mark is a correction, so keep it selected.
+    if (!placements[selected.id]) {
+      const count = payload.observations.length;
+      for (let offset = 1; offset < count; offset++) {
+        const item = payload.observations[(selectedIndex + offset) % count];
+        if (!next[item.id]) { setSelectedId(item.id); break; }
+      }
+    }
   }
 
   const placed = Object.keys(placements).length;
@@ -90,7 +115,7 @@ export function StationBoardTask({ payload, placements, onChange, disabled = fal
     <div className={`station-board-workspace ${dense ? 'is-dense' : ''}`}>
       <div className="station-board-toolbar">
         <strong role="status">Размещено {placed}/{payload.observations.length}</strong>
-        {!disabled && <p>Выберите значение и нажмите на позицию рядом со станцией. Карту можно прокручивать.</p>}
+        {!disabled && <p>Нажмите на место у станции. Следующее значение выберется автоматически. Карту можно прокручивать.</p>}
       </div>
 
       <div className="station-board-observations" role="group" aria-label="Наблюдения по станциям">
@@ -148,7 +173,11 @@ export function StationBoardTask({ payload, placements, onChange, disabled = fal
               tabIndex={disabled ? -1 : 0}
               aria-label={`${station?.name ?? 'Станция'}, позиция ${position}${observation ? `: ${observation.label}` : ', свободна'}`}
               onFocus={(event) => revealFocusedPosition(event.currentTarget)}
-              onClick={() => assign(slot.id)}
+              onClick={event => {
+                if (disabled) return;
+                assign(slot.id);
+                revealFocusedPosition(event.currentTarget, true);
+              }}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); assign(slot.id); } }}
             >
               <rect x={slot.x - width / 2} y={slot.y - height / 2} width={width} height={height} rx="12" />

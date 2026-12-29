@@ -13,6 +13,7 @@ import {
   buildingStatesFromStages,
   computeStageStatuses,
 } from './hubStages.ts';
+import { R09_ENTRANCES } from './r09SceneModel.ts';
 
 const SPB = { timezone: 'Europe/Moscow' };
 
@@ -48,14 +49,17 @@ test('цикл сезонов замкнут и профили полны', () =
   assert.equal(SEASON_PROFILES.summer.snowCover, 0);
 });
 
-test('этапы: старт — только КН-01 текущий, остальное закрыто', () => {
+test('в начале открыт вход в архив, текущий этап — КН-01', () => {
   const st = computeStageStatuses([]);
-  assert.equal(st.kn01, 'current');
-  assert.equal(st.archive, 'locked');
-  assert.equal(st.aerology, 'locked');
+  assert.deepEqual(st, {
+    kn01: 'current', archive: 'available', cartography: 'locked',
+    duel: 'locked', radar: 'locked', aerology: 'locked',
+  });
+  assert.deepEqual(buildingStatesFromStages(st),
+    Object.fromEntries(R09_ENTRANCES.map(entry => [entry.id, entry.state])));
 });
 
-test('этапы: после КН-01 открываются архив и картография, текущий — один', () => {
+test('после КН-01 архив становится текущим этапом и открывается картография', () => {
   const st = computeStageStatuses(['kn01']);
   assert.equal(st.kn01, 'completed');
   assert.equal(st.archive, 'current');

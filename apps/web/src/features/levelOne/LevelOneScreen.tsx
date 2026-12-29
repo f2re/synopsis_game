@@ -25,8 +25,8 @@ type PendingAnswer = { sessionId: string; task: ShiftTask; answer: { value: numb
 function localDraftStore(): Storage | null {
   try { return window.sessionStorage; } catch { return null; }
 }
-function playDeskSound(id: string): void {
-  try { worldAudio.play(id); } catch { /* All feedback remains visible when sound is unavailable. */ }
+function playDeskSound(id: string, volume = 1): void {
+  try { worldAudio.play(id, { volume }); } catch { /* All feedback remains visible when sound is unavailable. */ }
 }
 function Sources({ sources }: { sources: LevelOneReview['sources'] }) {
   return <details className="level-one-sources"><summary>Источник и правило</summary>{sources.map(source => <div className="shift-source" key={`${source.sourceId}:${source.locator}`}><strong>{source.title}</strong><span>{source.locator}</span></div>)}</details>;
@@ -152,7 +152,7 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
     setNotice('');
     if (!sounded.current.has(review.instanceId)) {
       sounded.current.add(review.instanceId);
-      playDeskSound(review.correct ? 'audio.feedback.synoptic-chime' : 'audio.feedback.mistake-thud');
+      playDeskSound(review.correct ? 'audio.feedback.synoptic-chime' : 'audio.feedback.mistake-thud', review.correct ? 0.35 : 0.5);
     }
   }
 
@@ -242,7 +242,7 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
   }
 
   return <main ref={screen} className="workroom-screen level-one-shell" data-level-state={busy === 'loading' ? 'loading' : complete ? 'completed' : task ? checked ? 'feedback' : 'task' : 'ready'}>
-    <WorkroomBackdrop room="telegraph" />
+    <WorkroomBackdrop room="telegraph" interlude={Boolean(lobby && (!session || complete))} />
     <header className="level-one-topbar">
       <div className="level-one-observer">
         <SavedAvatarPortrait portrait={portrait} size={40} label={session ? 'Портрет на начало прохождения' : 'Сохранённый персонаж'} />

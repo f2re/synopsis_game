@@ -299,6 +299,52 @@ const r09Pack = {
 const r09Geometry = new Map(r09Pack.actors.flatMap(actor => Object.values(actor.clips).map(clip => [
   assets.characterTextureKey(clip.assetId), { source: [{width: clip.frameWidth * clip.frameCount, height: clip.frameHeight}], has: () => true, setFilter() {} },
 ])));
+// Sample a full wildlife cycle with the entire crowd. Position, facing and
+// cel are taken from the rendered images, not from a duplicate motion model.
+for (const hz of [30, 60]) {
+  const scene = makeScene();
+  scene.registry.set('world.characters.manifest', r09Pack);
+  scene.registry.set('server:station_presence', 6);
+  scene.textures.get = key => r09Geometry.get(key);
+  const layer = new HubCharacterLayer(scene, { profile: 'r09' });
+  const walkers = scene.images.filter(image => image.key.endsWith('.walk'));
+  assert.equal(walkers.length, 5);
+  const animals = scene.images.filter(image => /animal_squirrel|bird_tit/.test(image.key));
+  assert.equal(animals.length, 2);
+  const snapshot = () => walkers.map(({ x, y, flipX }) => [x, y, flipX]);
+  const atStart = snapshot();
+  const moved = new Set();
+  for (let tick = 0; tick < 17 * hz; tick++) {
+    const prior = walkers.map(({ x, y, key, frame }) => ({ x, y, key, frame }));
+    layer.update(1000 / hz);
+    walkers.forEach((image, i) => {
+      const { x, y, key, frame } = prior[i];
+      assert.equal(image.y, y, 'A planted foot stays on its path');
+      assert.ok(Math.abs(image.x - x) <= image.scale + 1e-9, 'A walking visitor never skips a sprite texel');
+      if (image.x !== x) moved.add(image);
+      else if (image.key === key && key.endsWith('.walk')) assert.equal(image.frame, frame, 'No step in place');
+    });
+    for (const image of animals) {
+      for (const value of [image.x, image.y]) {
+        const cells = value / image.scale;
+        assert.ok(Math.abs(Math.round(cells) - cells) < 1e-9, 'Fauna stays on the source sprite grid');
+        if (!Number.isInteger(value)) moved.add(image);
+      }
+    }
+  }
+  assert.equal(moved.size, walkers.length + animals.length, 'All five routes and both scaled wildlife paths advance');
+  const beforeEconomy = snapshot().slice(1);
+  scene.events.emit('ui:preferences', { lowPower: true });
+  for (let tick = 0; tick < 2 * hz; tick++) layer.update(1000 / hz);
+  assert.deepEqual(snapshot().slice(1), beforeEconomy, 'Visitors hold their own ground in low power');
+  scene.events.emit('ui:preferences', {});
+  assert.deepEqual(snapshot().slice(1), beforeEconomy, 'Visitors resume without a jump');
+  scene.events.emit('ui:preferences', { reducedMotion: true });
+  assert.deepEqual(snapshot(), atStart, 'All routes restore their original anchors');
+  scene.events.emit('ui:preferences', {});
+  assert.deepEqual(snapshot(), atStart, 'Restoring motion cannot revive stale route phases');
+  layer.destroy();
+}
 for (const [width, height] of [[1366, 768], [390, 844], [844, 390]]) {
   const stationScene = makeScene();
   stationScene.scale.width = width; stationScene.scale.height = height;

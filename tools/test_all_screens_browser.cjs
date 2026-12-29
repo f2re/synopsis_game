@@ -239,6 +239,7 @@ async function checkSettings({ page, base, viewport, report, capture, waitForCam
   await page.getByRole('heading', { name: 'Настройки', exact: true }).waitFor();
   const checkboxes = [
     ['Звуковое сопровождение', 'soundEnabled', false], ['Спокойная музыка', 'musicEnabled', false],
+    ['Музыка во время заданий', 'studyMusic', false],
     ['Уменьшить движение', 'reducedMotion', false], ['Экономия ресурсов', 'lowPower', false],
     ['Повышенный контраст', 'highContrast', false], ['Плотный шрифт для чтения', 'pixelFont', true],
   ];

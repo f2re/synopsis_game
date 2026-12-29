@@ -36,7 +36,13 @@ export function SeamlessShiftFlow({ resultId, onRecord, ...actions }: ShiftFlowP
   const journalActive = mentorTopicId === 'journal';
   const mentorTopic = MENTOR_TOPICS.find((topic) => topic.id === mentorTopicId) ?? MENTOR_TOPICS[0];
   const mistakes = journal.filter((entry) => !entry.firstAttemptCorrect);
-  useEffect(() => { if (mentorOpen) mentorClose.current?.focus(); }, [mentorOpen]);
+  useEffect(() => {
+    if (!mentorOpen) return;
+    // Focusing the close button alone can leave all topics below the fold.
+    const close = mentorClose.current;
+    close?.focus({ preventScroll: true });
+    close?.closest('.shift-mentor-panel')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [mentorOpen]);
   useEffect(() => { mentorViewport.current?.scrollTo({ top: 0, behavior: 'instant' }); }, [mentorTopicId]);
 
   function closeMentor() { setMentorOpen(false); mentorTrigger.current?.focus(); }

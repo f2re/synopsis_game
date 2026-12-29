@@ -493,6 +493,11 @@ async function runStationR09Checks({ base, browser, report, capture, output }) {
       }).catch(error => { result.error = String(error); }));
     });
     page.on('pageerror', error => report.errors.push({ scenario: `station-r09-${viewport.width}`, message: error.message }));
+    page.on('console', entry => {
+      if (/Mask\.setMask:.*not supported in WebGL/i.test(entry.text())) {
+        report.errors.push({ scenario: `station-r09-${viewport.width}`, message: entry.text() });
+      }
+    });
     const loadingBegan = performance.now();
     await page.goto(candidateUrl(base)); await stationReady(page); await page.mouse.move(1, 1);
     await Promise.all(responseReads);

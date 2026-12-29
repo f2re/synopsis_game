@@ -236,7 +236,7 @@ export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspace
         exit();
       }
     }}>
-    <WorkroomBackdrop room={completed ? 'reading' : taskWorkroom(session?.task?.response.kind)} />
+    <WorkroomBackdrop interlude={Boolean(lobby && !loading && !active)} room={completed ? 'reading' : taskWorkroom(session?.task?.response.kind)} />
     <header className={`shift-topbar blitz-topbar${active ? ' is-active' : ''}`}>
       {active
         ? <>

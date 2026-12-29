@@ -127,6 +127,7 @@ async function screenChecks() {
   const header = load('apps/web/src/features/hub/StationHeader.tsx', {
     '../../brand': { GAME_MARK: '26063', GAME_CALLSIGN: 'Синоптик', GAME_TITLE: '26063' },
     '../avatar/SavedAvatarPortrait': portraitModule,
+    '../settings/settingsStore': { useSettings: () => ({}), updateSettings() {} },
     '../ui/PixelIcon': { PixelIcon: 'PixelIcon' }, './HubIcon': { HubIcon: 'HubIcon' },
   });
   const hub = load('apps/web/src/features/hub/HubScreen.tsx', {
@@ -158,6 +159,7 @@ async function screenChecks() {
     '../ui': { PixelIcon: 'PixelIcon', PixelProgressBar: 'PixelProgressBar' }, './FindErrorTask': { FindErrorTask: 'FindErrorTask' }, './StationBoardTask': { StationBoardTask: 'StationBoardTask' }, './StationPlotTask': { StationPlotTask: 'StationPlotTask' },
     '../levelOne/levelOneModel': load('apps/web/src/features/levelOne/levelOneModel.ts'),
     './stationPositionLabel': load('apps/web/src/features/shift/stationPositionLabel.ts'),
+    './shiftDraft': load('apps/web/src/features/shift/shiftDraft.ts'),
     '../ui/radioGroupKeys': load('apps/web/src/features/ui/radioGroupKeys.ts'),
     './feedback/DigitAnatomy': { DigitAnatomy: 'DigitAnatomy' }, '../../game/worldBridge': { createCodePostBridge: () => ({}) }, '@synopsis/world-engine': { worldAudio: {} },
     '../avatar/avatarOptions': options, '../avatar/SavedAvatarPortrait': portraitModule, './ShiftWorkspace.css': {},

@@ -28,7 +28,7 @@ const manifest = {
   companions: { 'companion.none': null, ...Object.fromEntries(['companion.tit', 'companion.squirrel'].map((id) => [id, { frame: { width: 64, height: 64, pivot: [32, 60] }, anchor: [-34, 0], frames: emptyOrPixel(false) }])) },
 };
 contract.exports.parseModularAvatarManifest(manifest);
-const output = 'docs/testing/evidence/saved-avatar-portrait/layout-probe';
+const output = process.env.AVATAR_LAYOUT_EVIDENCE || 'docs/testing/evidence/saved-avatar-portrait/layout-probe';
 fs.mkdirSync(output, { recursive: true });
 
 (async () => {
@@ -46,8 +46,10 @@ fs.mkdirSync(output, { recursive: true });
     await page.goto(process.env.MODULAR_AVATAR_TEST_URL || 'http://127.0.0.1:5192', { waitUntil: 'networkidle' });
     await page.addStyleTag({ content: '#root { display:none !important } body { margin:0; background:#080808 }' });
     await page.evaluate(async (avatar) => {
-      const React = await import('/node_modules/.vite/deps/react.js');
-      const { createRoot } = await import('/node_modules/.vite/deps/react-dom_client.js');
+      const reactModule = await import('/node_modules/.vite/deps/react.js');
+      const React = reactModule.default ?? reactModule;
+      const client = await import('/node_modules/.vite/deps/react-dom_client.js');
+      const { createRoot } = client.default ?? client;
       const { AvatarPreview } = await import('/src/features/avatar/AvatarPreview.tsx');
       await import('/src/features/avatar/inventory.css');
       const host = document.createElement('main'); host.className = 'inventory-screen'; document.body.append(host);

@@ -64,6 +64,15 @@ async function checkStationUI({ page, base, viewport, report, capture, waitForCa
     assert.equal(c.hit, true, `${c.name}: five pointer samples reach the control`);
     assert.equal(c.borderImage, 'none', `${c.name}: no stretched raster frame`);
   }
+  const audio = page.locator('.hub-sound');
+  assert.equal(await audio.getAttribute('aria-pressed'), 'false');
+  await audio.click();
+  assert.equal(await audio.getAttribute('aria-label'), 'Выключить звук');
+  assert.equal(await audio.getAttribute('aria-pressed'), 'true');
+  await audio.press('Space');
+  assert.equal(await audio.getAttribute('aria-label'), 'Включить звук');
+  assert.equal(await audio.getAttribute('aria-pressed'), 'false');
+  report.cases.push({ name: `station-sound-pointer-keyboard-${viewport.width}` });
   const visibleText = await page.locator('body').innerText();
   assert.doesNotMatch(visibleText, /кампус|эмуляци|симуляци|художественный закат|не фактическ/iu);
   const profile = page.locator('.hub-profile-button');

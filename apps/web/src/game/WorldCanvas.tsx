@@ -57,6 +57,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
     let modalOpen = false;
     let rendererReady = true;
     let activeScene = 'hub';
+    let night: boolean | undefined;
     let disposed = false;
     worldAudio.setMuted(!preferences.soundEnabled || !isAudioUnlocked() || document.hidden);
     const game = createWorldGame({ parent: host, stationArt: showR08 ? 'r08' : undefined });
@@ -104,10 +105,15 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       if (activeScene === 'archive') {
         worldAudio.playArchiveAmbient(450);
         if (weatherRef.current === 'rain') worldAudio.addAmbientLayer('audio.ambient.rain-soft', .18, 0, 800);
+      } else if (night === undefined) {
+        // The scene publishes the solar phase after textures and lights are ready.
+        return;
+      } else if (night) {
+        worldAudio.playNightAmbient(900, weatherRef.current === 'rain');
       } else worldAudio.playHubOutdoorAmbient(weatherRef.current === 'rain', 450);
-      if (preferences.reducedMotion || preferences.lowPower || activeScene !== 'hub') {
+      if (night || preferences.reducedMotion || preferences.lowPower || activeScene !== 'hub') {
         worldAudio.stopHubAtmosphereSchedule();
-      } else worldAudio.startHubAtmosphereSchedule();
+      }
     };
     applyAudioRef.current = applyAudio;
 
@@ -149,7 +155,6 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
         activeScene = scene;
         applyPreferences(preferences);
         applyInput();
-        applyAudio();
         host.dataset.scene = scene;
         const viewport = stationViewport.current;
         if (viewport && scene === 'hub') viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
@@ -171,6 +176,11 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       worldBridge.on<{lightingMode: string; phase: string; weather?: string; rainDrops?: number; rainAnimated?: boolean}>('world:environment_mode', (environment) => {
         host.dataset.lightingMode = environment.lightingMode;
         host.dataset.phase = environment.phase;
+        const nextNight = environment.phase === 'night';
+        if (night !== nextNight) {
+          night = nextNight;
+          applyAudio();
+        }
         if (environment.weather !== undefined) host.dataset.renderedWeather = environment.weather;
         if (environment.rainDrops !== undefined) host.dataset.rainDrops = String(environment.rainDrops);
         if (environment.rainAnimated !== undefined) host.dataset.rainAnimated = String(environment.rainAnimated);

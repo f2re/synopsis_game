@@ -43,7 +43,8 @@ export function Settings({ onClose, isPaused = false, onResume, connectionLost =
             <h2 id="settings-audio-title">Звук станции</h2>
             <p className="station-settings__hint">Тихая мелодия, шелест бумаги и погода за окном.</p>
             <label className="station-settings__toggle station-settings__toggle--main"><span><strong>Звуковое сопровождение</strong><small>{settings.soundEnabled ? 'Включено. Можно настроить каждый слой.' : 'Сейчас тихо. Включите, когда будете готовы.'}</small></span><input type="checkbox" checked={settings.soundEnabled} onChange={(e) => update('soundEnabled', e.target.checked)} /></label>
-            <label className="station-settings__toggle"><span><strong>Спокойная музыка</strong><small>Авторская мелодия без слов; на смене она затихает.</small></span><input type="checkbox" checked={settings.musicEnabled} onChange={(e) => update('musicEnabled', e.target.checked)} /></label>
+            <label className="station-settings__toggle"><span><strong>Спокойная музыка</strong><small>Слышна на станции, в помещениях и на экране итогов.</small></span><input type="checkbox" checked={settings.musicEnabled} onChange={(e) => update('musicEnabled', e.target.checked)} /></label>
+            <label className="station-settings__toggle"><span><strong>Музыка во время заданий</strong><small>Если музыка включена, при решении задач она будет звучать тише.</small></span><input type="checkbox" checked={settings.studyMusic} onChange={(e) => update('studyMusic', e.target.checked)} /></label>
             <div className="station-settings__sliders">
               {volumes.map(([key, label]) => <label className="station-settings__range" key={key} htmlFor={`settings-${key}`}><span>{label}<output htmlFor={`settings-${key}`}>{settings[key]}%</output></span><input id={`settings-${key}`} type="range" min="0" max="100" step="1" value={settings[key]} onChange={(e) => update(key, Number(e.target.value))} /></label>)}
             </div>

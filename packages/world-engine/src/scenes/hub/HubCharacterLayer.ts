@@ -125,6 +125,7 @@ export class HubCharacterLayer {
   private sampleTimeMs = 0;
   private faunaTimeMs = 0;
   private crowdTimeMs = 0;
+  private visitorWalkMs = 0;
   private crowdSampleMs = 0;
   private visitors = 0;
   private destroyed = false;
@@ -160,6 +161,7 @@ export class HubCharacterLayer {
       if (count === this.visitors) return;
       this.visitors = count;
       this.paintCrowd();
+      this.paintContactShadows();
       this.publishDiagnostics();
     });
     for (const original of this.pack?.actors ?? []) {
@@ -201,12 +203,11 @@ export class HubCharacterLayer {
     image.setPosition(x, y);
   }
 
-  private placeOnRoute(actor: Actor, pose: ReturnType<typeof stationCrowdPose>): void {
-    // While walking, align to the scaled sprite texel so support motion and
-    // step cels keep the same grid. Seated and standing anchors stay integral.
-    const grid = this.profile === 'r09' && pose.action === 'walk'
-      ? actor.clip.frameHeight / actor.definition.displayHeight : 1;
-    this.place(actor.image, Math.round(pose.x * grid) / grid, Math.round(pose.y));
+  private placeOnGrid(actor: Actor, x: number, y: number): void {
+    // One R09 ground pixel spans three worker/squirrel or four bird texels.
+    // Snap motion to the sprite itself, including the crest and landing of a hop.
+    const grid = this.profile === 'r09' ? actor.clip.frameHeight / actor.definition.displayHeight : 1;
+    this.place(actor.image, Math.round(x * grid) / grid, Math.round(y * grid) / grid);
   }
 
   private paintContactShadows(): void {
@@ -287,6 +288,7 @@ export class HubCharacterLayer {
       this.updateFauna();
     }
     if (this.preferences.reducedMotion) {
+      this.visitorWalkMs = 0;
       for (const actor of this.actors) {
         if (actor.definition.motion) {
           const position = this.layout.portrait ? actor.definition.positions.portrait : actor.definition.positions.landscape;
@@ -333,8 +335,7 @@ export class HubCharacterLayer {
       const point = this.layout.portrait ? actor.definition.positions.portrait : actor.definition.positions.landscape;
       this.setClip(actor, pose.action);
       const offset = this.profile === 'r09' ? r09FaunaOffset(pose.x, pose.y) : [pose.x, pose.y];
-      const x = Math.round(point[0] + offset[0]), y = Math.round(point[1] + offset[1]);
-      this.place(actor.image, x, y);
+      this.placeOnGrid(actor, point[0] + offset[0], point[1] + offset[1]);
       this.placeDepth(actor);
       if (actor.image.flipX !== pose.facingRight) actor.image.setFlipX(pose.facingRight);
       if (pose.action === 'idle') continue;
@@ -370,42 +371,52 @@ export class HubCharacterLayer {
     }
   }
 
-  private paintCrowd(): void {
+  private paintCrowd(walkersOnly = false): void {
     const limit = this.preferences.lowPower ? STATION_VISITOR_LOW_POWER_LIMIT : STATION_VISITOR_LIMIT;
     const online = Math.min(this.visitors, limit);
     for (const { plan, actor } of this.crowd) {
+      if (walkersOnly && plan.action !== 'walk') continue;
       const visible = plan.visitors <= online;
       const image = actor.image;
       if (image.visible !== visible) { image.setVisible(visible); this.shadowsDirty = true; }
       if (actor.shadow && actor.shadow.visible !== visible) actor.shadow.setVisible(visible);
       if (!visible) continue;
       const still = this.preferences.reducedMotion || (this.preferences.lowPower && (this.placement !== undefined || plan.visitors > 0));
-      const pose = stationCrowdPose(plan, this.crowdTimeMs, still, online);
-      this.setClip(actor, pose.action);
+      // The R09 route clock freezes in low power and resets to the authored
+      // starting point in reduced motion. Dialogue can continue independently.
+      const route = this.profile === 'r09' && plan.action === 'walk';
+      const pose = stationCrowdPose(plan, route ? this.visitorWalkMs : this.crowdTimeMs, still && !route, online);
+      this.setClip(actor, route && still ? 'idle' : pose.action);
       const y = Math.round(pose.y);
-      this.placeOnRoute(actor, pose);
+      this.placeOnGrid(actor, pose.x, pose.y);
       if (image.flipX !== pose.facesLeft) image.setFlipX(pose.facesLeft);
       if (this.placement) this.placeDepth(actor);
       else {
         const depth = this.profile === 'r09' ? r09ActorDepth(y) : (plan.action === 'sit' ? 30.2 : 24) + y / this.layout.height * 4;
         if (image.depth !== depth) image.setDepth(depth);
       }
-      const frame = this.plannedFrame(actor, plan, pose);
+      const frame = route && still ? 0 : this.plannedFrame(actor, plan, pose);
       if (frame !== actor.frame) { image.setFrame(frame); actor.frame = frame; }
     }
-    this.paintContactShadows();
   }
 
   update(deltaMs: number): void {
     if (this.destroyed || this.preferences.reducedMotion) return;
     const delta = Math.max(0, Math.min(Number.isFinite(deltaMs) ? deltaMs : 0, 100));
+    if (!delta) return;
     this.sampleTimeMs += delta;
     this.crowdTimeMs += delta;
+    const movingVisitors = this.profile === 'r09' && !this.preferences.lowPower;
+    if (movingVisitors) this.visitorWalkMs += delta;
     this.crowdSampleMs += delta;
     const crowdInterval = this.preferences.lowPower ? 250 : CROWD_SAMPLE_MS;
     if (this.crowd.length > 0 && this.crowdSampleMs >= crowdInterval) {
       this.crowdSampleMs %= crowdInterval;
       this.paintCrowd();
+    } else if (movingVisitors && this.visitors > 0) {
+      // At 64 ms between crowd samples a walker can skip a support position.
+      // Leave conversations on the slower clock and move only active routes.
+      this.paintCrowd(true);
     }
     if (!this.preferences.lowPower) {
       this.faunaTimeMs = (this.faunaTimeMs + delta) % STATION_FAUNA_CYCLE_MS;
@@ -461,11 +472,15 @@ export class HubCharacterLayer {
 
   private plannedFrame(actor: Actor, plan: CrowdActor['plan'], pose: ReturnType<typeof stationCrowdPose>): number {
     if (pose.action === 'walk' && plan.action === 'walk') {
+      if (this.profile === 'r09') {
+        // Sample the actual snapped foot position. Independent time-based
+        // rounding changed the support cel while the worker was still static.
+        const origin = pose.facesLeft === (plan.from[0] > plan.to[0]) ? plan.from : plan.to;
+        const moved = Math.hypot(actor.image.x - origin[0], actor.image.y - origin[1]);
+        return r08WalkFrame(Math.round(moved * actor.clip.frameHeight / actor.definition.displayHeight), actor.clip.frameCount);
+      }
       const length = Math.hypot(plan.to[0] - plan.from[0], plan.to[1] - plan.from[1]);
       const distance = length * pose.elapsed / plan.travelMs;
-      if (this.profile === 'r09') {
-        return r08WalkFrame(distance * actor.clip.frameHeight / actor.definition.displayHeight, actor.clip.frameCount);
-      }
       if (this.placement?.walkFrame) return Math.min(actor.clip.frameCount - 1, this.placement.walkFrame(distance));
     }
     return characterFrameAtTime(actor.clip, pose.elapsed);
@@ -474,7 +489,7 @@ export class HubCharacterLayer {
   private paintPatrol(actor: Actor, plan: CrowdActor['plan']): void {
     const pose = stationCrowdPose(plan, actor.patrol?.timeMs ?? this.crowdTimeMs, !actor.patrol && this.preferences.lowPower, 0);
     this.setClip(actor, pose.action);
-    this.placeOnRoute(actor, pose);
+    this.placeOnGrid(actor, pose.x, pose.y);
     if (actor.image.flipX !== pose.facesLeft) actor.image.setFlipX(pose.facesLeft);
     this.placeDepth(actor);
     const frame = this.plannedFrame(actor, plan, pose);

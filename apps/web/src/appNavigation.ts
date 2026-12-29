@@ -11,7 +11,7 @@ export const SCREEN_TITLES: Record<string, string> = {
 
 export function screenSurface(path: string): 'home' | 'campus' | 'library' | 'help' | 'settings' | 'study' | 'silent' {
   if (path === '/' || path === '/campus') return 'campus';
-  if (path === '/library' || path === '/codebook' || path === '/archive' || path === '/rewards') return 'library';
+  if (path === '/profile/avatar' || path === '/library' || path === '/codebook' || path === '/archive' || path === '/rewards') return 'library';
   if (path === '/help') return 'help';
   if (path === '/settings') return 'settings';
   if (path === '/shift' || path === '/blitz' || path === '/level-one') return 'study';

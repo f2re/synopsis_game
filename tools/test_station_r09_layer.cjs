@@ -188,15 +188,12 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.equal(scene.cameras.main.round, false);
   assert.equal(scene.game.renderer.config.backgroundColor.rgb, 0x101e25);
   assert.equal(scene.cameras.main.background, undefined, 'WebGL does not paint a second full-frame background');
-  assert.equal(scene.masks.length, 3, 'Cloud, stars and water have distinct reviewed masks');
-  const clouds = manifest.assets.filter(asset => asset.role === 'clouds').map(asset => ({ asset, image: scene.objects.find(value => value.key === asset.key) }));
+  assert.equal(scene.masks.length, 0, 'WebGL must not depend on unsupported GeometryMask');
+  const clouds = manifest.assets.filter(asset => asset.role === 'clouds').map(asset => ({ asset, slices: scene.objects.filter(value => value.key === asset.key) }));
   assert.equal(clouds.length, 1, 'Only the reviewed small cloud island is movable');
-  for (const { asset, image } of clouds) {
-    assert.equal(image.y, asset.originalSceneXY[1]); assert.ok(!image.scale || image.scale.every(value => value === 1));
-    assert.deepEqual(image.mask.source.rectangles, manifest.domains.cloudClip.rowSpans.map(([y, left, right]) => [left, y, right - left, 1]),
-      'Cloud motion uses the exact end-exclusive traced corridor, not the coarse sky outline');
-    assert.notEqual(image.mask, scene.objects.find(value => value.depth === .25).mask, 'Clouds do not borrow the stars/sky mask');
-    assert.notEqual(image.mask, scene.objects.find(value => value.depth === 1.5).mask, 'Clouds do not borrow the water mask');
+  for (const { asset, slices } of clouds) {
+    assert.equal(slices.filter(image => image.visible).length, 1, 'The unobstructed wisp uses a single visible crop');
+    assert.ok(slices.every(image => image.y === asset.originalSceneXY[1] && (!image.scale || image.scale.every(value => value === 1))));
   }
 
   const initialCamera = first.camera;
@@ -225,7 +222,7 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.deepEqual(fixed.map(value => [value.key, value.x, value.y]), coordinates, 'Environmental motion never translates the buildings or ground');
   const movingClouds = manifest.assets.filter(asset => asset.role === 'clouds' && asset.motionReady === true).length;
   if (movingClouds) assert.ok(snapshot().motion.cloudOffsets.some(value => value !== 0), 'Accepted movable cloud islands travel');
-  for (const { asset, image } of clouds) assert.equal(image.y, asset.originalSceneXY[1], 'Cloud motion stays in its authored native rows');
+  for (const { asset, slices } of clouds) assert.ok(slices.every(image => image.y === asset.originalSceneXY[1]), 'Cloud motion stays in its authored native rows');
   assert.ok(snapshot().motion.waterFrame > 0);
 
   layer.setWeather({ mode: 'rain', animate: true }); assert.equal(layer.getEnvironment().rainDrops, 72);
@@ -258,7 +255,7 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.deepEqual(geometry(), beforeNightGeometry, 'The relight keeps positions, scale, occlusion and source crops');
   const scenery = scene.objects.find(value => value.key === nightKeys.get(architecture.key));
   assert.equal(scenery.tint, sceneModel.R09_RAIN_TINTS.scenery, 'Rain only modulates the approved night plate');
-  assert.equal(clouds[0].image.visible, false, 'The original wisp is already inside the approved night sky');
+  assert.ok(clouds[0].slices.every(image => !image.visible), 'The original wisp is already inside the approved night sky');
   assert.equal(scene.objects.find(value => value.depth === .25).rectangles.length, 0, 'The approved night sky has no extra procedural stars');
   for (let frame = 0; frame < 100; frame++) layer.update(100);
   assert.ok(snapshot().motion.cloudOffsets.every(value => value === 0), 'The previous moving cloud stays detached from the night render at late times');
@@ -266,7 +263,7 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.ok(lit.every(image => image.tint === 0xffffff), 'Clear night plates are never tinted twice');
   layer.applyDayPhase('day');
   assert.deepEqual(lit.map(value => value.key), dayKeys, 'Day returns to the original textures');
-  assert.equal(clouds[0].image.visible, true);
+  assert.equal(clouds[0].slices.filter(image => image.visible).length, 1);
   assert.ok(snapshot().motion.cloudOffsets.some(value => value !== 0), 'The daytime cloud resumes its route');
   assert.equal(scene.objects.length, created, 'Lighting never adds render objects');
 
@@ -277,6 +274,44 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.equal(scene.events.count(), 0); assert.equal(scene.scale.count(), 0); assert.equal(bridgeEvents.count(), 0);
   rows.push({ cycle: cycle + 1, objects: created, masks: scene.masks.length, remainingListeners: bridgeEvents.count(), movingClouds, stepReceiver });
 }
+
+// Follow the wisp all the way through the mast, conifers and wrap. Every
+// expected texel must appear in exactly one crop, even at the split rows.
+const clipScene = makeScene(), clipLayer = new HubR09Layer(clipScene);
+const wisp = manifest.assets.find(asset => asset.role === 'clouds');
+const slices = clipScene.objects.filter(image => image.key === wisp.key);
+const glints = clipScene.objects.find(object => object.depth === 1.5);
+const offsets = new Set();
+let glintCount = 0;
+for (let second = 0; second < 1000; second++) {
+  for (let frame = 0; frame < 10; frame++) clipLayer.update(100);
+  const [offset] = clipScene.registry.get('world.station').motion.cloudOffsets;
+  const start = wisp.originalSceneXY[0] + offset;
+  offsets.add(offset);
+  const expected = new Set();
+  for (const [y, left, right] of manifest.domains.cloudClip.rowSpans) {
+    for (let x = Math.max(start, left); x < Math.min(start + wisp.width, right); x++) expected.add(y * 512 + x);
+  }
+  for (const slice of slices.filter(image => image.visible)) {
+    const [x0, y0, width, height] = slice.crop;
+    assert.equal(slice.x, start);
+    assert.ok(x0 >= 0 && y0 >= 0 && x0 + width <= wisp.width && y0 + height <= wisp.height);
+    for (let y = y0; y < y0 + height; y++) for (let x = x0; x < x0 + width; x++) {
+      assert.ok(expected.delete((y + slice.y) * 512 + x + slice.x), 'No duplicated or forbidden cloud texels');
+    }
+  }
+  assert.equal(expected.size, 0, 'No gaps in the approved drift corridor');
+  for (const [x, y, width, height] of glints.rectangles) {
+    assert.equal(height, 1);
+    assert.ok(manifest.domains.water.rowSpans.some(([row, left, right]) => row === y && left <= x && x + width <= right),
+      'Even a partial glint stays inside the reviewed water row');
+    glintCount++;
+  }
+}
+assert.equal(offsets.size, 512 + wisp.width);
+assert.ok(glintCount > 0);
+clipLayer.destroy();
+assert.ok(clipScene.objects.every(object => object.destroyed === 1));
 
 // The shipping Scene supplies native frame timestamps. Deliberately inflated
 // Phaser deltas must not make scenery or the returned actor interval run fast.

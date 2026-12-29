@@ -17,13 +17,47 @@ interface StationAsset {
   motionReady?: boolean; wind?: { kind?: 'tree'|'shrub'|'grass'|'reed'|'flag'; rootFraction?: number; gain?: number };
   kind?: 'tree'|'shrub'|'grass'|'reed'|'flag'; rootFraction?: number; gain?: number;
 }
-interface Domain { polygons?: number[][][]; rowSpans?: number[][] }
+interface Domain { rowSpans: number[][] }
 interface StationManifest {
   review: { productionReady: boolean }; assets: StationAsset[];
   domains: { sky: Domain; water: Domain; cloudClip?: Domain };
   lightRegions: { maskRole: string; sourceBounds: number[]; tint: string; suggestedAlpha: number; verticalFalloff?: [number, number] }[];
 }
 export const R09_STATION_MANIFEST = manifestJson as unknown as StationManifest;
+
+// Phaser 4 ignores GeometryMask on WebGL. Use the same end-exclusive source
+// spans on both renderers, without offscreen filter passes or new textures.
+function indexRows(domain: Domain) {
+  const rows = new Map<number, [number, number][]>();
+  for (const [y, left, right] of domain.rowSpans) {
+    const row = rows.get(y) ?? [];
+    row.push([left, right]);
+    rows.set(y, row);
+  }
+  return rows;
+}
+const WATER_ROWS = indexRows(R09_STATION_MANIFEST.domains.water);
+const SKY_ROWS = indexRows(R09_STATION_MANIFEST.domains.sky);
+
+function fillClippedRow(graphic: Phaser.GameObjects.Graphics, rows: ReturnType<typeof indexRows>, x: number, y: number, width: number) {
+  for (const [left, right] of rows.get(y) ?? []) {
+    const start = Math.max(left, x), end = Math.min(right, x + width);
+    if (end > start) graphic.fillRect(start, y, end - start, 1);
+  }
+}
+
+// The cloud drifts horizontally. Merge adjacent equal spans so the long,
+// unobstructed section of sky needs just one visible crop.
+function cloudRegions(domain?: Domain) {
+  const regions: { left: number; right: number; top: number; bottom: number }[] = [];
+  for (const [y, left, right] of domain?.rowSpans ?? []) {
+    const above = regions.find(region => region.bottom === y && region.left === left && region.right === right);
+    if (above) above.bottom++;
+    else regions.push({ left, right, top: y, bottom: y + 1 });
+  }
+  return regions;
+}
+const CLOUD_REGIONS = cloudRegions(R09_STATION_MANIFEST.domains.cloudClip);
 
 const SCENE_PLANE_DEPTHS: Record<string, number> = {
   sky: 0, water: 1, 'architecture-ground': 3, 'foreground-occluder': 31,
@@ -43,13 +77,11 @@ const STAR_GROUPS = [
  * the ground, architecture, contact edges and camera registration are shared. */
 export class HubR09Layer {
   private readonly images: { asset: StationAsset; image: Phaser.GameObjects.Image }[] = [];
-  private readonly cloudImages: { asset: StationAsset; image: Phaser.GameObjects.Image; offset: number }[] = [];
+  private readonly cloudImages: { asset: StationAsset; slices: Phaser.GameObjects.Image[]; offset: number }[] = [];
   private readonly receivers: { image: Phaser.GameObjects.Image; alpha: number }[] = [];
   private readonly canvasRenderer: boolean;
   private readonly webglClear?: { config: { backgroundColor: Phaser.Display.Color }; original: Phaser.Display.Color };
   private readonly canvasTints = new Map<string, { texture: Phaser.Textures.CanvasTexture; tint: number }>();
-  private readonly maskGraphics: Phaser.GameObjects.Graphics[] = [];
-  private readonly masks: Phaser.Display.Masks.GeometryMask[] = [];
   private readonly waterGlints: Phaser.GameObjects.Graphics;
   private readonly fountain: Phaser.GameObjects.Graphics;
   private readonly stars: Phaser.GameObjects.Graphics;
@@ -82,21 +114,20 @@ export class HubR09Layer {
     this.viewport = r09Viewport(scene.scale.width, scene.scale.height, scene.registry.get('world.pixelRatio'));
     for (const asset of R09_STATION_MANIFEST.assets) {
       scene.textures.get(asset.key).setFilter(Phaser.Textures.FilterMode.NEAREST);
-      if (!(asset.role in SCENE_PLANE_DEPTHS) && asset.role !== 'clouds') continue;
+      if (asset.role === 'clouds') {
+        const slices = CLOUD_REGIONS.map(() => scene.add.image(asset.originalSceneXY[0], asset.originalSceneXY[1], asset.key)
+          .setOrigin(0, 0).setDepth(.5));
+        this.cloudImages.push({ asset, slices, offset: 0 });
+        continue;
+      }
+      if (!(asset.role in SCENE_PLANE_DEPTHS)) continue;
       const image = scene.add.image(asset.originalSceneXY[0], asset.originalSceneXY[1], asset.key)
-        .setOrigin(0, 0).setDepth(asset.role === 'clouds' ? .5 : SCENE_PLANE_DEPTHS[asset.role]);
+        .setOrigin(0, 0).setDepth(SCENE_PLANE_DEPTHS[asset.role]);
       if (asset.density) image.setScale(1 / asset.density);
-      if (asset.role === 'clouds') this.cloudImages.push({ asset, image, offset: 0 });
-      else this.images.push({ asset, image });
+      this.images.push({ asset, image });
     }
-    const skyMask = this.makeMask(R09_STATION_MANIFEST.domains.sky);
-    const waterMask = this.makeMask(R09_STATION_MANIFEST.domains.water);
-    // The moving cloud has a dedicated, independently traced corridor. A
-    // coarse sky polygon would paint across the mast and distant conifers.
-    const cloudMask = this.makeMask(R09_STATION_MANIFEST.domains.cloudClip ?? { rowSpans: [] });
-    this.cloudImages.forEach(({ image }) => image.setMask(cloudMask));
-    this.waterGlints = scene.add.graphics().setDepth(1.5).setMask(waterMask);
-    this.stars = scene.add.graphics().setDepth(.25).setMask(skyMask);
+    this.waterGlints = scene.add.graphics().setDepth(1.5);
+    this.stars = scene.add.graphics().setDepth(.25);
     this.fountain = scene.add.graphics().setDepth(4);
     this.focus = scene.add.graphics().setDepth(35);
     this.rain = scene.add.graphics().setDepth(34);
@@ -220,22 +251,6 @@ export class HubR09Layer {
     return this.phase === 'night' && HAS_NIGHT_SKY;
   }
 
-  private makeMask(domain: Domain): Phaser.Display.Masks.GeometryMask {
-    const graphic = this.scene.add.graphics().setVisible(false).fillStyle(0xffffff);
-    if (domain.rowSpans?.length) {
-      for (const [y, left, right] of domain.rowSpans) graphic.fillRect(left, y, right - left, 1);
-    } else {
-      for (const polygon of domain.polygons ?? []) {
-        graphic.beginPath().moveTo(polygon[0][0], polygon[0][1]);
-        polygon.slice(1).forEach(([x, y]) => graphic.lineTo(x, y));
-        graphic.closePath().fillPath();
-      }
-    }
-    const mask = graphic.createGeometryMask();
-    this.maskGraphics.push(graphic); this.masks.push(mask);
-    return mask;
-  }
-
   private resize(): void {
     if (this.disposed) return;
     const ratio = this.scene.registry.get('world.pixelRatio') ?? 1;
@@ -293,10 +308,8 @@ export class HubR09Layer {
       const nightTint = rain ? R09_RAIN_TINTS[tintRole] : 0xffffff;
       this.tintPlane(image, nightKey ?? asset.key, nightKey ? nightTint : style[tintRole]);
     }
-    for (const { asset, image } of this.cloudImages) {
-      // The approved sky is lit with its original clouds in place.
-      image.setVisible(!nightSky);
-      if (!nightSky) this.tintPlane(image, asset.key, style.sky);
+    for (const { asset, slices } of this.cloudImages) {
+      if (!nightSky) for (const image of slices) this.tintPlane(image, asset.key, style.sky);
     }
     if (phase === 'night' && NIGHT_TEXTURES.size > 0) {
       this.wind.setTint(rain ? R09_RAIN_TINTS.scenery : 0xffffff, this.resolveNightTexture, !this.canvasRenderer);
@@ -308,7 +321,7 @@ export class HubR09Layer {
     if (!nightSky && style.stars > 0) {
       for (const { opacity, points } of STAR_GROUPS) {
         this.stars.fillStyle(0xd9e6f4, style.stars * opacity);
-        for (const [x, y] of points) this.stars.fillRect(x, y, 1, 1);
+        for (const [x, y] of points) fillClippedRow(this.stars, SKY_ROWS, x, y, 1);
       }
     }
     this.drawAmbient(this.preferences.reducedMotion); this.drawRain(); this.publishDiagnostics();
@@ -343,7 +356,15 @@ export class HubR09Layer {
     for (const [index, cloud] of this.cloudImages.entries()) {
       const start = cloud.asset.originalSceneXY[0], width = cloud.asset.width;
       cloud.offset = r09CloudOffset(time, start, width, still || nightSky || cloud.asset.motionReady !== true, index);
-      cloud.image.setX(start + cloud.offset);
+      const x = start + cloud.offset, y = cloud.asset.originalSceneXY[1];
+      cloud.slices.forEach((image, i) => {
+        const region = CLOUD_REGIONS[i];
+        const left = Math.max(x, region.left), right = Math.min(x + width, region.right);
+        const top = Math.max(y, region.top), bottom = Math.min(y + cloud.asset.height, region.bottom);
+        const visible = !nightSky && left < right && top < bottom;
+        image.setVisible(visible);
+        if (visible) image.setX(x).setCrop(left - x, top - y, right - left, bottom - top);
+      });
     }
     const glintAlpha = this.phase === 'night' ? .17 : this.weather.mode === 'rain' ? .2 : .37;
     this.waterGlints.clear().fillStyle(0xd9e8dc, glintAlpha);
@@ -353,7 +374,7 @@ export class HubR09Layer {
       const right = i >= 7;
       const x = right ? 447 + (i * 17 + this.waterFrame) % 64 : 308 + (i * 7 + this.waterFrame) % 27;
       const y = right ? 97 + (i * 7) % 29 : 79 + (i * 3) % 9;
-      if ((i + this.waterFrame) % 4 !== 0) this.waterGlints.fillRect(x, y, 2 + (i + this.waterFrame) % 3, 1);
+      if ((i + this.waterFrame) % 4 !== 0) fillClippedRow(this.waterGlints, WATER_ROWS, x, y, 2 + (i + this.waterFrame) % 3);
     }
     this.fountain.clear().fillStyle(0xd4e5da, glintAlpha);
     // Source-water strips independently inspected at native resolution. No
@@ -444,12 +465,12 @@ export class HubR09Layer {
     this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.resize, this);
     this.scene.events.off('ui:preferences', this.onPreferences, this);
     this.unsubs.forEach((off) => off()); this.wind.destroy();
-    [...this.images, ...this.cloudImages].forEach(({ image }) => { image.clearMask(); image.destroy(); });
+    this.images.forEach(({ image }) => image.destroy());
+    this.cloudImages.forEach(({ slices }) => slices.forEach(image => image.destroy()));
     this.receivers.forEach(({ image }) => image.destroy());
     for (const key of this.canvasTints.keys()) this.scene.textures.remove(key);
     this.canvasTints.clear();
-    [this.waterGlints, this.fountain, this.stars, this.rain, this.focus].forEach((graphic) => { graphic.clearMask(); graphic.destroy(); });
-    this.masks.forEach((mask) => mask.destroy()); this.maskGraphics.forEach((graphic) => graphic.destroy());
+    [this.waterGlints, this.fountain, this.stars, this.rain, this.focus].forEach(graphic => graphic.destroy());
     // React clears its own panorama on route/scene changes. An old Game can
     // finish its deferred destruction after a replacement has mounted; it
     // must not publish a global clear that erases the new scene's controls.
