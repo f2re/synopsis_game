@@ -32,6 +32,9 @@ class StationExportContract(unittest.TestCase):
         self.assertEqual(manifest["sourceCanvas"], [512, 288])
         self.assertEqual(manifest["worldCanvas"], [512, 288])
         self.assertTrue(manifest["validation"]["restRoundtripRgbaExact"])
+        self.assertTrue(manifest["validation"]["paletteAlphaExact"])
+        self.assertLessEqual(manifest["validation"]["pngBytes"], 2 * 1024**2)
+        self.assertLessEqual(manifest["validation"]["decodedRgbaBytes"], 8 * 1024**2)
         self.assertEqual(manifest["validation"]["outsideMovingMaskChangedPixels"], 0)
         self.assertFalse(manifest["validation"]["artAcceptanceImplied"])
         self.assertEqual(manifest["validation"]["vegetationPieces"], 9)
@@ -166,23 +169,63 @@ class StationExportContract(unittest.TestCase):
         files, manifest = exporter.build_outputs(copy.deepcopy(self.source))
         base = Image.new("RGBA", (512, 288))
         mask = Image.new("L", (512, 288))
+        cloud = Image.new("RGBA", (512, 288))
         for asset in manifest["assets"]:
             if asset["role"] not in {"sky", "water", "architecture-ground", "foreground-occluder", "clouds"}:
                 continue
             with Image.open(io.BytesIO(files[Path(asset["url"]).name])) as image:
                 if asset["role"] == "clouds":
                     mask.paste(image.getchannel("A"), tuple(asset["originalSceneXY"]))
+                    cloud.paste(image, tuple(asset["originalSceneXY"]))
                 else:
                     logical = image.resize(tuple(asset["sourceBounds"][2:]), Image.Resampling.NEAREST)
                     base.alpha_composite(logical, tuple(asset["originalSceneXY"]))
         self.assertEqual(mask.getpixel((250, 20)), 0)
         self.assertEqual(mask.getpixel((300, 20)), 0)
         self.assertEqual(mask.getpixel((370, 40)), 255)
+        def expected_sky(red: int):
+            knots = self.source["palette"]["day"]["sky"]
+            a, b = next((a, b) for a, b in zip(knots, knots[1:]) if a[0] <= red <= b[0])
+            fraction = (red - a[0]) / (b[0] - a[0])
+            return tuple(int(v + fraction * (u - v) + .5) for v, u in zip(a[1:], b[1:])) + (255,)
+
+        sky = exporter.polygon_mask(self.source["domains"]["sky"])
         with Image.open(exporter.ROOT / self.source["sources"]["master"]["source"]) as master:
+            raw = exporter.exact_sky_patch(master, sky, mask, self.source["skyPatch"])
             for y in range(288):
                 for x in range(512):
                     if mask.getpixel((x, y)):
-                        self.assertEqual(base.getpixel((x, y)), master.getpixel((x + 31, y)))
+                        donor = master.getpixel((x + 31, y))
+                        self.assertEqual(raw.getpixel((x, y)), donor)
+                        self.assertEqual(base.getpixel((x, y)), expected_sky(donor[0]))
+                        self.assertEqual(cloud.getpixel((x, y)), expected_sky(master.getpixel((x, y))[0]))
+
+    def test_registered_lighting_separates_sky_glass_and_shadow(self):
+        files, manifest = exporter.build_outputs(copy.deepcopy(self.source))
+
+        def sample(filename, x, y):
+            asset = next(a for a in manifest["assets"] if Path(a["url"]).name == filename)
+            left, top = asset["originalSceneXY"]
+            density = asset.get("density", 1)
+            with Image.open(io.BytesIO(files[filename])) as image:
+                r, g, b, a = image.getpixel(((x - left) * density, (y - top) * density))
+                self.assertEqual(a, 255)
+                return r, g, b
+
+        day = sample("sky.png", 260, 4)
+        night = sample("night-sky.png", 260, 4)
+        self.assertGreater(day[2] - day[0], 130, "Clear sky needs a deep blue ramp")
+        self.assertGreater(day[1] - night[1], 60, "Night should still read darker than day")
+        for file in ("architecture-ground.png", "night-architecture-ground.png"):
+            red, _, blue = sample(file, 230, 163)
+            self.assertGreater(red - blue, 90, "The entry light stays warm")
+        red, green, blue = sample("night-architecture-ground.png", 94, 159)
+        self.assertTrue(blue > green > red, "Keep the cartography screens cool")
+        red, _, blue = sample("night-architecture-ground.png", 198, 179)
+        self.assertGreater(red - blue, 75, "The lamp retains its light on the night plane")
+
+    def test_palette_rejects_non_increasing_ramp(self):
+        self.reject(lambda s: s["palette"]["day"]["sky"][1].__setitem__(0, 0), "knots must increase")
 
     def test_image_cannot_be_used_as_white_receiver_mask(self):
         def replace_receiver(spec):

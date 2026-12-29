@@ -13,7 +13,7 @@ import { HelpScreen } from './features/help/HelpScreen';
 import { ReadingRoomScreen } from './features/library/ReadingRoomScreen';
 import { Settings } from './features/settings/Settings';
 import { AtmosphereProvider } from './features/atmosphere/AtmosphereProvider';
-import { R08_STATION_PATH, SCREEN_TITLES, archiveReturnPath, characterReturnPath, safeReturnPath, screenSurface } from './appNavigation';
+import { R08_STATION_PATH, SCREEN_TITLES, pageReturnPath, returnLabel, screenSurface } from './appNavigation';
 
 const HubScreen = lazy(() => import('./features/hub/HubScreen').then((module) => ({ default: module.HubScreen })));
 const AvatarEditor = lazy(() => import('./features/avatar/AvatarEditor').then((module) => ({ default: module.AvatarEditor })));
@@ -25,16 +25,28 @@ const SeamlessShiftFlow = lazy(() => import('./features/shift/SeamlessShiftFlow'
 const LevelOneScreen = lazy(() => import('./features/levelOne/LevelOneScreen').then((module) => ({ default: module.LevelOneScreen })));
 const RewardsScreen = lazy(() => import('./features/rewards/RewardsScreen').then((module) => ({ default: module.RewardsScreen })));
 
+type StudyDestination = '/shift' | '/blitz' | '/level-one';
+
 function currentLocation(): string { return window.location.pathname + window.location.search; }
 function navigate(path: string, replace = false): void {
-  const state = { inApp: !replace, returnTo: safeReturnPath(currentLocation()) };
+  const current = currentLocation();
+  if (!replace && path === current) return;
+  // Two-way links (character ↔ rewards, level ↔ character) pop the
+  // existing entry instead of adding another copy on every round trip.
+  if (!replace && path === window.history.state?.stationParent && pageReturnPath(current, path) === path) {
+    window.history.back();
+    return;
+  }
+  const state = { stationParent: !replace && pageReturnPath(path, current) === current ? current : null };
   if (replace) window.history.replaceState(state, '', path);
   else window.history.pushState(state, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 function returnFromPage(): void {
-  if (window.history.state?.inApp && safeReturnPath(window.history.state.returnTo) !== currentLocation()) window.history.back();
-  else navigate('/');
+  const previous = window.history.state?.stationParent;
+  const target = pageReturnPath(currentLocation(), previous);
+  // A direct link has no known in-app parent. Don't create a back-button loop.
+  navigate(target, target !== previous);
 }
 
 function LoadingScreen({ text = 'Загрузка…' }: { text?: string }) {
@@ -45,7 +57,9 @@ function LoadingScreen({ text = 'Загрузка…' }: { text?: string }) {
 function RouteHeadingFocus() {
   useLayoutEffect(() => {
     // Set route focus before the first paint; no delayed callback may steal a user's input.
-    const heading = document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main');
+    // The station title sits between interactive controls and is hidden on phones.
+    // Start at the labelled scene so the first Tab never skips those controls.
+    const heading = document.querySelector<HTMLElement>('main.hub-screen, main h1') ?? document.querySelector<HTMLElement>('main');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
   }, []);
   return null;
@@ -58,12 +72,15 @@ function ArenaTvPlaceholder() {
 export function App() {
   const [location, setLocation] = useState(currentLocation);
   const path = location.split('?')[0];
+  const query = new URLSearchParams(location.slice(path.length));
+  const backTarget = pageReturnPath(location, window.history.state?.stationParent);
+  const section = query.get('section');
   const [user, setUser] = useState<SessionUser | null>(null);
   const [booting, setBooting] = useState(true);
   const [sessionNotice, setSessionNotice] = useState('');
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [setCodeModalOpen, setSetCodeModalOpen] = useState(false);
-  const [pendingDestination, setPendingDestination] = useState<'/shift' | '/blitz' | '/level-one' | null>(null);
+  const [pendingDestination, setPendingDestination] = useState<StudyDestination | null>(null);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [exiting, setExiting] = useState(false);
   const [exitNotice, setExitNotice] = useState('');
@@ -94,6 +111,20 @@ export function App() {
   }, [path]);
 
   useEffect(() => {
+    if (!['/archive', '/help', '/library', '/settings', '/rewards'].includes(path)) return;
+    if (path === '/rewards' && !user) return;
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
+      // A dialog, the current reading mode or a search field handles Escape first.
+      if (document.querySelector('dialog[open]') || (event.target instanceof Element && event.target.closest('input[type=search], textarea, [contenteditable]'))) return;
+      event.preventDefault();
+      returnFromPage();
+    }
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [path, user]);
+
+  useEffect(() => {
     if (window.location.pathname === '/arena-tv') { setBooting(false); return; }
     const token = getSessionToken();
     if (!token) { setBooting(false); return; }
@@ -112,21 +143,15 @@ export function App() {
     return () => { disposed = true; abort.abort(); window.clearTimeout(timer); bootAbort.current = null; };
   }, []);
 
-  function startShift() {
+  function openStudy(destination: StudyDestination) {
     if (booting) return;
-    if (user) navigate('/shift');
-    else { setPendingDestination('/shift'); setLoginModalOpen(true); }
+    if (user) navigate(destination);
+    else { setPendingDestination(destination); setLoginModalOpen(true); }
   }
-  function startBlitz() {
-    if (booting) return;
-    if (user) navigate('/blitz');
-    else { setPendingDestination('/blitz'); setLoginModalOpen(true); }
-  }
-  function startLevelOne() {
-    if (booting) return;
-    if (user) navigate('/level-one');
-    else { setPendingDestination('/level-one'); setLoginModalOpen(true); }
-  }
+  const startShift = () => openStudy('/shift');
+  const startBlitz = () => openStudy('/blitz');
+  const startLevelOne = () => openStudy('/level-one');
+  const openRewards = () => navigate('/rewards');
   function openLevelCharacter() { navigate('/profile/avatar?section=appearance&returnTo=/level-one'); }
   function closeLogin() { cancelPendingLogin(); setLoginModalOpen(false); setPendingDestination(null); }
   function finishLogin(profile: SessionUser) {
@@ -165,8 +190,8 @@ export function App() {
 
   let screen: ReactNode;
   if (path === '/arena-tv') screen = <ArenaTvPlaceholder />;
-  else if (path === '/library') screen = <LibraryScreen onBack={returnFromPage} initialQuery={new URLSearchParams(location.split('?')[1] ?? '').get('q') ?? ''} />;
-  else if (path === '/archive') screen = <ReadingRoomScreen onBack={() => navigate(archiveReturnPath(location.split('?')[1] ?? ''))} onOpenLibrary={() => navigate('/library')} onOpenHelp={() => navigate('/help')} onOpenSettings={() => navigate('/settings')} />;
+  else if (path === '/library') screen = <LibraryScreen onBack={returnFromPage} initialQuery={query.get('q') ?? ''} />;
+  else if (path === '/archive') screen = <ReadingRoomScreen onBack={returnFromPage} onOpenLibrary={() => navigate('/library')} onOpenHelp={() => navigate('/help')} onOpenSettings={() => navigate('/settings')} />;
   else if (path === '/art/r08') screen = <R08PreviewScreen onBack={() => navigate('/')} onVisitArchive={() => navigate('/archive?returnTo=/art/r08')} />;
   else if (path === '/codebook') screen = <Codebook isOpen onClose={returnFromPage} />;
   else if (path === '/help') screen = <HelpScreen onBack={returnFromPage} onOpenLibrary={() => navigate('/library')} onOpenSettings={() => navigate('/settings')} onOpenCampus={() => navigate('/')} onStartShift={startShift} />;
@@ -184,26 +209,26 @@ export function App() {
       ? <LoginScreen onLogin={(profile) => { setUser(profile); setSessionNotice(''); }} onClose={() => navigate('/')} sessionNotice={sessionNotice} />
       : path === '/profile/avatar'
         ? <AvatarEditor key={user.id} user={user} onSaved={acceptUpdatedProfile}
-            onBack={() => navigate(characterReturnPath(location.split('?')[1] ?? ''))}
-            onOpenRewards={() => navigate('/rewards')}
-            backLabel={characterReturnPath(location.split('?')[1] ?? '') === '/level-one' ? 'К уровню' : 'На станцию'}
+            onBack={returnFromPage}
+            onOpenRewards={openRewards}
+            backLabel={returnLabel(backTarget)}
             onContinueToLevel={startLevelOne}
-            initialSection={new URLSearchParams(location.split('?')[1] ?? '').get('section') === 'badges' ? 'badges' : new URLSearchParams(location.split('?')[1] ?? '').get('section') === 'appearance' ? 'appearance' : undefined} />
+            initialSection={section === 'badges' || section === 'appearance' ? section : undefined} />
         : path === '/rewards'
-          ? <RewardsScreen key={user.id} user={user} onBack={() => navigate('/')} onNavigate={navigate} />
+          ? <RewardsScreen key={user.id} user={user} onBack={returnFromPage} backLabel={returnLabel(backTarget)} onNavigate={navigate} />
         : path === '/level-one'
           ? user.roles.includes('display')
             ? <main className="station-page"><PixelCard variant="dialog"><h1>Профиль большого экрана</h1><p>Для первого уровня нужен учебный профиль. Этот сеанс предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button><button type="button" className="station-back" onClick={requestExit}>Выйти из профиля</button></PixelCard></main>
-            : <LevelOneScreen key={user.id} user={user} onExit={() => navigate('/')} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={() => navigate('/rewards')} />
+            : <LevelOneScreen key={user.id} user={user} onExit={returnFromPage} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={openRewards} />
         : path === '/blitz'
-          ? <BlitzWorkspace key={user.id} user={user} onExit={() => navigate('/')} onStartPractice={() => navigate('/shift')} />
-          : <SeamlessShiftFlow key={user.id} onExit={() => navigate('/')} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={() => navigate('/rewards')} />;
+          ? <BlitzWorkspace key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} />
+          : <SeamlessShiftFlow key={user.id} onExit={returnFromPage} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;
   } else if (path === '/' || path === '/campus') screen = <HubScreen
     user={user} onLoginClick={() => setLoginModalOpen(true)} onLogout={requestExit}
     onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne}
-    onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={() => navigate('/rewards')} onOpenAdmin={() => navigate('/admin')}
+    onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={() => navigate('/admin')}
     onOpenLibrary={() => navigate('/library')} onVisitArchive={() => {
-      const useR08 = new URLSearchParams(location.split('?')[1]).get('stationArt') === 'r08';
+      const useR08 = query.get('stationArt') === 'r08';
       navigate(useR08 ? `/archive?returnTo=${encodeURIComponent(R08_STATION_PATH)}` : '/archive');
     }}
     onOpenHelp={() => navigate('/help')} onOpenSettings={() => navigate('/settings')} onExit={requestExit}

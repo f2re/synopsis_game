@@ -64,6 +64,18 @@ const profile = { id: 'observer-b', displayName: 'Наблюдатель Б', gr
   recent('groups').reject(new Error('Disconnected')); await flush(retry);
   assert.ok(button(retry, 'Повторить загрузку списка'));
   button(retry, 'Повторить загрузку списка').props.onClick(); retry.render();
+  // A static fallback can serve the HTML shell with status 200 for an API path.
+  for (const groups of [undefined, [null], [' ']]) {
+    recent('groups').resolve(groups); await flush(retry);
+    assert.ok(button(retry, 'Повторить загрузку списка'));
+    button(retry, 'Повторить загрузку списка').props.onClick(); retry.render();
+  }
+  for (const roster of [undefined, [null], [{ ...profile, groupId: 'А' }], [{ ...profile, hasCode: 'false' }]]) {
+    recent('groups').resolve(['Б']); await flush(retry);
+    recent('roster').resolve(roster); await flush(retry);
+    assert.ok(button(retry, 'Повторить загрузку списка'));
+    button(retry, 'Повторить загрузку списка').props.onClick(); retry.render();
+  }
   recent('groups').resolve(['Б']); await flush(retry);
   recent('roster').resolve([{ ...profile, hasCode: true }]); await flush(retry);
   assert.equal(list(retry, 'select')[1].props.value, profile.id);

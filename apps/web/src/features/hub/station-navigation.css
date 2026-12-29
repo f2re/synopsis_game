@@ -1,0 +1,262 @@
+/* The HUD sits at the perimeter. The centre, between the two instrument
+   clusters, is transparent to the sky and to pointer events. */
+.hub-screen {
+  --hud-rim: #587fb0;
+  --hud-surface: linear-gradient(#233f75 0%, #112754 44%, #091936 100%);
+  --hud-relief: inset 0 2px #98cfff40, inset 0 -3px #020f29a6, 0 0 0 2px #06112a, 0 4px #040b1ece;
+  --hud-x: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --hud-y: max(12px, env(safe-area-inset-top));
+  --hud-size: 52px;
+}
+.hub-topbar {
+  position: absolute;
+  z-index: 30;
+  inset: var(--hud-y) var(--hud-x) auto;
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  color: var(--hub-text);
+  pointer-events: none;
+}
+.hub-account, .hub-topbar__actions, .station-pan-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  min-height: var(--hud-size);
+  border: 2px solid var(--hud-rim);
+  background: var(--hud-surface);
+  box-shadow: var(--hud-relief);
+  pointer-events: auto;
+}
+.hub-account { justify-self: start; min-width: 0; max-width: min(100%, 324px); }
+.hub-topbar__actions { justify-self: end; }
+.hub-icon-button, .hub-profile-button, .hub-login, .station-pan-controls button {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--hub-text);
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 0;
+}
+.hub-dialog .hub-icon-button { border-color: var(--hub-border); background: var(--hub-panel); }
+.hub-profile-button { flex-shrink: 1; gap: 10px; text-align: left; padding-right: 10px; }
+.hub-profile-button__copy { display: grid; min-width: 0; }
+.hub-profile-button__copy > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hub-profile-button strong, .station-time strong { font-size: 17px; line-height: 1.25; font-weight: normal; }
+.hub-profile-button small, .station-time small, .station-time span { font-size: 13px; line-height: 1.35; color: var(--hub-muted); }
+.hub-login { padding-inline: 12px; font-size: 17px; color: var(--hub-gold-light); background: #07153182; border-color: #375f97; }
+.station-time { display: grid; line-height: 1.2; text-align: right; padding: 0 12px 0 10px; border-right: 2px solid #6386b359; }
+.station-time strong { white-space: nowrap; }
+.hub-station-title {
+  margin: 0;
+  text-align: center;
+  text-shadow: 0 2px 0 #061330, 2px 0 #061330, -2px 0 #061330, 0 -2px #061330, 0 4px 0 #07132b;
+  filter: drop-shadow(0 2px 3px #040c24a3);
+}
+.hub-station-title strong {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 32px; line-height: 1; font-weight: normal; letter-spacing: 4px;
+  color: var(--hub-gold-light);
+}
+.hub-station-title strong::before, .hub-station-title strong::after {
+  content: ''; width: 26px; height: 4px; background: var(--hub-gold-light); box-shadow: 0 0 0 2px #061330;
+}
+.hub-station-title span { display: block; font-size: 17px; font-weight: normal; line-height: 1.4; }
+.station-pan-controls { position: absolute; z-index: 3; top: calc(var(--hud-y) + var(--hud-size) + 12px); right: var(--hud-x); }
+.station-pan-controls > button:disabled { opacity: .42; cursor: default; }
+:is(.hub-topbar, .station-pan-controls, .hub-dialog__header) button:hover:enabled {
+  border-color: #91c9ff; background: #31518c;
+}
+:is(.hub-topbar, .station-pan-controls, .hub-dialog__header) button:active:enabled {
+  border-color: var(--hub-gold); background: #091c3e; box-shadow: var(--ui-control-pressed);
+}
+:is(.hub-topbar, .station-pan-controls, .hub-dialog__header) button:focus-visible { outline: 2px solid var(--hub-gold-light); outline-offset: 0; }
+
+/* Lower console. Light and shadow change inside the original hit rectangle. */
+.hub-dock {
+  --plate-height: 80px;
+  position: absolute;
+  z-index: 20;
+  inset: auto var(--hud-x) max(14px, env(safe-area-inset-bottom));
+  margin: auto; max-width: 1540px;
+  display: grid;
+  grid-template-columns: 1fr 1fr minmax(320px, 1.82fr) 1fr 1fr;
+  align-items: end;
+  gap: 12px;
+}
+.hub-dock__button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 66px;
+  padding: 4px 10px;
+  gap: clamp(6px, 1vw, 16px);
+  text-align: left;
+  border: 2px solid var(--hud-rim);
+  border-radius: 0;
+  color: var(--hub-text);
+  background: var(--hud-surface);
+  box-shadow: var(--hud-relief);
+}
+.hub-dock__profile img { filter: drop-shadow(0 0 2px #94ddff); }
+.hub-dock__button > * { pointer-events: none; }
+.hub-dock__button strong, .hub-dock__button small { display: block; white-space: nowrap; font-size: 18px; font-weight: normal; line-height: 1.25; }
+.hub-dock__button small { font-size: 14px; color: var(--hub-muted); line-height: 1.45; }
+.hub-dock__button:not(.hub-dock__primary):hover:enabled { border-color: #a1d7ff; background: linear-gradient(#376ab4, #193e78); }
+.hub-dock__button:not(.hub-dock__primary):active:enabled { border-color: var(--hub-gold); background: #0b1a3e; box-shadow: var(--ui-control-pressed); }
+.hub-dock__button:active:enabled > :not(.hub-dock__plate) { transform: translateY(2px); }
+.hub-dock__button:focus-visible { outline: 3px solid var(--hub-gold-light); outline-offset: 4px; }
+.hub-dock__button:disabled { opacity: .75; cursor: default; }
+.hub-dock__primary {
+  isolation: isolate;
+  height: var(--plate-height);
+  padding: 0 18px;
+  gap: 12px;
+  border: 0;
+  color: #1c1731;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+}
+/* SpriteCook 497×186. Preserve the aspect ratio of both illustrated ends.
+   The narrow centre strip extends to accommodate the localized label. */
+.hub-dock__plate {
+  position: absolute; inset: 0; z-index: -1;
+  border-image: url('/assets/ui/hub-r01/cta-hex-normal.png') 0 214 fill / 0 calc(var(--plate-height) * 1.15);
+  filter: drop-shadow(0 3px 0 #070d1e) drop-shadow(0 0 8px #ffb73970);
+}
+.hub-dock__primary:hover:enabled .hub-dock__plate { filter: brightness(1.12) drop-shadow(0 3px #070d1e) drop-shadow(0 0 9px #ffd05fbd); }
+.hub-dock__primary:active:enabled .hub-dock__plate { transform: translateY(2px); filter: brightness(.94); }
+.hub-dock__primary:disabled .hub-dock__plate { filter: grayscale(.9); }
+.hub-dock__primary strong { font-size: clamp(24px, 2vw, 32px); }
+.hub-dock__primary small { color: #372031; }
+.hub-dock__arrow { flex: none; }
+@media (max-width: 1220px) {
+  .hub-dock__arrow { display: none; }
+  .hub-dock__primary { gap: 6px; }
+}
+@media (max-width: 1100px) {
+  .hub-dock { gap: 10px; grid-template-columns: 1fr 1fr minmax(260px, 2.3fr) 1fr 1fr; }
+  .hub-dock__button:not(.hub-dock__primary) { flex-direction: column; gap: 0; padding: 2px; }
+  .hub-dock__button:not(.hub-dock__primary) small { display: none; }
+  .hub-dock__button:not(.hub-dock__primary) strong { font-size: 15px; }
+  .hub-dock__button:not(.hub-dock__primary) img { width: 32px !important; height: 32px !important; }
+  .hub-dock__primary strong { font-size: 21px; }
+  .hub-dock__primary img { width: 36px !important; height: 36px !important; }
+}
+@media (max-width: 900px), (max-height: 540px) {
+  .hub-screen { --hud-x: max(10px, env(safe-area-inset-left), env(safe-area-inset-right)); --hud-y: max(8px, env(safe-area-inset-top)); }
+  .hub-account { gap: 2px; }
+  .hub-profile-button__copy { display: none; }
+  .hub-profile-button { padding: 0; }
+  .hub-station-title strong { font-size: 25px; }
+  .hub-station-title span { font-size: 14px; }
+  .hub-login { padding-inline: 8px; }
+  .hub-topbar__actions { gap: 2px; }
+}
+@media (max-height: 600px) {
+  /* Leave the top edge of the radar and lab doors clear when panning. */
+  .station-pan-controls { top: calc(var(--hud-y) + var(--hud-size) + 6px); padding-block: 0; min-height: 48px; }
+}
+@media (max-width: 760px) {
+  .station-time { display: none; }
+  .hub-topbar { display: flex; justify-content: space-between; }
+  .hub-station-title { display: none; }
+  .hub-dock__button:not(.hub-dock__primary) strong { font-size: 13px; }
+  .hub-dock__button:not(.hub-dock__primary) img { width: 28px !important; height: 28px !important; }
+}
+@media (min-width: 374px) and (max-width: 760px) {
+  .hub-station-title { display: block; align-self: center; }
+  .hub-station-title strong { font-size: 21px; letter-spacing: 1px; }
+  .hub-station-title span, .hub-station-title strong::before, .hub-station-title strong::after { display: none; }
+}
+@media (max-height: 760px) {
+  .hub-dock { --plate-height: 70px; bottom: max(10px, env(safe-area-inset-bottom)); }
+  .hub-dock__button:not(.hub-dock__primary) { height: 60px; }
+}
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
+  .hub-dock { --plate-height: 68px; grid-template-columns: .9fr .94fr 1.14fr 1.02fr; gap: 8px; bottom: max(10px, env(safe-area-inset-bottom)); }
+  .hub-dock__primary { grid-column: 1 / -1; grid-row: 1; max-width: 440px; width: 100%; justify-self: center; gap: 10px; }
+  .hub-dock__primary strong { font-size: 24px; }
+  .hub-dock__button:not(.hub-dock__primary) { grid-row: 2; height: 60px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .hub-dock { --plate-height: 58px; bottom: max(8px, env(safe-area-inset-bottom)); grid-template-columns: .96fr .96fr minmax(178px, 2.4fr) 1.12fr 1fr; gap: 8px; }
+  .hub-dock__button:not(.hub-dock__primary) { height: 54px; }
+  .hub-dock__primary small { display: none; }
+  .hub-dock__primary strong { font-size: 19px; }
+}
+/* Keep the longer resume label inside the illustrated tips. */
+@media (max-width: 349px), (max-width: 740px) and (orientation: landscape) and (max-height: 540px) {
+  .hub-dock__primary img { display: none !important; }
+}
+@media (max-width: 650px) and (orientation: landscape) {
+  .hub-dock__primary strong { font-size: 17px; }
+  .hub-dock__button:not(.hub-dock__primary) strong { font-size: 13px; }
+}
+
+/* Projected signs extend the native door control without adding a Tab stop.
+   Their full 44px hit strip is reserved by r09InteractionLayout. */
+.station-door { overflow: visible; color: white; }
+.station-door:focus-visible { box-shadow: inset 0 0 0 3px #fff6a0, 0 0 0 2px #081329; }
+.station-sign {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  align-items: center;
+  height: 44px;
+  container-type: inline-size;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-weight: normal;
+}
+.station-sign__face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: clamp(26px, 19cqw, 40px);
+  padding: 2px 4px;
+  font: clamp(14px, 10cqw, 22px)/1.25 var(--font-pixel-ui);
+  color: #fff;
+  background: linear-gradient(#224992, #112c64 50%, #091d4a);
+  border: 2px solid #88cfff;
+  box-shadow: inset 0 2px #bdefff44, 0 0 0 2px #071429, 0 3px 0 1px #0008, 0 0 14px #589bff;
+  text-shadow: 0 0 6px #57cfff, 0 2px #081a4a;
+}
+.station-door[data-entrance-state='available'] .station-sign__face {
+  color: #ffebac;
+  background: linear-gradient(#59416a, #2a2048);
+  border-color: #ffca66;
+  text-shadow: 0 0 6px #ff9845, 0 2px #3e1d2b;
+  box-shadow: 0 0 0 2px #210f26, 0 3px #190f22, 0 0 12px #ffa942af;
+}
+.station-door[data-entrance-state='locked'] .station-sign__face {
+  min-height: 26px;
+  font-size: clamp(13px, 8.5cqw, 17px);
+  color: #d7e6fa;
+  text-shadow: 0 2px #10162d;
+  border-color: #6481aa;
+  background: linear-gradient(#1b3354, #0a1932);
+  box-shadow: 0 0 0 2px #050f25, 0 4px #0007;
+}
+.station-sign i { display: block; flex: none; width: 10px; height: 10px; background: currentColor; clip-path: polygon(0 0, 40% 0, 40% 20%, 70% 20%, 70% 40%, 100% 40%, 100% 60%, 70% 60%, 70% 80%, 40% 80%, 40% 100%, 0 100%); }
+.station-door[data-entrance-state='locked'] i { position: relative; clip-path: none; height: 8px; margin-top: 4px; color: #a4bedb; }
+.station-door[data-entrance-state='locked'] i::before { content: ''; position: absolute; inset: -5px 1px auto; height: 4px; border: 2px solid currentColor; border-bottom: 0; }
+.station-sign[data-compact='true'] .station-sign__face { justify-self: center; width: 26px; height: 26px; }
+.station-door__marker { display: block; margin: auto; width: 12px; height: 12px; border: 2px solid white; background: #ffbf4e; box-shadow: 0 0 0 2px #041535; }
+.station-door[data-entrance-state='locked'] .station-door__marker { background: #31446b; border-color: #b8d2ed; }
+.station-door:is(:hover, :focus-visible) .station-sign .station-sign__face {
+  color: white; border-color: #fff2b7; background: #215198; box-shadow: 0 0 0 2px #102347, 0 0 12px #fff4ac;
+}
+.station-door:active .station-sign__face { transform: translateY(2px); }

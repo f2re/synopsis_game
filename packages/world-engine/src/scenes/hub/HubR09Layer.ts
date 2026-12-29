@@ -6,7 +6,7 @@ import { HubVegetationWindLayer } from './HubVegetationWindLayer';
 import type { StationActorLighting } from './HubCharacterLayer';
 import { r09ActorDepth } from './r09ActorLayout';
 import { normalizeR01Weather, r01RainDrop, R01_RAIN_DROP_LIMIT } from './r01Environment';
-import { R09_ENTRANCES, R09_RAIN_TINTS, R09_SOURCE_HEIGHT, R09_SOURCE_WIDTH, r09CloudOffset, r09EntranceTargets, r09Pan, r09PhaseStyle, r09Viewport, type R09ViewMode, type R09Viewport } from './r09SceneModel';
+import { R09_ENTRANCES, R09_RAIN_TINTS, R09_SOURCE_HEIGHT, R09_SOURCE_WIDTH, r09CloudOffset, r09EntranceTargets, r09InteractionLayout, r09Pan, r09PhaseStyle, r09Viewport, type R09ViewMode, type R09Viewport } from './r09SceneModel';
 
 interface StationAsset {
   id: string; role: string; key: string; url: string; width: number; height: number;
@@ -250,7 +250,7 @@ export class HubR09Layer {
     this.scene.cameras.main.setViewport(0, 0, view.bufferWidth, view.bufferHeight)
       .setZoom(view.zoom).centerOn(view.centerX, view.centerY).setRoundPixels(!this.canvasRenderer && view.mode === 'detail' && Number.isInteger(view.zoom));
     this.updateCameraBackground();
-    worldBridge.emit('world:interaction_layout', r09EntranceTargets(view));
+    worldBridge.emit('world:interaction_layout', r09InteractionLayout(view));
     worldBridge.emit('world:station_view', { stationArt: 'r09', mode: view.mode, canPanLeft: view.canPanLeft, canPanRight: view.canPanRight });
     this.drawFocus(); this.drawRain(); this.publishDiagnostics();
   }
@@ -384,7 +384,7 @@ export class HubR09Layer {
     this.focus.clear();
     const entrance = R09_ENTRANCES.find(({ id }) => id === this.focused);
     if (!entrance) return;
-    // Four tiny corners at the real threshold; no labels on the facade.
+    // Four corners mark the real threshold. React owns accessible facade signs.
     const { x, y } = entrance;
     this.focus.fillStyle(0xffdf9a, 1);
     for (const dx of [-6, 5]) for (const dy of [-6, 5]) {

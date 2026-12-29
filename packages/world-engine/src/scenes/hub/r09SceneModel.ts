@@ -15,6 +15,17 @@ export const R09_ENTRANCES = [
   { id: 'hall', label: 'Турнирный зал', x: 449, y: 213, state: 'locked' },
 ] as const;
 
+// Facade centres, in the same 512×288 artwork as the door thresholds.
+// Sign widths follow the painted fascia until text legibility takes priority.
+const SIGNS = {
+  codepost: [235, 104, 81, 132],
+  archive: [324, 151, 54, 80],
+  cartography: [83, 145, 74, 142],
+  radar: [88, 73, 42, 84],
+  lab: [395, 91, 54, 112],
+  hall: [439, 155, 76, 140],
+} as const;
+
 export interface R09Viewport {
   bufferWidth: number; bufferHeight: number; cssWidth: number; cssHeight: number;
   mode: R09ViewMode;
@@ -94,6 +105,12 @@ export function r09Pan(viewport: R09Viewport, direction: 'left' | 'right'): R09V
     viewport.centerX + (direction === 'left' ? -1 : 1) * viewport.visibleSourceBounds[2] * .68);
 }
 
+// Reserve the right-hand camera panel with a small margin at every zoom.
+function cameraPanel(viewport: R09Viewport) {
+  const width = viewport.canPanLeft || viewport.canPanRight ? 176 : 76;
+  return { x: viewport.cssWidth - width, y: 0, width, height: viewport.cssHeight <= 600 ? 118 : 128 };
+}
+
 /** Off-camera doors are absent from the hit map, not clamped onto a different
  * building. The panorama controls and route dock keep them reachable. */
 export function r09EntranceTargets(viewport: R09Viewport): WorldInteractionTarget[] {
@@ -101,13 +118,52 @@ export function r09EntranceTargets(viewport: R09Viewport): WorldInteractionTarge
   const size = cssWidth > 1000 ? 48 : TOUCH_TARGET_SIZE;
   const top = viewport.safeTop;
   const bottom = viewport.safeBottom;
+  const panel = cameraPanel(viewport);
   const targets: WorldInteractionTarget[] = [];
   for (const entry of R09_ENTRANCES) {
     const x = Math.round((offsetX + entry.x * zoom) / pixelRatio - size / 2);
     const y = Math.round((offsetY + entry.y * zoom) / pixelRatio - size / 2);
     if (x < 6 || x + size > cssWidth - 6 || y < top || y + size > cssHeight - bottom) continue;
+    if (y < panel.height && x + size > panel.x) continue;
     if (targets.some((target) => Math.abs(target.x - x) < size && Math.abs(target.y - y) < size)) continue;
     targets.push({ id: entry.id, label: entry.label, state: entry.state, x, y, width: size, height: size });
+  }
+  return targets;
+}
+
+/** A sign shares a Tab stop with its door. On short landscape screens the
+ * threshold can fall below the console while its sign is still in view. */
+export function r09InteractionLayout(viewport: R09Viewport): WorldInteractionTarget[] {
+  const { cssWidth, cssHeight, pixelRatio, zoom, offsetX, offsetY, safeTop, safeBottom } = viewport;
+  const targets = r09EntranceTargets(viewport);
+  const scale = zoom / pixelRatio;
+  // Reserve the entire tap area, including transparent padding. On a phone
+  // overview a short marker replaces the text rather than covering a door.
+  const occupied = [...targets].map(({ x, y, width, height }) => ({ x, y, width, height }));
+  occupied.push(cameraPanel(viewport));
+  for (const entry of R09_ENTRANCES) {
+    const target = targets.find(({ id }) => id === entry.id);
+    const [cx, cy, w, minWidth] = SIGNS[entry.id];
+    const sx = Math.round((offsetX + cx * zoom) / pixelRatio);
+    const sy = Math.round((offsetY + cy * zoom) / pixelRatio);
+    const widths = [Math.round(clamp(w * scale, minWidth, 276)), minWidth, TOUCH_TARGET_SIZE];
+    for (const width of widths) {
+      const left = sx - width / 2, upper = sy - TOUCH_TARGET_SIZE / 2;
+      if (left < 4 || left + width > cssWidth - 4 || upper < safeTop || upper + TOUCH_TARGET_SIZE > cssHeight - safeBottom) continue;
+      if (occupied.some(box => left < box.x + box.width + 2 && left + width + 2 > box.x &&
+        upper < box.y + box.height + 2 && upper + TOUCH_TARGET_SIZE + 2 > box.y)) continue;
+      const compact = width === TOUCH_TARGET_SIZE;
+      if (target) {
+        target.sign = { x: sx - target.x, y: sy - target.y, width, compact };
+      } else {
+        // This is an on-camera facade, never a relocated door.
+        targets.push({ id: entry.id, label: entry.label, state: entry.state,
+          x: left, y: upper, width, height: TOUCH_TARGET_SIZE, signOnly: true,
+          sign: { x: width / 2, y: TOUCH_TARGET_SIZE / 2, width, compact } });
+      }
+      occupied.push({ x: left, y: upper, width, height: TOUCH_TARGET_SIZE });
+      break;
+    }
   }
   return targets;
 }
@@ -118,7 +174,7 @@ const PHASES: Record<DayPhase, R09PhaseStyle> = {
   day: { sky: 0xffffff, scenery: 0xffffff, water: 0xffffff, lights: .06, stars: 0 },
   dawn: { sky: 0xe4bdd1, scenery: 0xd8d0da, water: 0xc5bbdb, lights: .7, stars: 0 },
   golden_hour: { sky: 0xffd7b2, scenery: 0xffe7c9, water: 0xf0d9c6, lights: .78, stars: 0 },
-  twilight: { sky: 0x7886ba, scenery: 0x9ca5c1, water: 0x7f99ba, lights: 1.05, stars: .2 },
+  twilight: { sky: 0xf68acb, scenery: 0xa293c1, water: 0x8394cc, lights: 1.05, stars: .2 },
   night: { sky: 0x303f71, scenery: 0x7785a4, water: 0x5578a6, lights: 1.13, stars: .65 },
   white_nights: { sky: 0x9db6cc, scenery: 0xabbcd2, water: 0x93b1c6, lights: .85, stars: .08 },
 };

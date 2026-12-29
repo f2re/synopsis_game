@@ -5,6 +5,7 @@
   "status": "accepted",
   "review": {
     "status": "accepted",
+    "scope": "Prior approval covers the source, masks and motion. It does not imply acceptance of the Baltic-light colour pass.",
     "pixelArt": "PASS-source-geometry; source-continuity-confirmed-by-independent-art-followup",
     "artDirection": "PASS_ART_FOLLOWUP",
     "runtime": "CANDIDATE_RUNTIME_PASS",
@@ -62,9 +63,9 @@
       ],
       "depthSourceY": 0,
       "alphaPolicy": "binary",
-      "sha256": "3fa097fb0759fae712c335ed5a3d35925fbc6b4c9746d8d7cddec2075bde3a9b",
-      "bytes": 39709,
-      "sourcePixelsExact": false
+      "sourcePixelsExact": false,
+      "sha256": "5bb35ce9832b160d5901370750af79ab9b0237dc60eb8fa688ff2005fc820f0e",
+      "bytes": 32195
     },
     {
       "id": "hub.r09.water",
@@ -93,9 +94,9 @@
       ],
       "depthSourceY": 1,
       "alphaPolicy": "binary",
-      "sha256": "7e70f75ea3a3211c3737df0230619bf791f9b020db740bc4075db7d31618c442",
-      "bytes": 3026,
-      "sourcePixelsExact": false
+      "sourcePixelsExact": false,
+      "sha256": "d796d3e228018a758745d3b200d937dc6a1b970f6971f98f8a63e28837d69ab4",
+      "bytes": 3024
     },
     {
       "id": "hub.r09.architecture-ground",
@@ -124,10 +125,10 @@
       ],
       "depthSourceY": 2,
       "alphaPolicy": "binary",
-      "sha256": "2c29f9bf3d6f9a0c0fbbfa70c796d0dbbe4e37f01e12117d7801484baf891188",
-      "bytes": 838067,
       "density": 2,
-      "sourcePixelsExact": false
+      "sourcePixelsExact": false,
+      "sha256": "93f0be35d18ced5884b78c338eff2e09e0162553b1070f9887cec24ddfaa0c7e",
+      "bytes": 887057
     },
     {
       "id": "hub.r09.foreground",
@@ -156,9 +157,9 @@
       ],
       "depthSourceY": 260,
       "alphaPolicy": "binary",
-      "sha256": "603959c804952c0e880bd0ffc7ee06d05197af096646e96cf09a3e1535e54adc",
-      "bytes": 46463,
-      "sourcePixelsExact": false
+      "sourcePixelsExact": false,
+      "sha256": "1ecafc891940e17e958219fc780318ffeb3769acf0af49c2baa0c221cbf8de05",
+      "bytes": 46059
     },
     {
       "id": "hub.r09.clouds.east-wisp",
@@ -187,9 +188,7 @@
       ],
       "depthSourceY": 1,
       "alphaPolicy": "binary",
-      "sha256": "68a8cb9bd11bcfe97be8e4e1d119c6d7a53bb15d4bb9c73f45e6b3f9ec849176",
-      "bytes": 290,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "motionReady": true,
       "motionReview": "PASS-source-geometry-and-actual-browser-motion",
       "motion": {
@@ -199,7 +198,9 @@
         "integerX": true,
         "wrapOnlyWhenFullyOffscreen": true
       },
-      "clipDomain": "cloudClip"
+      "clipDomain": "cloudClip",
+      "sha256": "aa9d5bae075d3af1d70371ea7b683a6c1c44872dc0ba1b6e01c7adda5bbbecfd",
+      "bytes": 280
     },
     {
       "id": "hub.r09.foliage.west-stair-fir",
@@ -228,16 +229,16 @@
       ],
       "depthSourceY": 199,
       "alphaPolicy": "binary",
-      "sha256": "8a01213d1d8398b7e81566929ecc27bfc98c20a9fbf3590775524d82a9c262c9",
-      "bytes": 703,
       "kind": "tree",
       "rootFraction": 0.23,
       "gain": 1.5,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 167,
       "foregroundOccludesActors": false,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "4d4b2f2465652d05991ae09ae23f0b4174f6b7714004de70066184764a7752f6",
+      "bytes": 700
     },
     {
       "id": "hub.r09.foliage.courtyard-east-ivy",
@@ -266,16 +267,16 @@
       ],
       "depthSourceY": 195,
       "alphaPolicy": "binary",
-      "sha256": "f95c422f23afaf04a7813a960e98f2efeda9ccf726125756166becac8007323f",
-      "bytes": 1578,
       "kind": "shrub",
       "rootFraction": 0.3,
       "gain": 1.4,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 423,
       "foregroundOccludesActors": false,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "086f9a08c7d0388003c72bca46eb2823388482c60dd99c5e48e39a88b714a1fd",
+      "bytes": 1587
     },
     {
       "id": "hub.r09.foliage.aerology-west-ivy",
@@ -304,16 +305,16 @@
       ],
       "depthSourceY": 138,
       "alphaPolicy": "binary",
-      "sha256": "3b0666962a935b9a0a4b50fa2373ea5318cdde14fbe3c61f27b139370a141a8d",
-      "bytes": 1889,
       "kind": "shrub",
       "rootFraction": 0.24,
       "gain": 1.4,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 508,
       "foregroundOccludesActors": false,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "8945a3e98f901fc13df54b210a095cd8e1b62a0d4077fb738a8f6ea05be0ba47",
+      "bytes": 1904
     },
     {
       "id": "hub.r09.foliage.east-walk-fir",
@@ -342,16 +343,16 @@
       ],
       "depthSourceY": 229,
       "alphaPolicy": "binary",
-      "sha256": "f398881f56bf95245f0c35003ede36c848c22a9d2f04ef5064705afa63fe9d4c",
-      "bytes": 507,
       "kind": "tree",
       "rootFraction": 0.23,
       "gain": 1.5,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 102,
       "foregroundOccludesActors": false,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "e00723141247202c17c45f1371e337f2ed09a97df1c4b152b04e798d4e28d6f6",
+      "bytes": 495
     },
     {
       "id": "hub.r09.foliage.central-topiary",
@@ -380,16 +381,16 @@
       ],
       "depthSourceY": 250,
       "alphaPolicy": "binary",
-      "sha256": "e52db6693b59f59c2cf7fccaa49d9d4c789dd8cf825048a34f1c430d43279af6",
-      "bytes": 736,
       "kind": "shrub",
       "rootFraction": 0.24,
       "gain": 1.5,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 169,
       "foregroundOccludesActors": false,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "70755ecb736a2bb1f489584846ae6a08478df8769ebb817664f9d05e33581ea8",
+      "bytes": 712
     },
     {
       "id": "hub.r09.foliage.left-front-shrub",
@@ -418,16 +419,16 @@
       ],
       "depthSourceY": 240,
       "alphaPolicy": "binary",
-      "sha256": "afb840b7391413c179330e477f884a59cee5d46bd07798b760c90a6c69a29f16",
-      "bytes": 660,
       "kind": "shrub",
       "rootFraction": 0.28,
       "gain": 1.5,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 145,
       "foregroundOccludesActors": false,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "30495b1774b5c893ca278ce15a2193d743521ca9ad7dd7b889b9b59639311b86",
+      "bytes": 655
     },
     {
       "id": "hub.r09.foliage.left-planter-topiary",
@@ -456,16 +457,16 @@
       ],
       "depthSourceY": 250,
       "alphaPolicy": "binary",
-      "sha256": "9eeadafb1d0f6e6f4be8e4795bb972139210848ec0a967543b31ec23e07bdb65",
-      "bytes": 720,
       "kind": "shrub",
       "rootFraction": 0.24,
       "gain": 1.4,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 168,
       "foregroundOccludesActors": false,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "645f2c53336a1e88223e53babbc8adba312dd771163162abe1bf4aed0c671fc1",
+      "bytes": 717
     },
     {
       "id": "hub.r09.foliage.right-planter-topiary",
@@ -494,16 +495,16 @@
       ],
       "depthSourceY": 249,
       "alphaPolicy": "binary",
-      "sha256": "811c063bd4a100c102e88e0f6eba04f66f8a76f42d475fa152fc8c7ebb5d8c94",
-      "bytes": 684,
       "kind": "shrub",
       "rootFraction": 0.24,
       "gain": 1.4,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 153,
       "foregroundOccludesActors": false,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "5b68290cce4859e5f98ca9f15eb84db3c4e4c226e3a1afb7973b7e0ebac0ee16",
+      "bytes": 662
     },
     {
       "id": "hub.r09.foliage.foreground-right",
@@ -532,16 +533,16 @@
       ],
       "depthSourceY": 289,
       "alphaPolicy": "binary",
-      "sha256": "fb14f0eb7b324a7388c99cbbbd35da1c39f4cd46f371ee37c87766bc08fc433c",
-      "bytes": 4061,
       "kind": "grass",
       "rootFraction": 0.42,
       "gain": 1.2,
       "maximumSourceDisplacement": 1,
-      "sourcePixelsExact": true,
+      "sourcePixelsExact": false,
       "movingPixels": 1559,
       "foregroundOccludesActors": true,
-      "maskRecipe": "editable-source-row-spans-or-polygons"
+      "maskRecipe": "editable-source-row-spans-or-polygons",
+      "sha256": "dd6d49c3b83de727336d65c05e14b87e18529c4ca86c5d6c08073cba2651a229",
+      "bytes": 3906
     },
     {
       "id": "hub.r09.sky.night",
@@ -570,9 +571,9 @@
       ],
       "depthSourceY": 0,
       "alphaPolicy": "binary",
-      "sha256": "08a68fb13fd49f6b3917091bdaffb97624b704b7cc7831d220b77ff51dac02bf",
-      "bytes": 33931,
-      "dayKey": "hub_r09_sky"
+      "dayKey": "hub_r09_sky",
+      "sha256": "4ff093d97f6bd6f7d10e7514546119577d03b23a20cce69589955c4d331e30f2",
+      "bytes": 23238
     },
     {
       "id": "hub.r09.water.night",
@@ -601,9 +602,9 @@
       ],
       "depthSourceY": 1,
       "alphaPolicy": "binary",
-      "sha256": "9f472446d97e05e8b4f2982b073505f79f7dbfdf12651fd56fdb80a10aa99888",
-      "bytes": 2865,
-      "dayKey": "hub_r09_water"
+      "dayKey": "hub_r09_water",
+      "sha256": "c70c1d22814c30c987f8aaf0e396f3dec5ecba05e6ae7abd8915ca9c913d9a28",
+      "bytes": 2711
     },
     {
       "id": "hub.r09.architecture-ground.night",
@@ -632,10 +633,10 @@
       ],
       "depthSourceY": 2,
       "alphaPolicy": "binary",
-      "sha256": "466fc85529b0f866717b98fb34165e882de6087478ffe683e7d8ba94d2e8a58f",
-      "bytes": 744951,
       "density": 2,
-      "dayKey": "hub_r09_architecture-ground"
+      "dayKey": "hub_r09_architecture-ground",
+      "sha256": "f895b383b314699499fb52ba75f9a5873dc4a4d3447456a50498fcc43547fa28",
+      "bytes": 790966
     },
     {
       "id": "hub.r09.foreground.night",
@@ -664,9 +665,9 @@
       ],
       "depthSourceY": 260,
       "alphaPolicy": "binary",
-      "sha256": "03a4c6cb8a008aed3d456cfd23e1f702ca505f023c2c9df91d763bc06efc4ad0",
-      "bytes": 40473,
-      "dayKey": "hub_r09_foreground"
+      "dayKey": "hub_r09_foreground",
+      "sha256": "ead0f7f7a6de5dec3b9b00bc23db9082db5d8428ed9853453fc6176a316acc92",
+      "bytes": 38776
     },
     {
       "id": "hub.r09.foliage.west-stair-fir.night",
@@ -695,9 +696,9 @@
       ],
       "depthSourceY": 199,
       "alphaPolicy": "binary",
-      "sha256": "03bbda5874467beca4f34de687a29743e120f54e1a833253eaa2f957bd1e6b0a",
-      "bytes": 653,
-      "dayKey": "hub_r09_foliage_west-stair-fir"
+      "dayKey": "hub_r09_foliage_west-stair-fir",
+      "sha256": "e9589bba4f3801ed228661f8d0fa1ea406c7810f21d44bb58f1b6ccd338d7450",
+      "bytes": 631
     },
     {
       "id": "hub.r09.foliage.courtyard-east-ivy.night",
@@ -726,9 +727,9 @@
       ],
       "depthSourceY": 195,
       "alphaPolicy": "binary",
-      "sha256": "7e13b10ed1db07ff58c64900302bddce3d690a8e5433d9451d1ccdd17bf5e3e8",
-      "bytes": 1496,
-      "dayKey": "hub_r09_foliage_courtyard-east-ivy"
+      "dayKey": "hub_r09_foliage_courtyard-east-ivy",
+      "sha256": "fcf52982309898e45a1c6936c689c033e6c0c3b83aba3c83a05fab909161b927",
+      "bytes": 1496
     },
     {
       "id": "hub.r09.foliage.aerology-west-ivy.night",
@@ -757,9 +758,9 @@
       ],
       "depthSourceY": 138,
       "alphaPolicy": "binary",
-      "sha256": "be080d55c98f584f4927bf6529ae374061a9eadb43804feca7315149585668f8",
-      "bytes": 1704,
-      "dayKey": "hub_r09_foliage_aerology-west-ivy"
+      "dayKey": "hub_r09_foliage_aerology-west-ivy",
+      "sha256": "5677f8f5f2a382f64470f9f820e71ed49a1095daacb2d65d5741a5745abe9b3b",
+      "bytes": 1635
     },
     {
       "id": "hub.r09.foliage.east-walk-fir.night",
@@ -788,9 +789,9 @@
       ],
       "depthSourceY": 229,
       "alphaPolicy": "binary",
-      "sha256": "187b8a73d39374e65d2b0d44396a487fc5041e06d7537d475993b900116cb29e",
-      "bytes": 474,
-      "dayKey": "hub_r09_foliage_east-walk-fir"
+      "dayKey": "hub_r09_foliage_east-walk-fir",
+      "sha256": "745212bef53d092cd8525d67cfe4f10d4bd7ef50dbaa199fa3fdbd9b56565ccf",
+      "bytes": 458
     },
     {
       "id": "hub.r09.foliage.central-topiary.night",
@@ -819,9 +820,9 @@
       ],
       "depthSourceY": 250,
       "alphaPolicy": "binary",
-      "sha256": "611198d722aab6b280ccf3aab1ae74cda3e61c417ac036747d02742b25c93243",
-      "bytes": 682,
-      "dayKey": "hub_r09_foliage_central-topiary"
+      "dayKey": "hub_r09_foliage_central-topiary",
+      "sha256": "cef4db24423ad4f2c110394f1a1639ebff39ba25e20de3a9c61221bc2f657001",
+      "bytes": 656
     },
     {
       "id": "hub.r09.foliage.left-front-shrub.night",
@@ -850,9 +851,9 @@
       ],
       "depthSourceY": 240,
       "alphaPolicy": "binary",
-      "sha256": "ddafc727bf4f01d64ebd851c821716de9567ff5cdb4c60ba62b534b0e9b3f2fe",
-      "bytes": 615,
-      "dayKey": "hub_r09_foliage_left-front-shrub"
+      "dayKey": "hub_r09_foliage_left-front-shrub",
+      "sha256": "50287ca68336e9424acf054ea08b956a557ea888f1861b4e72ad8cff78258d4e",
+      "bytes": 604
     },
     {
       "id": "hub.r09.foliage.left-planter-topiary.night",
@@ -881,9 +882,9 @@
       ],
       "depthSourceY": 250,
       "alphaPolicy": "binary",
-      "sha256": "0d38be66e98e2f91c88ff90f2692d75583a05dcd905f47cbb31012b14f9f67ed",
-      "bytes": 673,
-      "dayKey": "hub_r09_foliage_left-planter-topiary"
+      "dayKey": "hub_r09_foliage_left-planter-topiary",
+      "sha256": "eeef28d821d893f186598bbd36f841912beb19d2935765710b98427fee5a9225",
+      "bytes": 663
     },
     {
       "id": "hub.r09.foliage.right-planter-topiary.night",
@@ -912,9 +913,9 @@
       ],
       "depthSourceY": 249,
       "alphaPolicy": "binary",
-      "sha256": "b509f4a8f749b8badeb633f8e62f10dbb9f86ed332c17ff18e38bcd6c88c2279",
-      "bytes": 636,
-      "dayKey": "hub_r09_foliage_right-planter-topiary"
+      "dayKey": "hub_r09_foliage_right-planter-topiary",
+      "sha256": "097bd043f7b6f11531d07b3ae2b94f807eabbb47e3f9f6ebf25bbf5f06eb9f53",
+      "bytes": 612
     },
     {
       "id": "hub.r09.foliage.foreground-right.night",
@@ -943,9 +944,9 @@
       ],
       "depthSourceY": 289,
       "alphaPolicy": "binary",
-      "sha256": "fd676263ef2c4a908eb172a4276fe9ed31bf86aad1f32a3586a505a6062b547f",
-      "bytes": 3379,
-      "dayKey": "hub_r09_foliage_foreground-right"
+      "dayKey": "hub_r09_foliage_foreground-right",
+      "sha256": "7fddf520d14fb20fc159c540efd59a544857009a4fe14563aa2d66eeff486ff2",
+      "bytes": 3117
     },
     {
       "id": "hub.r09.window-light-mask",
@@ -974,8 +975,6 @@
       ],
       "depthSourceY": 280,
       "alphaPolicy": "binary",
-      "sha256": "d72514e464baa3659071a0a7bb1ee9f6320efbb0b4ded09448a13fd51d6024da",
-      "bytes": 905,
       "blendMode": "receiver-mask",
       "maskRecipe": "pinned-source-mask-with-reviewed-source-pixel-edits",
       "sourceMaskEdits": [
@@ -1015,7 +1014,9 @@
             16
           ]
         }
-      ]
+      ],
+      "sha256": "d72514e464baa3659071a0a7bb1ee9f6320efbb0b4ded09448a13fd51d6024da",
+      "bytes": 905
     },
     {
       "id": "hub.r09.lamp-light-mask",
@@ -1044,9 +1045,9 @@
       ],
       "depthSourceY": 280,
       "alphaPolicy": "binary",
+      "blendMode": "receiver-mask",
       "sha256": "c084c4fdbc7b2356cbad3283ed2ad9519edba196f3be19a6b90f1de53377e602",
-      "bytes": 708,
-      "blendMode": "receiver-mask"
+      "bytes": 708
     },
     {
       "id": "hub.r09.ground-light-mask",
@@ -1075,8 +1076,6 @@
       ],
       "depthSourceY": 280,
       "alphaPolicy": "binary",
-      "sha256": "3b697bce6cf7e7ec42261e9e606b152e6eabe99b3129013ee734b6dff9c36179",
-      "bytes": 827,
       "blendMode": "receiver-mask",
       "maskRecipe": "pinned-source-mask-with-reviewed-source-pixel-edits",
       "sourceMaskEdits": [
@@ -1093,7 +1092,9 @@
             9
           ]
         }
-      ]
+      ],
+      "sha256": "3b697bce6cf7e7ec42261e9e606b152e6eabe99b3129013ee734b6dff9c36179",
+      "bytes": 827
     }
   ],
   "lightRegions": [
@@ -4960,15 +4961,15 @@
     }
   },
   "sourceSpec": "assets/source/environment/hub/r09/source-spec.json",
-  "sourceSpecCanonicalSha256": "6de61182374d341e280518d50f038d2813fb4a162b1b21e369d5e669308baa08",
+  "sourceSpecCanonicalSha256": "57ad6881a6aa84b1b6b6dcd80ea465d59a5740c0d77c72e7b8a655b5f63ddff2",
   "provenance": {
-    "origin": "Project-commissioned SpriteCook source and clean hidden plate; source-exact masked extraction only.",
+    "origin": "Project-commissioned SpriteCook source and clean hidden plate with source-registered colour ramps.",
     "rights": "Existing project-commissioned SpriteCook artwork; original provider assets and metadata remain in the project.",
     "masterAssetId": "323d3288-8cdf-41f7-af52-812d51dea517",
     "hiddenPlateAssetId": "2a3015b5-838f-4e39-a670-2cc42d674103",
     "hiddenPlateJobId": "524082fa-35e7-4a3f-9a0d-d2ea747399a3",
     "sourceRegistry": "assets/manifests/hub.r08-candidates.json",
-    "sourceTransform": "No resampling, quantization, colour correction or whole-scene substitution. Provider pixels replace only owned moving selections.",
+    "sourceTransform": "Native cutouts restore the exact original before colour grading. Architecture uses registered 2x detail and the original night lighting guide. Baltic-light ramps replace RGB only, retaining alpha, layers, masks and source coordinates.",
     "skyPatch": {
       "kind": "native-sky-region-copy",
       "source": "master",
@@ -5039,7 +5040,7 @@
         "nativeHiddenResume": "PASS",
         "diagnosticObserverActivated": false
       },
-      "sourceContinuity": "All 13 PNGs and all numerical geometry, light and motion values remain identical to this independently accepted candidate."
+      "sourceContinuity": "Original pre-grading candidate. The later colour pass preserves geometry, alpha, motion and receiver masks."
     },
     "defaultReleaseVerification": {
       "candidateAcceptanceComplete": true,
@@ -5066,8 +5067,10 @@
     "masterRgbaSha256": "376cb858d480709b979f8d5d4178088e2a4cef453316b69079216eaffe6377c7",
     "exportResampling": "box, architecture detail only",
     "paletteQuantization": false,
+    "palette": "baltic-light-v1",
+    "paletteAlphaExact": true,
     "artAcceptanceImplied": false,
-    "pngBytes": 1774065,
+    "pngBytes": 1847956,
     "decodedRgbaBytes": 7097368
   }
 }

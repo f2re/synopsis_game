@@ -21,6 +21,9 @@ export function normalizeWorldPreferences(value: unknown): WorldUiPreferences {
 }
 
 export interface WorldInteractionTarget {
+  signOnly?: boolean;
+  /** Optional sign centre relative to this door, in CSS pixels. */
+  sign?: { x: number; y: number; width: number; compact: boolean };
   id: string;
   label: string;
   state: string;

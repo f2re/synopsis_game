@@ -10,6 +10,7 @@ import './rewards.css';
 interface RewardsScreenProps {
   user: SessionUser;
   onBack: () => void;
+  backLabel?: string;
   onNavigate: (path: string) => void;
 }
 
@@ -40,7 +41,7 @@ export function RewardCard({ reward, onNavigate }: { reward: RewardView; onNavig
   </article>;
 }
 
-export function RewardsScreen({ user, onBack, onNavigate }: RewardsScreenProps) {
+export function RewardsScreen({ user, onBack, backLabel = 'На станцию', onNavigate }: RewardsScreenProps) {
   const { data, loading, error, reload } = useRewards(user.id);
   const [filter, setFilter] = useState<typeof FILTERS[number]['id']>('all');
   const visible = data?.catalog.filter(reward => filter === 'all' || (filter === 'earned' ? reward.status === 'earned' : reward.status !== 'earned')) ?? [];
@@ -50,7 +51,7 @@ export function RewardsScreen({ user, onBack, onNavigate }: RewardsScreenProps) 
     <section className="rewards-cabinet">
       <header className="rewards-header">
         <div className="rewards-header__account"><SavedAvatarPortrait portrait={user.avatarPortrait} size={40} /><span>{user.displayName}<small>Личная коллекция станции</small></span></div>
-        <button type="button" className="rewards-button" onClick={onBack}>← На станцию</button>
+        <button type="button" className="rewards-button" onClick={onBack}>← {backLabel}</button>
         <div className="rewards-heading"><h1 id="rewards-title">Награды</h1><p>{data ? <><strong>{data.earnedCount}</strong> из {data.total} получено</> : loading ? 'Открываем вашу коллекцию…' : 'Коллекция не загружена'}</p></div>
         <p className="rewards-intro">Выполняйте задания — силуэты станут вашими наградами.</p>
         <div className="rewards-filters" aria-label="Показать награды">{FILTERS.map(item => <button type="button" key={item.id} className="rewards-filter" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.title}</button>)}</div>

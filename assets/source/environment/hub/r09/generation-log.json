@@ -76,7 +76,7 @@
       "dimensions": [1376, 768],
       "editAssetId": "323d3288-8cdf-41f7-af52-812d51dea517",
       "purpose": "Generate the night lighting direction for the registered station.",
-      "usage": "Only low-frequency RGB gains enter the layered night textures. Every output texel uses the original scene position and alpha."
+      "usage": "Only low-frequency RGB gains and local warm illumination enter the layered night textures. Every output texel uses the original scene position and alpha."
     }
   ],
   "runtimeAnimation": "Authored source crops and deterministic runtime motion. No provider animation job used.",

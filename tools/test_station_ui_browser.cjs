@@ -104,8 +104,32 @@ async function checkStationUI({ page, base, viewport, report, capture, waitForCa
   await checkDialog(page, viewport, report, capture, 'ui-journal-guest');
   assert.equal(await page.locator('.synoptic-duty-ticker').count(), 0, 'Journal does not show an invented dispatch feed');
   await page.keyboard.press('Escape');
-  const clock = page.locator('.hub-clock');
-  if (await clock.isVisible()) { await clock.click(); await page.getByRole('dialog', { name: 'Журнал занятий' }).waitFor(); await page.keyboard.press('Escape'); }
+  const clock = page.locator('time.station-time');
+  if (await clock.isVisible()) assert.match(await clock.innerText(), /UTC/);
+  await page.locator('.hub-login').click();
+  await page.getByRole('dialog', { name: 'Вход в учебную группу', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('.hub-login').evaluate(node => document.activeElement === node), 'Guest login restores focus');
+
+  const signs = page.locator('.station-sign');
+  if (stationSelection.stationArt === 'r09') {
+    const geometry = await controlGeometry(page, '.station-sign');
+    assert.ok(geometry.length > 0, 'A visible station sign opens a real destination');
+    for (const sign of geometry) {
+      assert.ok(sign.hit && !sign.clipped && sign.width >= 44 && sign.height >= 44, JSON.stringify(sign));
+    }
+    if (viewport.width === 1366 || viewport.width === 844) {
+      assert.equal(await signs.count(), 6, 'The six facade signs survive a short landscape crop');
+      assert.equal(await page.locator('.station-sign[data-compact="true"]').count(), 0);
+      await page.locator('[data-facade-id="archive"] .station-sign').click();
+      await page.getByRole('dialog', { name: 'Архив наблюдений', exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+    }
+    await page.locator('[data-facade-id="codepost"] .station-sign').click();
+    await page.getByRole('dialog', { name: 'Кодовый пост', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    report.cases.push({ name: 'station-facades-' + viewport.width, geometry });
+  }
 
   await page.locator('.hub-dock__profile').click();
   await page.waitForURL(url => url.pathname === '/profile/avatar');

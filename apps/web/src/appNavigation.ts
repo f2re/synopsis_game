@@ -37,3 +37,34 @@ export function archiveReturnPath(search: string): '/' | '/art/r08' | typeof R08
 export function characterReturnPath(search: string): '/' | '/level-one' {
   return new URLSearchParams(search).get('returnTo') === '/level-one' ? '/level-one' : '/';
 }
+
+/** Keep a return only for an actual, permitted edge of the in-app history.
+ * In particular a reading screen must never resume a task, and a shift
+ * result must not be reconstructed by opening a new shift. */
+export function pageReturnPath(location: string, previous: unknown): string {
+  const path = location.split('?')[0];
+  const search = location.slice(path.length);
+  const from = typeof previous === 'string' ? previous : '';
+  const source = from.split('?')[0];
+  if (path === '/archive') {
+    const preview = archiveReturnPath(search);
+    if (preview !== '/') return preview;
+  }
+  if (path === '/profile/avatar') {
+    if (characterReturnPath(search) === '/level-one') return '/level-one';
+    if (from === '/rewards') return from;
+  }
+  if (path === '/rewards' && (from === '/level-one' || source === '/profile/avatar')) return from;
+  if (source === '/' || source === '/campus') return from;
+  if (source !== path && ['/help', '/library', '/codebook', '/settings'].includes(path)) return safeReturnPath(from);
+  return '/';
+}
+
+export function returnLabel(destination: string): string {
+  switch (destination.split('?')[0]) {
+    case '/level-one': return 'К уровню';
+    case '/profile/avatar': return 'К персонажу';
+    case '/rewards': return 'К наградам';
+    default: return 'На станцию';
+  }
+}
