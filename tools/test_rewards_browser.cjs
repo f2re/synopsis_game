@@ -137,7 +137,14 @@ async function runRewardChecks({ base, browser, report, capture }) {
       assert.equal(reward.status, 'earned');
       assert.ok(reward.earnedAt);
       assert.equal((await read('/api/equipment')).stats.completedShifts, 0);
-      await page.goto(base + '/rewards');
+      // A completed training level is visible even before the first full shift.
+      await page.getByRole('button', { name: 'На станцию', exact: true }).first().click();
+      await page.locator('.hub-dock__primary').getByText('Итоги уровня', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Журнал занятий', exact: true }).click();
+      await page.locator('.hub-lesson').getByText('Верно 6 из 6', { exact: true }).waitFor();
+      assert.equal(await page.locator('.hub-journal__summary dd').first().innerText(), '0');
+      await capture(page, `rewards-journal-level-${tag}`);
+      await page.getByRole('button', { name: 'Все награды', exact: true }).click();
       await page.locator('[data-reward-id="held.pencil"][data-reward-status="earned"]').waitFor();
       const receivedArt = await pencil.locator('.reward-card__art img, .reward-card__art svg').evaluate(node => ({
         filter: getComputedStyle(node).filter,
@@ -185,4 +192,4 @@ async function runRewardChecks({ base, browser, report, capture }) {
   }
 }
 
-module.exports = { runRewardChecks };
+module.exports = { runRewardChecks, completeFirstLevel };

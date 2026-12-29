@@ -135,7 +135,14 @@ async function checkStationUI({ page, base, viewport, report, capture, waitForCa
   await page.waitForURL(url => url.pathname === '/profile/avatar');
   assert.equal(new URL(page.url()).pathname, '/profile/avatar', 'The character action preserves its destination through login');
   await page.getByLabel('Группа', { exact: true }).waitFor();
+  const avatarLength = await page.evaluate(() => history.length);
+  await page.getByText('26063 · Персонаж', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Продолжить как наблюдатель', exact: true }).click();
+  await waitForCampus(page);
+  assert.equal(await page.evaluate(() => history.length), avatarLength, 'Cancelling sign-in adds no extra history entry');
+  await page.locator('.hub-rewards-button').click();
+  await page.getByText('26063 · Награды', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
   await waitForCampus(page);
   await page.locator('.hub-dock__guide').click();
   await page.getByRole('heading', { name: 'Помощь и управление' }).waitFor();

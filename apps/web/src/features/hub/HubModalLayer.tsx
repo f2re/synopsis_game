@@ -9,10 +9,13 @@ export function HubModalLayer({ label, onClose, children }: { label: string; onC
     const dialog = ref.current;
     if (!dialog) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const parent = opener?.closest('dialog');
     dialog.showModal();
     return () => {
       dialog.close();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
+      // Signing in replaces the guest journal's only button.
+      else if (parent?.open) parent.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
     };
   }, []);
   return <dialog ref={ref} className="hub-auth-dialog" tabIndex={-1} aria-label={label} onKeyDown={keepTabInDialog}

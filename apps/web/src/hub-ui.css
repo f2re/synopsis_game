@@ -196,3 +196,75 @@ button.hub-route-card:active:not(:disabled) { box-shadow: var(--ui-control-press
 }
 html[data-reduced-motion='true'] .hub-screen *, html[data-low-power='true'] .hub-screen * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { .hub-screen * { animation: none !important; transition: none !important; } }
+
+/* The desk illustration belongs to the first assignment. Use the room's
+   transparent window and its original view, scaled together. */
+.hub-dialog {
+  background: #091934;
+  border-color: #7da4dd;
+  box-shadow: 0 0 0 3px #040d21, 0 6px #040d21, 0 24px 56px #0007, inset 0 2px #c5e3ff57;
+}
+.hub-dialog__header { background: linear-gradient(#1f4884, #112c58 64%, transparent); }
+.hub-dialog__header h2 { color: #fff0bf; text-shadow: 0 2px #081737; }
+.hub-dialog__header p { color: #cae1ff; overflow-wrap: anywhere; }
+.hub-dialog__footer { background: #091934; }
+.hub-route-card { background: linear-gradient(#1d3b70, #11274d); border-color: #456da2; }
+.hub-route-card strong { font-size: 18px; color: #fffcf0; }
+.hub-route-card small { color: #c4defd; }
+.hub-route-card:disabled { opacity: .68; cursor: default; }
+button.hub-lesson {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  padding: 16px 22px;
+  border-color: #f1bd60;
+  background: #0d234e;
+  box-shadow: inset 0 2px #ffdc993d, 0 3px #040e24;
+}
+.hub-lesson::before, .hub-lesson::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.hub-lesson::before {
+  left: 38%;
+  background: url('/assets/atmosphere/workrooms-r01/synoptic/room-front.png') center 73% / cover,
+    url('/assets/atmosphere/workrooms-r01/synoptic/window-view.png') center 73% / cover;
+  image-rendering: pixelated;
+}
+.hub-lesson::after { background: linear-gradient(90deg,#0d234e 38%, #0d234ef7 44%, #0d234e00 76%); }
+.hub-lesson > span { display: grid; justify-items: start; gap: 3px; }
+.hub-lesson > span > * { text-shadow: 0 2px 1px #031029; }
+.hub-lesson > span > small:first-child { color: #ffda83; font-size: 15px; }
+.hub-lesson strong { font-size: clamp(20px, 3.2vw, 26px); }
+.hub-lesson > span > b {
+  margin-top: 8px; padding: 6px 15px; color: #241934; text-shadow: none;
+  background: linear-gradient(#ffdf82, #ffa846); border: 2px solid #ffdf8b;
+  box-shadow: inset 0 -3px #dd7133, 0 3px #061431; font: 18px/1.35 var(--font-pixel-ui);
+}
+button.hub-lesson:hover:enabled { background: #163776; border-color: #ffe8ad; }
+.hub-lesson:is(:hover, :focus-visible):enabled > span > b { filter: brightness(1.12); }
+.hub-lesson:active:enabled > span > b { transform: translateY(2px); }
+.hub-lesson__steps { display: flex; gap: 4px; margin-top: 4px; }
+.hub-lesson__steps i { width: 22px; height: 6px; background: #5474a3; }
+.hub-lesson__steps i[data-done=true] { background: #ffce69; }
+.hub-lesson + .hub-journal { margin-top: 18px; }
+.hub-journal { gap: 12px; }
+.hub-journal__summary > div { background: #102950; border-color: #416ba5; }
+.hub-journal-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.hub-journal-links button { flex-grow: 1; }
+@media (max-width: 580px) {
+  button.hub-lesson { padding: 12px; }
+  .hub-lesson::before { left: 0; }
+  .hub-lesson::after { background: linear-gradient(90deg,#07193dfa, #0c2143e6 45%, #06163052); }
+  .hub-lesson strong { font-size: 19px; }
+  .hub-route-card strong { overflow-wrap: anywhere; }
+  .hub-journal__summary dt { overflow-wrap: anywhere; }
+}
+@media (max-height: 480px) {
+  button.hub-lesson { padding-block: 9px; }
+  .hub-lesson > span { gap: 0; }
+  .hub-lesson > span > b { margin-top: 4px; }
+}

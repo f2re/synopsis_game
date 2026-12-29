@@ -31,8 +31,8 @@ export function StudyJournal({ user, onLogin, onOpenEquipment }: StudyJournalPro
 
   if (!user) return <section className="hub-journal hub-journal__status">
     <p className="hub-dialog__lead">Войдите в профиль, чтобы открыть свои результаты.</p>
-    <p>В журнале — количество завершённых смен, верных самостоятельных ответов и полученные знаки.</p>
-    <button type="button" className="hub-action" onClick={onLogin}>Войти в учебную группу</button>
+    <p>Здесь можно продолжить первый уровень, открыть разбор и посмотреть результаты смен.</p>
+    <button type="button" className="hub-action hub-action--primary" onClick={onLogin}>Войти в учебную группу</button>
   </section>;
 
   if (error) return <section className="hub-journal hub-journal__status" role="status">
@@ -45,15 +45,15 @@ export function StudyJournal({ user, onLogin, onOpenEquipment }: StudyJournalPro
 
   const earned = equipment.catalog.filter((badge) => badge.unlocked && badge.earnedAt);
   return <section className="hub-journal" aria-label="Результаты занятий">
+    <h2>Дежурные смены КН-01</h2>
     <dl className="hub-journal__summary">
       <div><dt>Завершено смен</dt><dd>{equipment.stats.completedShifts}</dd></div>
       <div><dt>Верно без помощи</dt><dd>{equipment.stats.unassistedCorrect}</dd></div>
       <div><dt>Дней занятий</dt><dd>{equipment.stats.practiceDays}</dd></div>
     </dl>
-    <p className="hub-note">Самостоятельные ответы — верные с первой попытки, без справки и показа решения.</p>
     {equipment.stats.completedShifts === 0
-      ? <p className="hub-dialog__lead">Начните первую смену. После её завершения здесь появятся ваши результаты.</p>
-      : <p>Разбор ответов текущей смены можно открыть на рабочем месте: «Спросить Ольхина» → «Разбор смены».</p>}
+      ? <p className="hub-dialog__lead">Начните первую смену. Сюда попадут результаты смен из 10 заданий.</p>
+      : <p className="hub-note">Самостоятельные ответы даны верно с первой попытки без подсказки. Для разбора смены выберите «Спросить Ольхина» на рабочем месте.</p>}
     {earned.length > 0 && <>
       <h2>Знаки за занятия</h2>
       <ul className="hub-journal__badges">{earned.map((badge) => <li className="hub-journal__badge" key={badge.id}>

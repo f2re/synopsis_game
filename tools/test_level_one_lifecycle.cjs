@@ -201,6 +201,8 @@ function submit(runner) {
     await settle(screen, () => main(screen).props['data-level-state'] === 'feedback');
     assert.equal(current().progress.answered, 1); assert.equal(current().progress.correct, 0);
     assert.match(text(screen.output), /Разберём ответ/);
+    assert.ok(text(screen.output).includes(wrong.label), 'Feedback uses the confirmed option label from the answered task');
+    assert.equal(checkedRadio(screen), undefined, 'Review replaces the old answer controls');
     click(screen, 'Следующее задание');
     const secondTask = current().task;
     choose(screen, successChoices[secondTask.definitionId]);
@@ -237,7 +239,11 @@ function submit(runner) {
     await settle(screen, () => main(screen).props['data-level-state'] === 'feedback'); click(screen, 'Следующее задание');
     outputs.push('service restart and component reload resume the same run with durable review and immutable saved portrait');
 
+    fill(screen, '12,3,4');
+    assert.equal(numberInput(screen).props['aria-invalid'], true);
+    assert.equal(button(screen, 'Проверить ответ').props.disabled, true);
     fill(screen, '23,4');
+    assert.equal(numberInput(screen).props['aria-invalid'], false);
     const numericInstance = current().task.instanceId;
     screen.unmount(); screen = level(); await settle(screen);
     assert.equal(numberInput(screen).props.value, '23,4', 'Scoped unsubmitted decimal draft survives reload');
@@ -250,6 +256,7 @@ function submit(runner) {
     await settle(screen, () => main(screen).props['data-level-state'] === 'feedback');
     assert.equal(service.equipment.store.read().attempts.length, attemptsAfterLostResponse);
     assert.equal(current().progress.answered, 4);
+    assert.match(text(screen.output), /23,4\s*°C/, 'Feedback uses a decimal comma and the task unit');
     const delivery = calls.filter(call => call.path.endsWith('/answer') && call.body.instanceId === numericInstance);
     assert.equal(delivery.length, 2); assert.deepEqual(delivery[0].body, delivery[1].body);
     click(screen, 'Следующее задание');

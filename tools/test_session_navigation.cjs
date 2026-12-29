@@ -18,12 +18,36 @@ function runtime(blocked = false) {
   return { ...exports, calls };
 }
 (async () => {
+  const profile = id => ({ id, status: 'active', avatar: {}, roles: ['student'], displayName: 'Ученик', groupId: 'Группа' });
+  for (const [method, payload, expected] of [
+    ['login', {}, 'invalid_session_reply'], ['adminLogin', null, 'invalid_session_reply'],
+    ['login', { token: 'orphan', user: { id: 'a' } }, 'invalid_profile'],
+    ['login', { token: 'orphan', user: profile('b') }, 'invalid_profile'],
+    ['adminLogin', { token: 'orphan', user: profile('a') }, 'invalid_profile'],
+    ['me', { user: {} }, 'invalid_profile'],
+  ]) {
+    const broken = runtime();
+    broken.setSessionToken('existing');
+    const check = assert.rejects(method === 'me' ? broken.api.me() : broken.api[method]('a', 'code'), e => e.code === expected);
+    broken.calls[0].finish(payload); await check;
+    assert.equal(broken.getSessionToken(), 'existing', 'An invalid reply cannot replace a session');
+    if (payload?.token) {
+      assert.equal(broken.calls[1].init.headers.get('authorization'), 'Bearer orphan');
+      broken.calls[1].finish({ok: true});
+    }
+  }
+  for (const payload of [{}, { levelId: 'first-codepost', total: 6 }, { levelId: 'first-codepost', total: 6, session: {} }]) {
+    const malformed = runtime();
+    malformed.setSessionToken('existing');
+    const check = assert.rejects(malformed.api.levelOneLobby(), e => e.code === 'invalid_level_lobby');
+    malformed.calls[0].finish(payload); await check;
+  }
   const r = runtime();
   const pending = r.api.login('test-observer', 'test-code');
   const rejected = assert.rejects(pending, error => error.code === 'login_cancelled');
   r.cancelPendingLogin();
   await r.api.logout();
-  r.calls[0].finish({ token: 'late-test-session', user: { id: 'test-observer' } });
+  r.calls[0].finish({ token: 'late-test-session', user: profile('test-observer') });
   await rejected;
   assert.equal(r.getSessionToken(), null, 'A late login cannot resurrect a session');
   assert.equal(r.calls[1].url, '/api/identity/logout', 'Stale server session is revoked');
@@ -38,7 +62,7 @@ function runtime(blocked = false) {
   assert.equal(r.getSessionToken(), null, 'Exit clears the local session before a slow network reply');
   assert.equal(r.calls[4].init.headers.get('authorization'), 'Bearer departing-test-session');
   const fresh = r.api.login('second-observer', 'test-code');
-  r.calls[5].finish({ token: 'fresh-test-session', user: { id: 'second-observer' } }); await fresh;
+  r.calls[5].finish({ token: 'fresh-test-session', user: profile('second-observer') }); await fresh;
   r.calls[4].finish({ ok: true }); await exit;
   assert.equal(r.getSessionToken(), 'fresh-test-session', 'Old revocation never removes a newer login');
   const failing = r.api.logout(); const failed = assert.rejects(failing);
@@ -47,7 +71,7 @@ function runtime(blocked = false) {
   const b = runtime(true);
   assert.equal(b.getSessionToken(), null);
   const memoryLogin = b.api.login('test-observer', 'test-code');
-  b.calls[0].finish({ token: 'memory-only-session', user: { id: 'test-observer' } }); await memoryLogin;
+  b.calls[0].finish({ token: 'memory-only-session', user: profile('test-observer') }); await memoryLogin;
   assert.equal(b.getSessionToken(), 'memory-only-session');
   const memoryExit = b.api.logout(); b.calls[1].finish({ ok: true }); await memoryExit;
   assert.equal(b.getSessionToken(), null, 'Blocked sessionStorage still permits a complete exit');

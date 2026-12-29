@@ -26,7 +26,9 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'station-screen-test-'));
 const fixture = JSON.parse(fs.readFileSync('config/test-roster.example.json', 'utf8')).groups[0];
 const supportedPhases = ['library', 'station', 'station-r09', 'r08', 'public', 'portraits', 'game', 'level-one', 'rewards', 'admin', 'audio'];
 const phases = new Set((process.env.STATION_SCREEN_PHASES || supportedPhases.join(',')).split(','));
-for (const phase of phases) assert.ok(supportedPhases.includes(phase), `Unknown test phase ${phase}`);
+// A clean installation has no student accounts. Run it on its own store.
+const firstVisit = phases.size === 1 && phases.has('first-visit');
+for (const phase of phases) assert.ok(firstVisit || supportedPhases.includes(phase), `Unknown test phase ${phase}`);
 const report = { phases: [...phases], status: 'RUNNING', engine: browserName, browser: '', productionAssets: true, realServer: true, cases: [], errors: [], screenshots: [] };
 fs.mkdirSync(output, { recursive: true });
 let apiProcess, webServer, browser, nativeChrome;
@@ -36,8 +38,8 @@ async function startServers() {
   const port = await reservePort();
   const baseApi = `http://127.0.0.1:${port}`;
   apiProcess = spawn(process.execPath, ['apps/server/dist/index.js'], { cwd: repo, env: {
-    ...process.env, API_BIND: '127.0.0.1', API_PORT: String(port), SYNOPSIS_SECURITY_PROFILE: 'trusted',
-    SYNOPSIS_BOOTSTRAP_ADMIN_CODE: '26063review', SYNOPSIS_ENABLE_TEST_ROSTER: 'true', SYNOPSIS_TEST_ROSTER_FILE: path.join(repo, 'config/test-roster.example.json'),
+    ...process.env, API_BIND: '127.0.0.1', API_PORT: String(port), SYNOPSIS_SECURITY_PROFILE: firstVisit ? 'public' : 'trusted',
+    SYNOPSIS_BOOTSTRAP_ADMIN_CODE: '26063review', SYNOPSIS_ENABLE_TEST_ROSTER: firstVisit ? 'false' : 'true', SYNOPSIS_TEST_ROSTER_FILE: path.join(repo, 'config/test-roster.example.json'),
     SYNOPSIS_IDENTITY_STORE: path.join(temp, 'identity.json'), SYNOPSIS_EQUIPMENT_STORE: path.join(temp, 'equipment.json'),
     SYNOPSIS_PROGRESSION_STORE: path.join(temp, 'progression.json'), SYNOPSIS_ATTEMPT_LOG: path.join(temp, 'attempts.jsonl'), SYNOPSIS_CONTENT_ROOT: path.join(repo, 'content'),
   }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -202,6 +204,7 @@ async function waitForCampus(page) {
   browser.newContext = async options => { const context = await createContext(options); context.setDefaultTimeout(20_000); return context; };
   // Independent fresh accounts let the new earning flow fail early without
   // depending on the long legacy portrait/game fixtures that follow.
+  if (firstVisit) await require('./test_first_visit_browser.cjs').runFirstVisit({ base, browser, report, capture, waitForCampus, adminCode: '26063review' });
   if (phases.has('rewards')) await require('./test_rewards_browser.cjs').runRewardChecks({ base, browser, report, capture });
   if (phases.has('library')) await require('./test_library_scene.cjs').runLibrarySceneChecks({ base, browser, report, capture, output });
   for (const viewport of (phases.has('station') ? [{ width: 1366, height: 768 }, { width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 844, height: 390 }] : [])) {
