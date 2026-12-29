@@ -535,6 +535,23 @@ async function fillTask(page, task, evidence) {
     assert.equal(await rows.nth(1).locator('code').innerText(), initial[0]);
     await rows.nth(1).getByRole('button', { name: /^Поднять/ }).press('Space');
     assert.deepEqual(await rows.locator('code').allTextContents(), initial, 'Both sequence controls preserve a complete order');
+    if (kind === 'dependencySequence' || evidence.phase === 'shift') {
+      // Move to another row before the next paint, as when rapidly
+      // reordering several groups. No deferred handler may steal its focus.
+      const retained = await rows.evaluateAll(async items => {
+        const down = items[0].querySelectorAll('button')[1];
+        const other = items[2].querySelector('button');
+        down.focus();
+        down.click();
+        await Promise.resolve();
+        other.focus();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return document.activeElement === other;
+      });
+      assert.ok(retained, 'A completed move must not steal focus from a later selection');
+      await rows.nth(1).getByRole('button', { name: /^Поднять/ }).press('ArrowUp');
+      assert.deepEqual(await rows.locator('code').allTextContents(), initial, 'ArrowUp restores the original order');
+    }
   } else if (kind === 'stationPlot' || kind === 'stationBoard') {
     const board = kind === 'stationBoard';
     const observations = page.locator(board ? '.station-board-observations button' : '.station-observation');

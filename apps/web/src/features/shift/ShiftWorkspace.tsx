@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   api,
   type FindErrorPayload,
@@ -175,20 +175,27 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
     return false;
   }, [choiceIndex, feedback, number, placements, selectedStationId, steps.length, submitting, openingReference, retryOffered, task]);
 
+  // Finish moving focus in the same commit as the row. A later animation
+  // frame can steal focus between Space down and up on a different row.
+  const moveTarget = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const button = moveTarget.current;
+    moveTarget.current = null;
+    const row = button?.closest('.shift-sequence-row');
+    if (!button || !row?.isConnected) return;
+    const active = button.disabled ? row.querySelector<HTMLButtonElement>('button:enabled') : button;
+    active?.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'nearest' });
+  }, [steps]);
+
   function moveStep(index: number, direction: -1 | 1, button: HTMLButtonElement) {
     const target = index + direction;
     if (target < 0 || target >= steps.length) return;
-    const row = button.closest('.shift-sequence-row');
+    moveTarget.current = button;
     setSteps((current) => {
       const next = [...current];
       [next[index], next[target]] = [next[target], next[index]];
       return next;
-    });
-    window.requestAnimationFrame(() => {
-      if (!row?.isConnected) return;
-      const active = button.disabled ? row.querySelector<HTMLButtonElement>('button:enabled') : button;
-      active?.focus({ preventScroll: true });
-      row.scrollIntoView({ block: 'nearest' });
     });
   }
 
