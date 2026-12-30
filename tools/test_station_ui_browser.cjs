@@ -86,7 +86,8 @@ async function checkStationUI({ page, base, viewport, report, capture, waitForCa
 
   const route = page.locator('.hub-dock__route');
   await route.hover(); await capture(page, `ui-dock-hover-${viewport.width}`);
-  await route.focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
+  // Занятия завершают панель. Идём к соседней кнопке и обратно внутри страницы.
+  await route.focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
   assert.ok(await route.evaluate(node => node === document.activeElement && node.matches(':focus-visible')), 'Keyboard focus is visible on the real control');
   await capture(page, `ui-keyboard-focus-${viewport.width}`);
   await page.keyboard.press('Enter');
