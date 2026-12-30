@@ -195,7 +195,32 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
     const handleStoredPreferences = (event: Event) => {
       applyPreferences((event as CustomEvent<WorldUiPreferences>).detail ?? readHubPreferences());
     };
+    // On tab return Chromium can leave a running Phaser loop waiting for
+    // paint. Give the existing frame priority. Only a stalled foreground
+    // gets one extra browser frame, never a second game loop or a manual tick.
+    let resumeTimer: number | undefined;
+    let resumeFrame: number | undefined;
+    const cancelResume = () => {
+      if (resumeTimer !== undefined) window.clearTimeout(resumeTimer);
+      if (resumeFrame !== undefined) window.cancelAnimationFrame(resumeFrame);
+      resumeTimer = resumeFrame = undefined;
+    };
+    const checkResume = () => {
+      const frame = game.loop.frame;
+      const waiting = () => !disposed && !document.hidden && rendererReady &&
+        game.loop.running && game.loop.frame === frame;
+      resumeTimer = window.setTimeout(() => {
+        resumeTimer = undefined;
+        if (!waiting()) return;
+        resumeFrame = window.requestAnimationFrame(() => {
+          resumeFrame = undefined;
+          // Discard the stalled interval if this paint precedes Phaser's frame.
+          if (waiting()) game.loop.resetDelta();
+        });
+      }, 250);
+    };
     const handleVisibility = () => {
+      cancelResume();
       const visible = !document.hidden && rendererReady;
       game.registry.set('ui.world_visible', visible);
       worldBridge.emit('ui:world_visible', visible);
@@ -203,6 +228,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       // frame on a tab switch can stall Chromium until another frame is requested.
       if (!rendererReady) game.loop.sleep();
       else if (visible && !game.loop.running) game.loop.wake();
+      else if (visible) checkResume();
       applyInput();
       applyWeather();
       applyAudio();
@@ -255,6 +281,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
 
     return () => {
       disposed = true;
+      cancelResume();
       applyAudioRef.current = null;
       applyWeatherRef.current = null;
       publishPresenceRef.current = null;
