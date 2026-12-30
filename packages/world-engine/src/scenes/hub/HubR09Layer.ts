@@ -346,6 +346,9 @@ export class HubR09Layer {
     const blue = Math.round((ambient & 255) * .35 + 148 * .65);
     return {
       ambient,
+      rain: this.weather.mode === 'rain',
+      wetSteps: this.weather.mode === 'rain' && this.weather.animate,
+      lowSun: this.weather.mode === 'clear' && (this.phase === 'golden_hour' || this.phase === 'dawn'),
       lamp: style.lights >= .7 ? red << 16 | green << 8 | blue : undefined,
       resolveTexture: this.canvasRenderer ? this.getCanvasTint : undefined,
     };

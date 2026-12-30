@@ -26,6 +26,13 @@ export function getStationPixelSurface(width: number, height: number, deviceRati
   const preferred = Math.ceil(Math.max(physicalWidth / 1024, physicalHeight / 576));
   const canUseNative = physicalWidth >= preferred * 1024 * .9 && physicalHeight >= preferred * 576 * .9
     && physicalWidth % preferred === 0 && physicalHeight % preferred === 0;
+  // A 16:9 overview such as 1366×768 already needs a fractional fit. Keep
+  // the *composite* at native art pitch so boots, props and paving are sampled
+  // together, once, by the pixelated canvas. Allow half a CSS pixel of aspect
+  // rounding. Leave integral fits, OS scaling and the detail camera intact.
+  if (!detail && deviceRatio === 1 && !canUseNative && width >= 1024 && Math.abs(height - width * 9 / 16) <= .5) {
+    return { width: 1024, height: 576, ratio: 1024 / width };
+  }
   if (deviceRatio === 1 && !canUseNative) return getWorldPixelSurface(width, height, deviceRatio);
   // At 1920×1080 the overview is lossless at 960×540. A 3× close-up needs
   // the full framebuffer: 1.5 backing pixels doubled by CSS would alternate

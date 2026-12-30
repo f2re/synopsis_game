@@ -485,10 +485,41 @@ function measureDesktopPixels(image, camera, deviceScaleFactor, pitch) {
   });
 }
 
+// At a non-integral desk fit a native texel can cover one or two columns
+// (two or three on a 1440p monitor). The same sample must retain the same
+// colour on both sides. Ignore exact ties, which can round either way.
+function measureNativeFit({ width, height, channels, pixels }, camera) {
+  assert.equal(camera.zoom, 2);
+  assert.equal(camera.pixelRatio * width, 1024);
+  const same = (pixel, size, native) => {
+    const a = (pixel - .5) * native / size, b = (pixel + .5) * native / size;
+    return !Number.isInteger(a) && !Number.isInteger(b) && Math.floor(a) === Math.floor(b);
+  };
+  const rgb = (x, y) => pixels.readUIntBE((y * width + x) * channels, 3);
+  const regions = [['observer', 113, 194, 16, 24], ['vera', 277, 182, 16, 24], ['pair', 336, 198, 29, 25]];
+  return regions.map(([name, x, y, w, h]) => {
+    let repeated = 0;
+    const colors = new Set();
+    for (let j = Math.ceil(y * height / 288); j < (y + h) * height / 288; j++) {
+      for (let i = Math.ceil(x * width / 512); i < (x + w) * width / 512; i++) {
+        const color = rgb(i,j);
+        colors.add(color);
+        if (same(i, width, 1024)) { assert.equal(rgb(i-1,j), color, name + ' x ' + [i,j]); repeated++; }
+        if (same(j, height, 576)) { assert.equal(rgb(i,j-1), color, name + ' y ' + [i,j]); repeated++; }
+      }
+    }
+    assert.ok(repeated > 200 && colors.size > 100, name + ' has sharp repeated samples and visible art');
+    return { name, repeated, colors: colors.size };
+  });
+}
+
 async function checkDesktopPixelGrid({ base, browser, report, output }) {
-  const gait = require('../packages/world-engine/src/assets/characters/r09-walk.json');
+  const gait = require('../packages/world-engine/src/assets/characters/r11-walk.json');
+  const rest = require('../packages/world-engine/src/assets/characters/r11-rest.json');
   const expectedWalks = Object.values(gait.clips).map(clip => clip.url).sort();
+  const expectedGestures = Object.values(rest.clips).map(clip => clip.url).sort();
   assert.equal(expectedWalks.length, 4);
+  assert.equal(expectedGestures.length, 9);
   // Zero means the overview needs fractional scaling to keep all entrances.
   // The detail button offers an integer pitch across all five display modes.
   for (const [width, height, dpr, pitch, closePitch] of [
@@ -497,11 +528,14 @@ async function checkDesktopPixelGrid({ base, browser, report, output }) {
   ]) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: 'reduce' });
     const name = 'station-desktop-' + width + '-dpr' + dpr;
-    const walks = [];
+    const walks = [], gestures = [];
     page.on('response', response => {
       const url = new URL(response.url());
       if (url.pathname.startsWith('/hub/characters/') && url.pathname.endsWith('-walk.png') && response.ok()) {
         walks.push(url.pathname + url.search);
+      }
+      if (url.pathname.startsWith('/hub/characters/r11/') && /-(idle|talk)\.png$/.test(url.pathname) && response.ok()) {
+        gestures.push(url.pathname + url.search);
       }
     });
     page.on('pageerror', error => report.errors.push({ name, message: error.message }));
@@ -518,15 +552,16 @@ async function checkDesktopPixelGrid({ base, browser, report, output }) {
       const image = decodePng(await page.screenshot({ path: path.join(output, name + '.png') }));
       report.screenshots.push({ name: name + '.png' });
       assert.deepEqual([image.width, image.height], [width * dpr, height * dpr]);
-      const regions = pitch ? measureDesktopPixels(image, first.camera, dpr, pitch) : [];
+      const regions = pitch ? measureDesktopPixels(image, first.camera, dpr, pitch) : measureNativeFit(image, first.camera);
       const views = await forEachStationView(page, async () => {});
       assert.deepEqual(walks.sort(), expectedWalks, 'All four native gait sheets load once across camera changes');
+      assert.deepEqual(gestures.sort(), expectedGestures, 'All stationary poses load once at the same pitch');
       for (const { camera } of views) {
         assert.equal(camera.zoom % 2, 0, 'Each detailed texel spans whole backing pixels');
         assert.equal(camera.zoom * dpr / camera.pixelRatio / 2, closePitch);
       }
       assert.deepEqual((await stationState(page)).camera, first.camera, 'Overview returns to the original grid');
-      report.cases.push({ name, width, height, dpr, pitch: pitch || 'fractional', regions, camera: first.camera, walks, views });
+      report.cases.push({ name, width, height, dpr, pitch: pitch || 'fractional', regions, camera: first.camera, walks, gestures, views });
     } finally { await page.close(); }
   }
 }

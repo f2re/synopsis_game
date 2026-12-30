@@ -134,7 +134,14 @@ test('desktop overview and details preserve all entrances at fractional desktop 
       assert.deepEqual(r09EntranceTargets(view).map(target => target.id).sort(), ids);
       assert.ok(r09InteractionLayout(view).every(target => target.sign && !target.sign.compact));
       assert.ok(view.visibleSourceBounds[2] >= .9 * 512 && view.visibleSourceBounds[3] >= .9 * 288);
-      assert.ok(Number.isInteger(dpr / ratio), 'Do not resample CSS pixels by a fractional OS scale');
+      if (dpr === 1 && [1366,1536,2560].includes(w)) {
+        assert.deepEqual([width, height, view.zoom], [1024,576,2]);
+        assert.equal(width / ratio, w);
+        assert.ok(Math.abs(height / ratio - h) <= .5);
+        assert.deepEqual(view.visibleSourceBounds, [0,0,512,288]);
+      } else {
+        assert.ok(Number.isInteger(dpr / ratio), 'Do not resample CSS pixels by a fractional OS scale');
+      }
       const seen = new Set<string>();
       const close = getStationPixelSurface(w, h, dpr, true);
       let detail = r09Viewport(close.width, close.height, close.ratio, 'detail', 0);
