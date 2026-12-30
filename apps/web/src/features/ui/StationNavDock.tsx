@@ -8,6 +8,9 @@ export interface StationNavDockProps {
   primaryIcon: 'weather' | 'kn01' | 'trend';
   onOpenActivities: () => void;
   onOpenHelp: () => void;
+  onBlitz: () => void;
+  blitzHint: string;
+  onHall: () => void;
   onOpenLibrary: () => void;
   onOpenProfile: () => void;
   inArchive: boolean;
@@ -19,19 +22,28 @@ export interface StationNavDockProps {
 /** Each visible destination is also reachable without the world renderer. */
 export function StationNavDock({
   onPrimary, primaryIcon, primaryPending, onOpenActivities, onOpenHelp, onOpenLibrary, onOpenProfile,
-  inArchive, sessionPending, primaryLabel, primaryDescription,
+  inArchive, sessionPending, onBlitz, onHall, blitzHint, primaryLabel, primaryDescription,
 }: StationNavDockProps) {
   return (
     <nav className="hub-dock" aria-label="Действия станции">
-      <button type="button" className="hub-dock__button hub-dock__guide" onClick={onOpenHelp}>
-        <PixelIcon name="help" size={32} alt="" />
-        <span><strong>Помощь</strong><small>Управление</small></span>
+      <button type="button" className="hub-dock__button hub-dock__quick" onClick={onBlitz} disabled={sessionPending}>
+        <svg width="32" height="40" viewBox="0 0 16 20" shapeRendering="crispEdges" aria-hidden="true">
+          <path fill="#070e24" d="M6 0h9v3h-1v2h-1v1h3v3h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H5v1H2v-3h1v-3h1v-2H0V9h1V7h1V5h1V3h1V1h2z"/>
+          <path fill="#f39332" d="M6 1h8v1h-1v2h-1v2h-1v1h4v1h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H5v1H4v-2h1v-3h1v-2H1v-1h1V8h1V6h1V4h1V2h1z"/>
+          <path fill="#ffd45e" d="M6 1h7v1h-1v2h-1v1h-1v2H9v1h4v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-2h1v-3H2V8h1V6h1V4h1V2h1z"/>
+          <path fill="#fff8be" d="M6 1h6v1H7v2H6v2H5v2H4v1H2V8h1V6h1V4h1V2h1zM9 7h5v1H9zM7 10h1v3H7z"/>
+        </svg>
+        <span><strong>Блиц</strong><small>{blitzHint}</small></span>
+      </button>
+      <button type="button" className="hub-dock__button hub-dock__hall" onClick={onHall} aria-haspopup="dialog" aria-label="Турнирный зал · Мой рекорд">
+        <PixelIcon name="trophy-gold" size={32} alt="" />
+        <span><strong>Мой рекорд</strong><small>Зал турниров</small></span>
       </button>
       <button type="button" className="hub-dock__button hub-dock__route" onClick={onOpenActivities} aria-haspopup="dialog">
         <PixelIcon name="cartography" size={32} alt="" />
-        <span><strong>Занятия</strong><small>Смена и блиц</small></span>
+        <span><strong>Занятия</strong><small>Все режимы</small></span>
       </button>
-      <button type="button" className="hub-dock__button hub-dock__primary" onClick={onPrimary} disabled={primaryPending}>
+      <button type="button" className="hub-dock__button hub-dock__primary" data-long={primaryLabel.length > 15} onClick={onPrimary} disabled={primaryPending}>
         <span className="hub-dock__plate" aria-hidden="true" />
         <PixelIcon name={primaryIcon} size={32} alt="" />
         <span><strong>{primaryLabel}</strong><small>{primaryDescription}</small></span>
@@ -54,6 +66,10 @@ export function StationNavDock({
           <path fill="#fff1ac" d="M7 6h2v2H7zM6 10h1v2H6z" />
         </svg>
         <span><strong>Персонаж</strong><small>Снаряжение</small></span>
+      </button>
+      <button type="button" className="hub-dock__button hub-dock__guide" onClick={onOpenHelp}>
+        <PixelIcon name="help" size={32} alt="" />
+        <span><strong>Помощь</strong><small>Управление</small></span>
       </button>
     </nav>
   );

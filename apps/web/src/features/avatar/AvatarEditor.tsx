@@ -4,7 +4,7 @@ import { api, type AvatarProfile, type AvatarPortrait, type EquipmentResponse, t
 import { AvatarPreview, type AvatarDirection } from './AvatarPreview';
 import { isSavedAvatarPortrait, SavedAvatarPortrait } from './SavedAvatarPortrait';
 import { AvatarAppearance, AvatarOptionGrid } from './AvatarOptionGrid';
-import { EQUIPMENT_SLOTS, INVENTORY_ITEMS, OPTIONS, STYLE_PRESETS, wardrobeIcon, type InventoryCategory, type InventoryItem } from './avatarOptions';
+import { EQUIPMENT_SLOTS, INVENTORY_ITEMS, OPTIONS, STYLE_PRESETS, wardrobeIcon, type EquipmentSlot, type InventoryCategory, type InventoryItem } from './avatarOptions';
 import { readHubPreferences } from '../hub/hubPreferences';
 import { keepTabInDialog } from '../ui/modalFocus';
 import { PixelScrollArea } from '../ui/PixelScrollArea';
@@ -37,6 +37,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   const [savedPortrait, setSavedPortrait] = useState<AvatarPortrait | undefined>(user.avatarPortrait);
   const [section, setSection] = useState<typeof SECTIONS[number]>(initialSection ?? (isSavedAvatarPortrait(user.avatarPortrait) ? 'inventory' : 'appearance'));
   const [category, setCategory] = useState<InventoryCategory>('all');
+  const [slotFilter, setSlotFilter] = useState<EquipmentSlot>();
   const [query, setQuery] = useState('');
   const [equippedOnly, setEquippedOnly] = useState(false);
   const [selectedId, setSelectedId] = useState(user.avatar.heldItem !== 'held.none' ? user.avatar.heldItem : user.avatar.top);
@@ -89,7 +90,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
     setSavedPortrait(user.avatarPortrait);
     setSelectedId(user.avatar.heldItem !== 'held.none' ? user.avatar.heldItem : user.avatar.top);
     setQuery(''); setEquippedOnly(false);
-    setCategory('all'); setSection(initialSection ?? (isSavedAvatarPortrait(user.avatarPortrait) ? 'inventory' : 'appearance'));
+    setSlotFilter(undefined); setCategory('all'); setSection(initialSection ?? (isSavedAvatarPortrait(user.avatarPortrait) ? 'inventory' : 'appearance'));
     setConfirmExit(false);
     setSaving(false); setDirection('down'); setShowFace(false); setCompare(false);
     const draft = readAvatarDraft(avatarDraftStorage(), user.id);
@@ -206,6 +207,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
 
   function tryOutfit(next: AvatarProfile) {
     setAvatar(next);
+    setSlotFilter(undefined); setCategory('all'); setQuery(''); setEquippedOnly(false);
     setDirection('down');
     setShowFace(false);
     setCompare(false);
@@ -251,7 +253,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   function focusSlot(slotId: typeof EQUIPMENT_SLOTS[number]['id']) {
     const slot = EQUIPMENT_SLOTS.find((entry) => entry.id === slotId)!;
     const selected = INVENTORY_ITEMS.find((item) => item.id === avatar[slotId]) ?? INVENTORY_ITEMS.find((item) => item.slot === slotId)!;
-    setSection('inventory'); setCategory(slot.category); setQuery(''); setEquippedOnly(false); setSelectedId(selected.id);
+    setCompare(false); setSection('inventory'); setSlotFilter(slotId); setCategory(slot.category); setQuery(''); setEquippedOnly(false); setSelectedId(selected.id);
     window.requestAnimationFrame(() => document.getElementById('inventory-tab')?.focus());
   }
 
@@ -396,22 +398,37 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
 
           <section className="inventory-main">
             <div className="inventory-tabs" role="tablist" aria-label="Раздел персонажа" onKeyDown={handleSectionKeys}>
-              <button id="inventory-tab" type="button" role="tab" tabIndex={section === 'inventory' ? 0 : -1} aria-selected={section === 'inventory'} aria-controls="inventory-panel" className={`inventory-tab ${section === 'inventory' ? 'is-active' : ''}`} onClick={() => setSection('inventory')}>Инвентарь <span>{INVENTORY_ITEMS.length}</span></button>
-              <button id="badges-tab" type="button" role="tab" tabIndex={section === 'badges' ? 0 : -1} aria-selected={section === 'badges'} aria-controls="badges-panel" className={`inventory-tab ${section === 'badges' ? 'is-active' : ''}`} onClick={() => setSection('badges')}>Знаки отличия</button>
-              <button id="appearance-tab" type="button" role="tab" tabIndex={section === 'appearance' ? 0 : -1} aria-selected={section === 'appearance'} aria-controls="appearance-panel" className={`inventory-tab ${section === 'appearance' ? 'is-active' : ''}`} onClick={() => openSection('appearance')}>Внешность</button>
+              <button id="inventory-tab" type="button" role="tab" tabIndex={section === 'inventory' ? 0 : -1} aria-selected={section === 'inventory'} aria-controls="inventory-panel" className={`inventory-tab ${section === 'inventory' ? 'is-active' : ''}`} onClick={() => setSection('inventory')}><img className="inventory-tab-art" src={wardrobeIcon('backpack.field')} alt="" width={32} height={32} />Инвентарь <span>{INVENTORY_ITEMS.length}</span></button>
+              <button id="badges-tab" type="button" role="tab" tabIndex={section === 'badges' ? 0 : -1} aria-selected={section === 'badges'} aria-controls="badges-panel" className={`inventory-tab ${section === 'badges' ? 'is-active' : ''}`} onClick={() => setSection('badges')}><img className="inventory-tab-art" src={wardrobeIcon('badge.meteo')} alt="" width={32} height={32} />Знаки отличия</button>
+              <button id="appearance-tab" type="button" role="tab" tabIndex={section === 'appearance' ? 0 : -1} aria-selected={section === 'appearance'} aria-controls="appearance-panel" className={`inventory-tab ${section === 'appearance' ? 'is-active' : ''}`} onClick={() => openSection('appearance')}><img className="inventory-tab-art" src={wardrobeIcon('headwear.cap')} alt="" width={32} height={32} />Внешность</button>
             </div>
+            {section !== 'badges' && <div className="inventory-loadout" data-section={section}>
+              <h2 className="inventory-subtitle">{dirty ? 'В примерке' : 'Сохранённые вещи'}</h2>
+              <div className="inventory-slots" role="group" aria-label="Предметы на персонаже">
+                {EQUIPMENT_SLOTS.map(slot => {
+                  const item = OPTIONS[slot.id].find(entry => entry.id === avatar[slot.id]);
+                  const occupied = item && item.id !== slot.empty;
+                  const silhouette = !occupied && OPTIONS[slot.id].find(entry => entry.image)?.image;
+                  return (
+                    <button key={slot.id} type="button" className={`inventory-slot ${occupied ? 'has-item' : ''}`}
+                      aria-label={`${slot.label}: ${item?.name ?? 'Пусто'}. Выбрать предмет`}
+                      aria-pressed={section === 'inventory' && slotFilter === slot.id} onClick={() => focusSlot(slot.id)}>
+                      <span className="inventory-slot__art" aria-hidden="true">
+                        {item?.image ? <img src={item.image} alt="" width={64} height={64} />
+                          : item?.iconLabel ? <span className="inventory-art-token">{item.iconLabel}</span>
+                          : <>{silhouette && <img src={silhouette} alt="" width={64} height={64} />}<span className="inventory-slot-empty">+</span></>}
+                      </span>
+                      <span>{slot.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>}
             <div role="tabpanel" id="badges-panel" tabIndex={-1} aria-labelledby="badges-tab" hidden={section !== 'badges'}>
               {section === 'badges' && <EquipmentBadges equipment={visibleEquipment} loading={equipmentLoading} error={equipmentError} selecting={selectingBadge} onReload={() => void loadEquipment()} onSelect={(id) => void selectBadge(id)} />}
             </div>
             <div role="tabpanel" id="inventory-panel" aria-labelledby="inventory-tab" hidden={section !== 'inventory'}>
-              {section === 'inventory' && <>
-                <h2 className="inventory-subtitle">{dirty ? 'В примерке' : 'Сохранённые вещи'}</h2>
-                <div className="inventory-slots">{EQUIPMENT_SLOTS.map((slot) => {
-                  const item = OPTIONS[slot.id].find((entry) => entry.id === avatar[slot.id]);
-                  return <button key={slot.id} type="button" className={`inventory-slot ${item && item.id !== slot.empty ? 'has-item' : ''}`} aria-label={`${slot.label}: ${item?.name ?? 'Пусто'}. Выбрать предмет`} onClick={() => focusSlot(slot.id)}><span className="inventory-slot__art">{item?.image ? <img src={item.image} alt="" width={48} height={48} /> : item?.iconLabel ? <span className="inventory-art-token" aria-hidden="true">{item.iconLabel}</span> : <span aria-hidden="true">—</span>}</span><span>{slot.label}</span></button>;
-                })}</div>
-                <AvatarOptionGrid avatar={avatar} selectedId={selectedId} category={category} query={query} equippedOnly={equippedOnly} tools={visibleEquipment?.tools} rewards={rewards.data} rewardsLoading={rewards.loading} rewardsError={rewards.error} onReloadRewards={rewards.reload} onOpenRewards={onOpenRewards ? () => requestLeave('rewards') : undefined} onSelect={selectItem} onCategoryChange={setCategory} onQueryChange={setQuery} onEquippedOnlyChange={setEquippedOnly} onEquip={updateOption} />
-              </>}
+              {section === 'inventory' && <AvatarOptionGrid avatar={avatar} selectedId={selectedId} category={category} query={query} equippedOnly={equippedOnly} tools={visibleEquipment?.tools} rewards={rewards.data} rewardsLoading={rewards.loading} rewardsError={rewards.error} onReloadRewards={rewards.reload} onOpenRewards={onOpenRewards ? () => requestLeave('rewards') : undefined} onSelect={selectItem} slotFilter={slotFilter} onCategoryChange={next => { setSlotFilter(undefined); setCategory(next); }} onQueryChange={setQuery} onEquippedOnlyChange={setEquippedOnly} onEquip={updateOption} />}
             </div>
             <div role="tabpanel" id="appearance-panel" aria-labelledby="appearance-tab" hidden={section !== 'appearance'}>
               {section === 'appearance' && <AvatarAppearance avatar={avatar} onSelect={updateOption} showFace={showFace} onShowFace={() => { setCompare(false); setShowFace((current) => !current); }} onSuggest={suggestLook} />}

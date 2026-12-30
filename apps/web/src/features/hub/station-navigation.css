@@ -269,3 +269,5 @@
   color: white; border-color: #fff2b7; background: #215198; box-shadow: 0 0 0 2px #102347, 0 0 12px #fff4ac;
 }
 .station-door:active .station-sign__face { transform: translateY(2px); }
+
+.hub-dock__quick, .hub-dock__hall, .station-meter { display: none; }

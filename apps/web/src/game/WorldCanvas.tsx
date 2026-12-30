@@ -16,6 +16,11 @@ import { PixelScrollArea } from '../features/ui/PixelScrollArea';
 type StationView = { mode: 'overview' | 'detail'; canPanLeft: boolean; canPanRight: boolean };
 
 /** The world receives aggregate presence; the account portrait belongs to React. */
+const entranceAction: Record<string, string> = {
+  codepost: 'Выбрать занятие КН-01', hall: 'Сравнить смены и разобрать ошибки', archive: 'Библиотека и читальный зал',
+  lab: 'Карточки высотного анализа', radar: 'Карточки облаков и осадков', cartography: 'Карточки синоптической карты',
+};
+
 export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stationViewport = useRef<HTMLDivElement>(null);
@@ -291,7 +296,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
           key={target.id}
           type="button"
           aria-label={`${target.label}. ${target.state === 'locked' ? 'Модуль готовится' : 'Открыть'}`}
-          title={target.label}
+          title={stationView && target.state !== 'locked' ? entranceAction[target.id] ?? target.label : target.label}
           data-building-id={target.signOnly ? undefined : target.id}
           data-facade-id={target.sign ? target.id : undefined}
           data-entrance-state={target.state}

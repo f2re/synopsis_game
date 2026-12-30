@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import type { AvatarProfile, EquipmentResponse, RewardsResponse } from '../../api';
 import { PixelScrollArea } from '../ui/PixelScrollArea';
 import { AvatarPreview } from './AvatarPreview';
@@ -11,6 +11,7 @@ interface AvatarOptionGridProps {
   avatar: AvatarProfile;
   selectedId: string;
   category: InventoryCategory;
+  slotFilter?: EquipmentSlot;
   query: string;
   equippedOnly: boolean;
   tools?: EquipmentResponse['tools'];
@@ -26,11 +27,13 @@ interface AvatarOptionGridProps {
   onEquip: (slot: EquipmentSlot, id: string) => void;
 }
 
-export function AvatarOptionGrid({ avatar, selectedId, category, query, equippedOnly, tools, rewards, rewardsLoading, rewardsError, onOpenRewards, onReloadRewards, onSelect, onCategoryChange, onQueryChange, onEquippedOnlyChange, onEquip }: AvatarOptionGridProps) {
+export function AvatarOptionGrid({ avatar, selectedId, category, slotFilter, query, equippedOnly, tools, rewards, rewardsLoading, rewardsError, onOpenRewards, onReloadRewards, onSelect, onCategoryChange, onQueryChange, onEquippedOnlyChange, onEquip }: AvatarOptionGridProps) {
   const searchInput = useRef<HTMLInputElement>(null);
   const selectedCard = useRef<HTMLButtonElement>(null);
+  const catalogViewport = useRef<HTMLDivElement>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase('ru');
   const items = INVENTORY_ITEMS.filter((item) =>
+    (!slotFilter || slotFilter === item.slot) &&
     (category === 'all' || item.category === category) &&
     (!equippedOnly || avatar[item.slot] === item.id) &&
     (!normalizedQuery || `${item.name} ${item.desc}`.toLocaleLowerCase('ru').includes(normalizedQuery)),
@@ -43,6 +46,38 @@ export function AvatarOptionGrid({ avatar, selectedId, category, query, equipped
   const selectedTool = tools?.find((tool) => tool.id === selected.id);
   const selectedReward = selected.rewardId ? rewards?.catalog.find(reward => reward.id === selected.rewardId) : undefined;
   const locked = Boolean(selected.rewardId && selectedReward?.status !== 'earned');
+  const filterLabel = EQUIPMENT_SLOTS.find(entry => entry.id === slotFilter)?.label;
+
+  // Presets and slots can select items below the fold. Scroll only the catalogue,
+  // keeping the fitting room, tabs and save actions in their current position.
+  useLayoutEffect(() => {
+    const node = selectedCard.current, viewport = catalogViewport.current;
+    if (!node || !viewport || !viewport.clientHeight) return;
+    const dy = node.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    const inset = parseFloat(getComputedStyle(node.parentElement!).paddingTop) || 0;
+    if (dy < inset || dy + node.offsetHeight + inset > viewport.clientHeight) {
+      // Keep complete rows visible even when the viewport fits an even number.
+      viewport.scrollTop += dy - (dy < inset ? inset : viewport.clientHeight - node.offsetHeight - inset);
+    }
+  }, [selected.id, category, slotFilter, query, equippedOnly]);
+
+  function moveSelection(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    const card = event.currentTarget;
+    const cards = Array.from(card.parentElement!.querySelectorAll<HTMLButtonElement>('[data-inventory-id]'));
+    // Count the rendered first row so a resize or a newly visible scrollbar
+    // cannot make the up/down keys point to the neighbouring column.
+    const columns = cards.filter(node => node.offsetTop === cards[0].offsetTop).length;
+    const index = cards.indexOf(card);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1
+      : index + (event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : event.key === 'ArrowUp' ? -columns : columns);
+    event.preventDefault();
+    if (!items[next] || next === index) return;
+    onSelect(items[next]);
+    cards[next].focus({ preventScroll: true });
+    cards[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 
   return (
     <div className="inventory-catalog-layout">
@@ -61,16 +96,19 @@ export function AvatarOptionGrid({ avatar, selectedId, category, query, equipped
           </label>
           <label className="inventory-equipped-filter"><input type="checkbox" checked={equippedOnly} onChange={(event) => onEquippedOnlyChange(event.target.checked)} />На персонаже</label>
         </div>
-        <p className="inventory-result-count" aria-live="polite">{items.length} из {INVENTORY_ITEMS.length} предметов · базовые вещи и награды</p>
+        <p className="inventory-result-count" aria-live="polite">{filterLabel ?? 'Предметы'} · {items.length} из {INVENTORY_ITEMS.length}
+          {filterLabel && <button type="button" onClick={() => { onCategoryChange(category); searchInput.current?.focus(); }}>Вся категория</button>}
+        </p>
         {rewardsError && <div className="equipment-inline-error" role="alert"><span>Не удалось проверить награды. Базовые вещи доступны.</span>{onReloadRewards && <button type="button" className="inventory-button" onClick={onReloadRewards} disabled={rewardsLoading}>Повторить</button>}</div>}
-        <PixelScrollArea label="Каталог вещей" className="inventory-item-scroll" viewportClassName="inventory-item-viewport" contentClassName="inventory-item-grid" key={`${category}:${query}:${equippedOnly}`}>
+        <PixelScrollArea label="Каталог вещей" className="inventory-item-scroll" viewportRef={catalogViewport} viewportClassName="inventory-item-viewport" contentClassName="inventory-item-grid" key={`${category}:${slotFilter}:${query}:${equippedOnly}`}>
           {items.map((item) => {
             const isEquipped = avatar[item.slot] === item.id;
             const isSelected = selected.id === item.id;
             const tool = tools?.find((entry) => entry.id === item.id);
             const itemLocked = Boolean(item.rewardId && rewards?.catalog.find(reward => reward.id === item.rewardId)?.status !== 'earned');
             return (
-              <button key={item.id} ref={isSelected ? selectedCard : undefined} type="button" className={`inventory-item ${isSelected ? 'is-selected' : ''} ${isEquipped ? 'is-equipped' : ''} ${itemLocked ? 'is-reward-locked' : ''}`} data-inventory-id={item.id} data-reward-locked={itemLocked ? 'true' : undefined} aria-pressed={isSelected} aria-label={`${item.name}${itemLocked ? ', награда не получена' : isEquipped ? ', на персонаже' : ''}. Открыть описание`} onClick={() => onSelect(item)}>
+              <button key={item.id} ref={isSelected ? selectedCard : undefined} type="button" className={`inventory-item ${isSelected ? 'is-selected' : ''} ${isEquipped ? 'is-equipped' : ''} ${itemLocked ? 'is-reward-locked' : ''}`} data-inventory-id={item.id} data-reward-locked={itemLocked ? 'true' : undefined} aria-pressed={isSelected} aria-label={`${item.name}${itemLocked ? ', награда не получена' : isEquipped ? ', на персонаже' : ''}. Открыть описание`} onClick={() => onSelect(item)}
+                tabIndex={isSelected ? 0 : -1} onKeyDown={moveSelection}>
                 <span className="inventory-item__art">{item.image ? <img src={item.image} alt="" width={128} height={128} loading="lazy" decoding="async" /> : <span className="inventory-art-token" aria-hidden="true">{item.iconLabel}</span>}</span>
                 <span className="inventory-item__name">{item.name}</span>
                 <span className="inventory-item__state">{itemLocked ? 'Награда · закрыто' : isEquipped ? '✓ На персонаже' : item.rewardId ? '✓ Награда получена' : EQUIPMENT_SLOTS.find((entry) => entry.id === item.slot)?.label}</span>
@@ -87,7 +125,7 @@ export function AvatarOptionGrid({ avatar, selectedId, category, query, equipped
         <h2 id="inventory-item-title">{selected.name}</h2>
         <p>{selected.desc}</p>
         {selected.rewardId && <div className="inventory-reward-condition"><strong>{locked ? 'Как получить' : 'Награда получена'}</strong><p>{selectedReward?.condition ?? (rewardsLoading ? 'Проверяем условия награды…' : 'Откройте коллекцию, чтобы проверить условия получения.')}</p>{selectedReward?.status === 'unavailable' && <p>Задание ещё не открыто.</p>}</div>}
-        {selectedTool && !locked && <div className="inventory-tool-effect"><span>В учебной смене</span><strong>{selectedTool.effectDescription}</strong><p>Эффект фиксируется при начале смены после сохранения образа.</p></div>}
+        {selectedTool && !locked && <div className="inventory-tool-effect"><strong>{selectedTool.effectDescription}</strong><p>Сохраните образ до начала смены.</p></div>}
         <dl className="inventory-item-facts"><div><dt>Набор</dt><dd>{selected.rewardId ? 'Награды' : 'Базовый'}</dd></div><div><dt>Слот</dt><dd>{slot.label}</dd></div><div><dt>Статус</dt><dd>{locked ? 'Ещё не получено' : equipped ? 'На персонаже' : 'В инвентаре'}</dd></div></dl>
         <div className="inventory-detail__actions">
           <button type="button" className="inventory-button inventory-button--primary" disabled={equipped || locked} onClick={() => { selectedCard.current?.focus(); onEquip(selected.slot, selected.id); }}>{locked ? 'Награда не получена' : equipped ? 'На персонаже' : equipLabel}</button>

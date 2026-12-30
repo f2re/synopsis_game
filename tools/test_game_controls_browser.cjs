@@ -729,11 +729,21 @@ async function checkInventory({page, base, viewport, report, capture, token}) {
   const items = page.locator('.inventory-item');
   if (viewport.width === 1366) {
     const slots = page.locator('.inventory-slot');
+    const prefixes = ['headwear.', 'top.', 'bottom.', 'footwear.', 'backpack.', 'held.', 'badge.', 'companion.'];
+    assert.equal(await slots.count(), prefixes.length);
     for (let i = 0; i < await slots.count(); i++) {
       await slots.nth(i).click();
       assert.ok(await page.locator('.inventory-item[aria-pressed="true"]').count());
+      const ids = await items.evaluateAll(nodes => nodes.map(node => node.dataset.inventoryId));
+      assert.ok(ids.length && ids.every(id => id.startsWith(prefixes[i])), 'Each slot shows only items it can use');
     }
+    await page.getByRole('button', { name: 'Вся категория', exact: true }).click();
     await categories.first().click();
+    await items.first().focus();
+    for (const [key, index] of [['ArrowRight', 1], ['End', await items.count() - 1], ['Home', 0]]) {
+      await page.keyboard.press(key);
+      assert.ok(await items.nth(index).evaluate(node => node === document.activeElement && node.getAttribute('aria-pressed') === 'true'));
+    }
     const wear = page.locator('.inventory-detail__actions .inventory-button--primary');
     const remove = page.locator('.inventory-detail__actions button').filter({ hasText: /^(Снять|Убрать из рук|Оставить на станции)$/ });
     let locked = 0, worn = 0, removed = 0;

@@ -206,7 +206,7 @@ export function App() {
 
   let screen: ReactNode;
   if (path === '/arena-tv') screen = <ArenaTvPlaceholder />;
-  else if (path === '/library') screen = <LibraryScreen onBack={returnFromPage} initialQuery={query.get('q') ?? ''} />;
+  else if (path === '/library') screen = <LibraryScreen onBack={returnFromPage} initialQuery={query.get('q') ?? ''} articleId={query.get('read')} />;
   else if (path === '/archive') screen = <ReadingRoomScreen onBack={returnFromPage} onOpenLibrary={() => navigate('/library')} onOpenHelp={() => navigate('/help')} onOpenSettings={() => navigate('/settings')} />;
   else if (path === '/art/r08') screen = <R08PreviewScreen onBack={() => navigate('/')} onVisitArchive={() => navigate('/archive?returnTo=/art/r08')} />;
   else if (path === '/codebook') screen = <Codebook isOpen onClose={returnFromPage} />;
@@ -220,6 +220,8 @@ export function App() {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : user?.roles.includes('admin')
       ? <AdminScreen currentUser={user} onBack={() => navigate('/')} />
       : <AdminLoginScreen currentUser={user} onLogin={(adminUser) => { setUser(adminUser); navigate('/admin', true); }} onBack={() => navigate('/')} />;
+  } else if (!booting && user?.roles.includes('display') && ['/', '/campus', '/profile/avatar', '/shift', '/blitz', '/level-one', '/course', '/rewards'].includes(path)) {
+    screen = <main className="station-page"><PixelCard variant="dialog"><h1>Профиль большого экрана</h1><p>Для занятий нужен учебный профиль. Этот сеанс предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button><button type="button" className="station-back" onClick={requestExit}>Выйти из профиля</button></PixelCard></main>;
   } else if (path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/course' || path === '/rewards') {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : !user
       ? <LoginScreen intent={path} onOpenAdmin={openAdmin} onLogin={(profile) => { setUser(profile); setSessionNotice(''); }} onClose={closeGuestPage} sessionNotice={sessionNotice} />
@@ -229,14 +231,11 @@ export function App() {
             onOpenRewards={openRewards}
             backLabel={returnLabel(backTarget)}
             onContinueToLevel={startLevelOne}
-            initialSection={section === 'badges' || section === 'appearance' ? section : undefined} />
+            initialSection={section === 'badges' || section === 'appearance' || section === 'inventory' ? section : undefined} />
         : path === '/rewards'
           ? <RewardsScreen key={user.id} user={user} onBack={returnFromPage} backLabel={returnLabel(backTarget)} onNavigate={navigate} />
-        : path === '/level-one' || path === '/course'
-          ? user.roles.includes('display')
-            ? <main className="station-page"><PixelCard variant="dialog"><h1>Профиль большого экрана</h1><p>Для первого уровня нужен учебный профиль. Этот сеанс предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button><button type="button" className="station-back" onClick={requestExit}>Выйти из профиля</button></PixelCard></main>
-            : path === '/course' ? <LevelMap key={user.id} user={user} onExit={() => navigate('/')} />
-            : <LevelOneScreen key={user.id} onOpenCourse={openCourse} user={user} onExit={returnFromPage} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={openRewards} />
+        : path === '/course' ? <LevelMap key={user.id} user={user} onExit={() => navigate('/')} />
+        : path === '/level-one' ? <LevelOneScreen key={user.id} onOpenCourse={openCourse} user={user} onExit={returnFromPage} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={openRewards} />
         : path === '/blitz'
           ? <BlitzWorkspace key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} />
           : <SeamlessShiftFlow key={user.id} resultId={query.get('result')} onExit={returnFromPage}
@@ -246,7 +245,7 @@ export function App() {
     user={user} onOpenReport={id => navigate('/shift?result=' + encodeURIComponent(id))} onLoginClick={openLogin} onLogout={requestExit}
     onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne} onOpenCourse={openCourse}
     onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={openAdmin}
-    onOpenLibrary={() => navigate('/library')} onVisitArchive={() => {
+    onOpenLibrary={() => navigate('/library')} onReadArticle={(title, id) => navigate('/library?q=' + encodeURIComponent(title) + '&read=' + encodeURIComponent(id))} onVisitArchive={() => {
       const useR08 = query.get('stationArt') === 'r08';
       navigate(useR08 ? `/archive?returnTo=${encodeURIComponent(R08_STATION_PATH)}` : '/archive');
     }}

@@ -252,19 +252,19 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === 'GET' && path === '/api/blitz-practice') {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       sendJson(response, 200, await shifts.blitzLobby(user.id));
       return;
     }
     if (request.method === 'POST' && path === '/api/blitz-practice') {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       const body = await readJson(request);
       sendJson(response, 201, await shifts.startBlitz(user.id, user.avatar, body.requestId, user.avatarPortrait));
       return;
     }
     const blitzMatch = path.match(/^\/api\/blitz-practice\/([^/]+)(\/answer)?$/);
     if (blitzMatch && (request.method === 'GET' && !blitzMatch[2] || request.method === 'POST' && blitzMatch[2])) {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       const blitzId = decodeURIComponent(blitzMatch[1]);
       if (request.method === 'GET') sendJson(response, 200, await shifts.getBlitz(user.id, blitzId));
       else {
@@ -275,18 +275,18 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === 'GET' && path === '/api/shifts/overview') {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       sendJson(response, 200, shifts.practiceOverview(user.id));
       return;
     }
     if (request.method === 'POST' && path === '/api/shifts') {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       sendJson(response, 201, await shifts.startShift(user.id, user.avatar, user.avatarPortrait));
       return;
     }
     const shiftEffectMatch = path.match(/^\/api\/shifts\/([^/]+)\/(reference|reveal)$/);
     if (request.method === 'POST' && shiftEffectMatch) {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       const body = await readJson(request);
       const shiftId = decodeURIComponent(shiftEffectMatch[1]);
       const instanceId = typeof body.instanceId === 'string' ? body.instanceId : '';
@@ -297,13 +297,13 @@ const server = createServer(async (request, response) => {
     }
     const shiftTaskMatch = path.match(/^\/api\/shifts\/([^/]+)\/task$/);
     if (request.method === 'GET' && shiftTaskMatch) {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       sendJson(response, 200, shifts.getCurrentTask(user.id, decodeURIComponent(shiftTaskMatch[1])));
       return;
     }
     const taskAnswerMatch = path.match(/^\/api\/tasks\/([^/]+)\/answer$/);
     if (request.method === 'POST' && taskAnswerMatch) {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       const body = await readJson(request);
       sendJson(response, 200, await shifts.submitAnswer(
         user.id,
@@ -316,7 +316,7 @@ const server = createServer(async (request, response) => {
     }
     const shiftResultMatch = path.match(/^\/api\/shifts\/([^/]+)\/result$/);
     if (request.method === 'GET' && shiftResultMatch) {
-      const user = identity.me(bearer(request));
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
       sendJson(response, 200, shifts.getResult(user.id, decodeURIComponent(shiftResultMatch[1])));
       return;
     }

@@ -1,3 +1,4 @@
+@import "./blitz-desktop.css";
 /* Keep the timed controls together. Only the scientific board needs a wider desk. */
 .workroom-screen.blitz-shell {
   --blitz-edge: #537fb8;

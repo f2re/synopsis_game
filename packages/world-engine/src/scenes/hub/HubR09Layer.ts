@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { StationInteriors } from './r12Interiors';
 import manifestJson from '../../assets/hub/r09-manifest.json';
 import { worldBridge, type DayPhase } from '../../bridge/WorldBridge';
 import { normalizeWorldPreferences } from '../../runtime/uiPreferences';
@@ -88,6 +89,7 @@ export class HubR09Layer {
   private readonly stars: Phaser.GameObjects.Graphics;
   private readonly rain: Phaser.GameObjects.Graphics;
   private readonly focus: Phaser.GameObjects.Graphics;
+  private readonly interiors: StationInteriors;
   private readonly wind: HubVegetationWindLayer;
   private readonly unsubs: (() => void)[] = [];
   private viewport: R09Viewport;
@@ -151,6 +153,7 @@ export class HubR09Layer {
         this.receivers.push({ image, alpha: region.suggestedAlpha * weight });
       }
     }
+    this.interiors = new StationInteriors(scene);
     this.wind = new HubVegetationWindLayer(scene);
     this.wind.setPlacements(R09_STATION_MANIFEST.assets.filter((asset) => asset.role === 'vegetation').map((asset) => ({
       id: asset.id, textureKey: asset.key,
@@ -323,6 +326,7 @@ export class HubR09Layer {
     } else {
       this.wind.setTint(style.scenery, this.canvasRenderer ? this.getCanvasTint : undefined);
     }
+    this.interiors.light(style, rain, phase === 'night');
     this.receivers.forEach(({ image, alpha }) => image.setAlpha(Math.min(.65, alpha * style.lights)));
     this.stars.clear();
     if (!nightSky && style.stars > 0) {
@@ -361,6 +365,7 @@ export class HubR09Layer {
 
   private drawAmbient(still = false): void {
     const time = still ? 0 : this.clockMs;
+    this.interiors.update(time, still || this.preferences.lowPower);
     const nightSky = this.usesNightSky();
     this.waterFrame = Math.floor(time / (this.preferences.lowPower ? 600 : 350));
     for (const [index, cloud] of this.cloudImages.entries()) {
@@ -477,7 +482,7 @@ export class HubR09Layer {
     if (this.webglClear) this.webglClear.config.backgroundColor = this.webglClear.original;
     this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.resize, this);
     this.scene.events.off('ui:preferences', this.onPreferences, this);
-    this.unsubs.forEach((off) => off()); this.wind.destroy();
+    this.unsubs.forEach((off) => off()); this.wind.destroy(); this.interiors.destroy();
     this.images.forEach(({ image }) => image.destroy());
     this.cloudImages.forEach(({ slices }) => slices.forEach(image => image.destroy()));
     this.receivers.forEach(({ image }) => image.destroy());

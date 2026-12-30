@@ -13,6 +13,7 @@ import './library.css';
 export interface LibraryScreenProps {
   onBack: () => void;
   initialQuery?: string;
+  articleId?: string | null;
   onOpenCodebook?: () => void;
 }
 
@@ -46,7 +47,7 @@ function SourceList({ article, headingRef }: { article: Article; headingRef: Ref
   </section>;
 }
 
-export function LibraryScreen({ onBack, initialQuery = '', onOpenCodebook }: LibraryScreenProps) {
+export function LibraryScreen({ onBack, initialQuery = '', articleId, onOpenCodebook }: LibraryScreenProps) {
   const weather = useAmbientWeather();
   const preferences = usePresentationPreferences();
   const settings = useSettings();
@@ -54,8 +55,9 @@ export function LibraryScreen({ onBack, initialQuery = '', onOpenCodebook }: Lib
   const [category, setCategory] = useState('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState(loadFavorites);
-  const [selectedId, setSelectedId] = useState(() => searchLibrary(articles, initialQuery)[0]?.id ?? articles[0].id);
-  const [readerOpen, setReaderOpen] = useState(false);
+  const requested = useMemo(() => articleId ? searchLibrary(articles, initialQuery).find(item => item.id === articleId) : undefined, [initialQuery, articleId]);
+  const [selectedId, setSelectedId] = useState(() => requested?.id ?? searchLibrary(articles, initialQuery)[0]?.id ?? articles[0].id);
+  const [readerOpen, setReaderOpen] = useState(Boolean(requested));
   const [expanded, setExpanded] = useState(false);
   const [codebookOpen, setCodebookOpen] = useState(false);
   const [status, setStatus] = useState('');
@@ -81,11 +83,12 @@ export function LibraryScreen({ onBack, initialQuery = '', onOpenCodebook }: Lib
     setQuery(initialQuery);
     setCategory('all');
     setFavoritesOnly(false);
-    setReaderOpen(false);
+    if (requested) setSelectedId(requested.id);
+    setReaderOpen(Boolean(requested));
     setExpanded(false);
     catalogPosition.current = 0;
-    catalogSelection.current = null;
-  }, [initialQuery]);
+    catalogSelection.current = requested?.id ?? null;
+  }, [initialQuery, requested]);
 
   useLayoutEffect(() => {
     catalogPosition.current = 0;

@@ -250,10 +250,28 @@ export class ShiftService {
     const practice = own.filter(shift => effectsAllowed(shift.mode));
     const active = practice.find(shift => shift.currentIndex < shift.taskIds.length);
     const latest = practice.filter(shift => shift.currentIndex === shift.taskIds.length).at(-1);
+    // A personal challenge compares completed runs of this exact training
+    // pack. Equal scores retain the first record. Never send answers here.
+    const pack = this.requirePack();
+    const packId = this.contentPackId(pack);
+    const mode = pack.status === 'published' ? 'practice' : 'practice-draft';
+    let best: TrainingShift | undefined;
+    let previousBest: TrainingShift | undefined;
+    let lastEligible: TrainingShift | undefined;
+    for (const shift of practice) {
+      if (!shift.completedAt || shift.contentPack !== packId || shift.mode !== mode ||
+          shift.currentIndex !== shift.taskIds.length || shift.taskIds.length !== pack.tasks.length ||
+          !shift.taskIds.every((id, index) => id === pack.tasks[index])) continue;
+      lastEligible = shift;
+      previousBest = best;
+      if (!best || shift.correct > best.correct) best = shift;
+    }
+    const score = (shift: TrainingShift) => ({ shiftId: shift.id, correct: shift.correct, total: shift.taskIds.length });
     const blitz = own.filter(shift => shift.mode === BLITZ_MODE).at(-1);
     return {
       active: active ? this.progress(active) : null,
-      latest: latest ? { shiftId: latest.id, correct: latest.correct, total: latest.taskIds.length } : null,
+      latest: latest ? score(latest) : null,
+      ...(best && lastEligible === latest ? { challenge: { best: score(best), previousBest: previousBest ? score(previousBest) : null } } : {}),
       blitzEligible: (state.users[userId]?.completedShifts ?? 0) >= 1,
       blitz: blitz?.blitz ? { progress: this.progress(blitz),
         remainingMs: blitz.completedAt ? 0 : Math.max(0, Date.parse(blitz.blitz.deadlineAt) - Date.parse(this.now())) } : null,

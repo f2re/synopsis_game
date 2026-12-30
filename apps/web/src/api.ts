@@ -209,9 +209,11 @@ export interface PracticeResult {
   reward?: ShiftReward;
   review: PracticeReviewEntry[];
 }
+export interface PracticeScore { shiftId: string; correct: number; total: number; }
 export interface PracticeOverview {
   active: ShiftProgress | null;
-  latest: { shiftId: string; correct: number; total: number } | null;
+  latest: PracticeScore | null;
+  challenge?: { best: PracticeScore; previousBest: PracticeScore | null };
   blitzEligible: boolean;
   blitz: { progress: ShiftProgress; remainingMs: number } | null;
 }
@@ -492,7 +494,15 @@ export const api = {
     return view;
   },
   async blitzLobby(signal?: AbortSignal): Promise<BlitzLobby> { return request('/api/blitz-practice', { signal }, true); },
-  async course(signal?: AbortSignal): Promise<CourseStage[]> { return request('/api/course', { signal }, true); },
+  async course(signal?: AbortSignal): Promise<CourseStage[]> {
+    const stages = await request<CourseStage[]>('/api/course', { signal }, true);
+    if (!Array.isArray(stages) || stages.length === 0 || !stages.every(stage =>
+      stage && typeof stage.id === 'string' && typeof stage.title === 'string' &&
+      Number.isInteger(stage.number) && Number.isInteger(stage.total) && Number.isInteger(stage.minimum) &&
+      typeof stage.done === 'boolean' && Array.isArray(stage.missing) && stage.missing.every((id: unknown) => typeof id === 'string')
+    )) throw new ApiError(502, 'Некорректные данные курса. Обновите этапы.');
+    return stages;
+  },
   async courseRun(id: string, signal?: AbortSignal): Promise<CourseSession> {
     return request(`/api/course/${encodeURIComponent(id)}`, { signal }, true);
   },

@@ -225,6 +225,7 @@ async function waitForCampus(page) {
     assert.ok(!initialScripts.some(name => /AvatarEditor/.test(name)), 'The fitting editor remains deferred');
     report.cases.push({ name: `home-resources-${viewport.width}`, javascriptRequests: initialScripts, worldChunks });
     await require('./test_station_ui_browser.cjs').checkStationUI({ page, base, viewport, report, capture, waitForCampus });
+    if (viewport.width === 1366) await require('./test_station_study_desks.cjs').checkDesks({ page, base, report, waitForCampus });
     const openedAt = await page.evaluate(() => performance.now());
     await page.locator('.hub-dock__archive').click();
     await page.getByRole('heading', { name: 'Библиотека синоптика' }).waitFor();

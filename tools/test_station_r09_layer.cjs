@@ -46,10 +46,69 @@ const manifestFile = root + 'assets/hub/r09-manifest.json';
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 const nightKeys = new Map(manifest.assets.filter(asset => asset.role === 'night-light').map(asset => [asset.dayKey, asset.key]));
 const lighting = load('scenes/hub/r09Light.ts', { phaser, './r09SceneModel': sceneModel, './r09Horizon': load('scenes/hub/r09Horizon.ts') });
+// Exercise the same procedural atlas used by a real browser, with a recording
+// context so the test does not need a native canvas implementation.
+const interiors = load('scenes/hub/r12Interiors.ts', { phaser });
+{
+  let canvas, refreshes = 0, removed = false, painted = 0, commands = 0;
+  const regions = [], pictures = [];
+  const ctx = {
+    beginPath() {}, clip() {}, save() {}, restore() {}, translate() {}, clearRect() {},
+    rect(u, v, w, h) { assert.ok(u >= 0 && v >= 0 && u + w <= canvas.width && v + h <= canvas.height); },
+    fillRect(...p) { assert.ok(p.every(Number.isInteger)); assert.match(this.fillStyle, /^#[\da-f]{6,8}$/i); painted++; },
+  };
+  const texture = {
+    add(id, index, u, v, w, h) {
+      for (const r of regions) assert.ok(u+w <= r.u || r.u+r.w <= u || v+h <= r.v || r.v+r.h <= v, id + ': atlas frames overlap');
+      regions.push({ id, u, v, w, h });
+    },
+    getContext: () => ctx, setFilter(value) { assert.equal(value, phaser.Textures.FilterMode.NEAREST); },
+    refresh() { refreshes++; },
+  };
+  const layer = new interiors.StationInteriors({
+    game: { canvas: { ownerDocument: { createElement: () => (canvas = { getContext: () => ctx }) } } },
+    textures: { addCanvas: () => texture, remove() { removed = true; } },
+    add: {
+      graphics: () => ({ setDepth() { return this; }, clear() { commands++; return this; },
+        fillStyle() { return this; }, fillRect(...p) { assert.ok(p.every(n => Number.isInteger(n * 2))); return this; }, destroy() {} }),
+      image(x, y, key, id) {
+        const image = { id, x, y, setDepth() { return this; }, setScale(f) { assert.equal(f, .5); return this; },
+          setOrigin() { return this; }, setVisible(v) { this.visible = v; return this; },
+          setPosition(a, b) { this.x = a; this.y = b; }, setAlpha() {}, destroy() { this.destroyed = true; } };
+        pictures.push(image);
+        return image;
+      },
+    },
+  });
+  assert.equal(pictures.length, 6);
+  assert.ok(canvas.width * canvas.height * 4 <= 608 * 1024);
+  const day = sceneModel.r09PhaseStyle('day', false);
+  layer.light(day, false, false);
+  layer.light(day, false, false);
+  assert.ok(painted > 1000);
+  const probe = pictures.find(p => p.id === 'sonde');
+  layer.update(0, false);
+  const from = [probe.x, probe.y];
+  layer.update(1600, false);
+  assert.notDeepEqual([probe.x, probe.y], from);
+  layer.update(1600, true);
+  layer.update(2000, true);
+  assert.equal(commands, 3);
+  assert.deepEqual([probe.x, probe.y], from);
+  assert.equal(refreshes, 1, 'Lighting is cached while motion advances');
+  layer.light(sceneModel.r09PhaseStyle('day', true), true, false);
+  assert.equal(probe.visible, false);
+  layer.light(sceneModel.r09PhaseStyle('night', false), false, true);
+  assert.equal(probe.visible, false);
+  assert.equal(refreshes, 3);
+  layer.destroy();
+  assert.ok(removed && pictures.every(p => p.destroyed));
+}
+
 const { HubR09Layer } = load('scenes/hub/HubR09Layer.ts', {
   phaser, '../../assets/hub/r09-manifest.json': manifest, '../../bridge/WorldBridge': { worldBridge: bridge },
   '../../runtime/uiPreferences': preferences, './HubVegetationWindLayer': windLayer,
-  './r09Light': lighting,
+  './r09Light': lighting, './r12Interiors': interiors,
   './r01Environment': weather, './r09ActorLayout': actorLayout, './r09SceneModel': sceneModel,
 });
 

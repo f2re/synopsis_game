@@ -125,6 +125,7 @@ async function screenChecks() {
 
   // The hub's real markup consumes the same confirmed PNG without loading its effects or Phaser.
   const header = load('apps/web/src/features/hub/StationHeader.tsx', {
+    '../../api': { api: { course: async () => [] } },
     '../../brand': { GAME_MARK: '26063', GAME_CALLSIGN: 'Синоптик', GAME_TITLE: '26063' },
     '../avatar/SavedAvatarPortrait': portraitModule,
     '../settings/settingsStore': { useSettings: () => ({}), updateSettings() {} },

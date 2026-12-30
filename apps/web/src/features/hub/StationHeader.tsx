@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SessionUser } from '../../api';
+import { api, type SessionUser, type PracticeOverview } from '../../api';
 import { GAME_CALLSIGN, GAME_MARK, GAME_TITLE } from '../../brand';
 import { SavedAvatarPortrait } from '../avatar/SavedAvatarPortrait';
 import { PixelIcon } from '../ui/PixelIcon';
@@ -8,6 +8,9 @@ import { updateSettings, useSettings } from '../settings/settingsStore';
 interface HeaderProps {
   user: SessionUser | null;
   pending: boolean;
+  practice?: PracticeOverview | null;
+  onCourse: () => void;
+  onShift: () => void;
   onProfile: () => void;
   onLogin: () => void;
   onJournal: () => void;
@@ -44,7 +47,35 @@ function StationSound({ onSettings }: Pick<HeaderProps, 'onSettings'>) {
   </button>;
 }
 
-export function StationHeader({ user, pending, onProfile, onLogin, onJournal, onRewards, onSettings }: HeaderProps) {
+/** Display only results for the current profile. A missing response is never
+ * presented as an unsuccessful attempt. Opening the station starts no run. */
+function CourseMeter({ user, pending, onCourse }: Pick<HeaderProps, 'user' | 'pending' | 'onCourse'>) {
+  const [summary, setSummary] = useState<{ owner: string; done: number; total: number } | null>(null);
+  const id = user?.id;
+  useEffect(() => {
+    setSummary(null);
+    if (!id) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    api.course(controller.signal).then(stages => {
+      if (!controller.signal.aborted && stages.length) {
+        setSummary({ owner: id, done: stages.filter(stage => stage.done).length, total: stages.length });
+      }
+    }).catch(() => { /* The course screen owns error handling and retry. */ })
+      .finally(() => window.clearTimeout(timeout));
+    return () => { window.clearTimeout(timeout); controller.abort(); };
+  }, [id]);
+  const score = summary?.owner === id ? summary : null;
+  return <button type="button" className="station-meter station-meter--course" disabled={pending} onClick={onCourse}>
+    <PixelIcon name="rank-up" size={32} alt="" />
+    <span><strong>Курс КН-01</strong>
+      {score ? <span className="station-meter__progress"><meter min={0} max={score.total} value={score.done} aria-label="Пройдено этапов" />
+        <small>{score.done}/{score.total}</small></span> : <small>Карта курса</small>}
+    </span>
+  </button>;
+}
+
+export function StationHeader({ user, pending, onCourse, onShift, practice, onProfile, onLogin, onJournal, onRewards, onSettings }: HeaderProps) {
   return <header className="hub-topbar" aria-label="Состояние станции">
     <div className="hub-account">
       <button type="button" className="hub-profile-button" onClick={onProfile} aria-haspopup="dialog"
@@ -58,9 +89,18 @@ export function StationHeader({ user, pending, onProfile, onLogin, onJournal, on
       </button>
       {!user && <button type="button" className="hub-login" disabled={pending} onClick={onLogin} aria-haspopup="dialog">Войти</button>}
     </div>
+    <CourseMeter user={user} onCourse={onCourse} pending={pending} />
     <h1 className="hub-station-title" aria-label={GAME_TITLE}>
       <strong>{GAME_MARK}</strong><span>{GAME_CALLSIGN}</span>
     </h1>
+    <button type="button" className="station-meter station-meter--shift" disabled={pending} onClick={onShift}
+      title={practice?.active ? 'Вернуться к заданиям смены' : practice?.latest ? 'Последняя смена · ответы с первой попытки' : 'Открыть дежурную смену'}>
+      <PixelIcon name="chart" alt="" size={32} />
+      <span><strong>{practice?.active ? 'Смена идёт' : 'Смена КН-01'}</strong>
+        <small>{practice?.active ? `Пройдено ${practice.active.answered}/${practice.active.total}`
+          : practice?.latest ? `Сразу ${practice.latest.correct}/${practice.latest.total}` : '10 заданий'}</small>
+      </span>
+    </button>
     <div className="hub-topbar__actions">
       <StationClock />
       {onRewards && <button type="button" className="hub-icon-button hub-rewards-button" aria-label="Награды" title="Награды" disabled={pending} onClick={onRewards}><PixelIcon name="trophy-star" size={32} alt="" /></button>}

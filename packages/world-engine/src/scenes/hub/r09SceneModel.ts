@@ -9,10 +9,10 @@ export type R09ViewMode = 'overview' | 'detail';
 export const R09_ENTRANCES = [
   { id: 'codepost', label: 'Кодовый пост', x: 228, y: 175, state: 'active' },
   { id: 'archive', label: 'Архив', x: 317, y: 211, state: 'available' },
-  { id: 'cartography', label: 'Карты и анализ', x: 86, y: 192, state: 'locked' },
-  { id: 'radar', label: 'Радар', x: 75, y: 115, state: 'locked' },
-  { id: 'lab', label: 'Аэрология', x: 363, y: 151, state: 'locked' },
-  { id: 'hall', label: 'Турнирный зал', x: 449, y: 213, state: 'locked' },
+  { id: 'cartography', label: 'Карты и анализ', x: 86, y: 192, state: 'available' },
+  { id: 'radar', label: 'Радар', x: 75, y: 115, state: 'available' },
+  { id: 'lab', label: 'Аэрология', x: 363, y: 151, state: 'available' },
+  { id: 'hall', label: 'Турнирный зал', x: 449, y: 213, state: 'available' },
 ] as const;
 
 // Facade centres, in the same 512×288 artwork as the door thresholds.
