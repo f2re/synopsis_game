@@ -4,6 +4,7 @@ import { worldBridge, type DayPhase } from '../../bridge/WorldBridge';
 import { normalizeWorldPreferences } from '../../runtime/uiPreferences';
 import { HubVegetationWindLayer } from './HubVegetationWindLayer';
 import type { StationActorLighting } from './HubCharacterLayer';
+import { prepareStationLight } from './r09Light';
 import { r09ActorDepth } from './r09ActorLayout';
 import { normalizeR01Weather, r01RainDrop, R01_RAIN_DROP_LIMIT } from './r01Environment';
 import { R09_ENTRANCES, R09_RAIN_TINTS, R09_SOURCE_HEIGHT, R09_SOURCE_WIDTH, r09CloudOffset, r09EntranceTargets, r09InteractionLayout, r09Pan, r09PhaseStyle, r09Viewport, type R09ViewMode, type R09Viewport } from './r09SceneModel';
@@ -104,7 +105,7 @@ export class HubR09Layer {
   private focused: string | null = null;
   private disposed = false;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(private readonly scene: Phaser.Scene, initialPhase: DayPhase = 'day') {
     const renderer = scene.game.renderer;
     this.canvasRenderer = renderer.type === Phaser.CANVAS;
     if (renderer.type === Phaser.WEBGL) {
@@ -188,7 +189,7 @@ export class HubR09Layer {
     this.preferences = normalizeWorldPreferences(scene.registry.get('ui.preferences'));
     this.paused = scene.registry.get('ui.world_visible') === false;
     this.weather = normalizeR01Weather(scene.registry.get('ui.weather'));
-    this.resize(); this.syncMotion(); this.applyDayPhase('day');
+    this.resize(); this.syncMotion(); this.applyDayPhase(initialPhase);
   }
 
   // Phaser's Canvas image path applies alpha and blending but ignores sprite tint.
@@ -201,7 +202,7 @@ export class HubR09Layer {
     const original = this.scene.textures.get(sourceKey);
     const source = original.getSourceImage();
     // The station planes and character sheets are loaded from PNG sources.
-    if (!('naturalWidth' in source)) return sourceKey;
+    if (!('naturalWidth' in source) && !('getContext' in source)) return sourceKey;
     if (!cached) {
       // Phaser's pool may return an old opaque game canvas. Context alpha
       // cannot be changed after the first getContext call, even on resize.
@@ -236,9 +237,12 @@ export class HubR09Layer {
     return key;
   };
 
-  private tintPlane(image: Phaser.GameObjects.Image, sourceKey: string, tint: number): void {
+  private tintPlane(image: Phaser.GameObjects.Image, sourceKey: string, tint: number, relit = false): void {
+    // A sky can change its solar phase while retaining the same rain tint.
+    const cached = relit && this.canvasTints.get(sourceKey + '_r09_canvas_phase');
+    if (cached) cached.tint = -1;
     const key = this.canvasRenderer ? this.getCanvasTint(sourceKey, tint) : sourceKey;
-    if (image.texture.key !== key) image.setTexture(key);
+    if (relit || image.texture.key !== key) image.setTexture(key);
     if (!this.canvasRenderer) image.setTint(tint);
   }
 
@@ -306,7 +310,10 @@ export class HubR09Layer {
       const nightKey = phase === 'night' ? NIGHT_TEXTURES.get(asset.key) : undefined;
       const tintRole = asset.role === 'sky' || asset.role === 'water' ? asset.role : 'scenery';
       const nightTint = rain ? R09_RAIN_TINTS[tintRole] : 0xffffff;
-      this.tintPlane(image, nightKey ?? asset.key, nightKey ? nightTint : style[tintRole]);
+      const key = nightKey ?? asset.key;
+      const relit = prepareStationLight(this.scene, asset, key, phase, rain);
+      const grade = nightKey || asset.role === 'sky' ? nightTint : style[tintRole];
+      this.tintPlane(image, key, grade, relit);
     }
     for (const { asset, slices } of this.cloudImages) {
       if (!nightSky) for (const image of slices) this.tintPlane(image, asset.key, style.sky);
@@ -334,9 +341,9 @@ export class HubR09Layer {
   getActorLighting(): StationActorLighting {
     const style = r09PhaseStyle(this.phase, this.weather.mode === 'rain');
     const ambient = style.scenery;
-    const red = Math.round((ambient >> 16) * .82 + 255 * .18);
-    const green = Math.round((ambient >> 8 & 255) * .82 + 211 * .18);
-    const blue = Math.round((ambient & 255) * .82 + 148 * .18);
+    const red = Math.round((ambient >> 16) * .35 + 255 * .65);
+    const green = Math.round((ambient >> 8 & 255) * .35 + 211 * .65);
+    const blue = Math.round((ambient & 255) * .35 + 148 * .65);
     return {
       ambient,
       lamp: style.lights >= .7 ? red << 16 | green << 8 | blue : undefined,
@@ -389,14 +396,17 @@ export class HubR09Layer {
     this.rain.clear();
     if (!this.getEnvironment().rainAnimated) return;
     const [left, top, width, height] = this.viewport.visibleSourceBounds;
-    this.rain.fillStyle(0xd8e8e8, .35);
+    // Keep a single bounded population. Distant streaks travel more slowly
+    // and span just one detail texel. No translucent full-screen wash.
     for (let i = 0; i < R01_RAIN_DROP_LIMIT; i++) {
-      const drop = r01RainDrop(i, this.clockMs, width, height);
+      const near = i % 4 === 0;
+      this.rain.fillStyle(0xd8e8e8, near ? .35 : .20);
+      const drop = r01RainDrop(i, this.clockMs * (near ? 1 : .64), width, height);
       const x = Math.round(left + drop.x), y = Math.round(top + drop.y);
       const splashTop = Math.max(0, y);
-      const splashBottom = Math.min(R09_SOURCE_HEIGHT, y + Math.max(2, Math.round(drop.length)));
+      const splashBottom = Math.min(R09_SOURCE_HEIGHT, y + Math.max(2, Math.round(drop.length * (near ? 1 : .61))));
       if (x >= 0 && x < R09_SOURCE_WIDTH && splashBottom > splashTop) {
-        this.rain.fillRect(x, splashTop, 1, splashBottom - splashTop);
+        this.rain.fillRect(x, splashTop, near ? 1 : .5, splashBottom - splashTop);
       }
     }
   }

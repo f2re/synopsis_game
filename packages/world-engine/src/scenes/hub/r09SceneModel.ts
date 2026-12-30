@@ -41,6 +41,8 @@ const positive = (value: number, fallback: number) => Number.isFinite(value) && 
 const RADAR_DOME_TOP = 22;
 const FRACTIONAL_CAMERA_BIAS = .1;
 const TOUCH_TARGET_SIZE = 44;
+// Planted soles of the east colleague on the archive terrace (r09CrowdPlan).
+const ARCHIVE_FOOT_Y = 222;
 const LOWER_ENTRANCE_Y = Math.max(...R09_ENTRANCES.map(({ y }) => y));
 
 /** Both views share one camera and the original terrace coordinates. */
@@ -74,7 +76,17 @@ export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRati
   // Keep the low eastern doorway reachable above the phone's two-row dock.
   const doorClearance = (safeBottom + TOUCH_TARGET_SIZE / 2) * ratio;
   const minimumPortraitZoom = portrait ? doorClearance / (R09_SOURCE_HEIGHT - LOWER_ENTRANCE_Y) : 0;
-  const zoom = mode === 'detail' ? Math.max(1, Math.ceil(cover), Math.ceil(minimumPortraitZoom * 2) / 2) : cover;
+  // Architecture and people share two texels per scene unit. A whole
+  // physical pitch therefore requires an even zoom, not just an integer.
+  // Allow modest overscan but never cut away the doors to force it.
+  const desktop = cssWidth >= 1000 && cssHeight >= 600 && !portrait;
+  const even = Math.ceil(cover / 2) * 2;
+  const fit = Math.min(width / R09_SOURCE_WIDTH, height / R09_SOURCE_HEIGHT);
+  const overview = desktop && fit >= even * .9 ? even : cover;
+  const nextEven = 2 * (Math.floor(overview / 2) + 1);
+  const detail = desktop && fit >= nextEven * .6 ? nextEven :
+    Math.max(1, Math.ceil(cover), Math.ceil(minimumPortraitZoom * 2) / 2, desktop ? Math.floor(overview) + 1 : 0);
+  const zoom = mode === 'overview' ? overview : detail;
   const visibleWidth = width / zoom, visibleHeight = height / zoom;
   const desiredX = requestedCenterX !== undefined && Number.isFinite(requestedCenterX) ? requestedCenterX : portrait ? 228 : 256;
   const westEdge = visibleWidth / 2;
@@ -83,7 +95,13 @@ export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRati
   const x = clamp(desiredX, visibleWidth / 2, R09_SOURCE_WIDTH - visibleWidth / 2);
   // A landscape cover projects the whole authored width when it can. Keep
   // the radar's roof in the upper frame and let the dock overlay lower paving.
-  const top = mode === 'overview' ? safeTop * ratio - RADAR_DOME_TOP * zoom : height / 2 - desiredY * zoom;
+  // Keep the southernmost door and the colleagues' feet above the console
+  // when a detail view is taller than the screen. Panning is horizontal only.
+  const detailTop = height / 2 - desiredY * zoom;
+  const lowerEdge = height - (safeBottom + 24) * ratio - LOWER_ENTRANCE_Y * zoom;
+  const shadowEdge = height - (safeBottom + 8) * ratio - ARCHIVE_FOOT_Y * zoom;
+  const top = mode === 'overview' ? safeTop * ratio - RADAR_DOME_TOP * zoom :
+    desktop ? Math.min(detailTop, lowerEdge, shadowEdge) : detailTop;
   // Avoid a binary fraction here. At 1914 px, a 1/8 px bias places
   // the y=224 foreground edge exactly at the center of a backing pixel.
   const bias = Number.isInteger(zoom) ? 0 : FRACTIONAL_CAMERA_BIAS;

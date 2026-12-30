@@ -4,7 +4,6 @@ import { GAME_CALLSIGN, GAME_MARK, GAME_TITLE } from '../../brand';
 import { SavedAvatarPortrait } from '../avatar/SavedAvatarPortrait';
 import { PixelIcon } from '../ui/PixelIcon';
 import { updateSettings, useSettings } from '../settings/settingsStore';
-import { HubIcon } from './HubIcon';
 
 interface HeaderProps {
   user: SessionUser | null;
@@ -51,7 +50,7 @@ export function StationHeader({ user, pending, onProfile, onLogin, onJournal, on
       <button type="button" className="hub-profile-button" onClick={onProfile} aria-haspopup="dialog"
         disabled={pending} aria-label={user ? `Профиль: ${user.displayName}` : 'Профиль наблюдателя и выход'}>
         {user ? <SavedAvatarPortrait portrait={user.avatarPortrait} size={40} label={`Сохранённый портрет: ${user.displayName}`} />
-          : <HubIcon name="observer" size={40} />}
+          : <PixelIcon name="observer" size={32} alt="" />}
         <span className="hub-profile-button__copy">
           <strong>{user?.displayName ?? 'Наблюдатель'}</strong>
           <small>{pending ? 'Открываем профиль…' : user?.groupId ?? 'Гостевой режим'}</small>
@@ -64,10 +63,10 @@ export function StationHeader({ user, pending, onProfile, onLogin, onJournal, on
     </h1>
     <div className="hub-topbar__actions">
       <StationClock />
-      {onRewards && <button type="button" className="hub-icon-button hub-rewards-button" aria-label="Награды" title="Награды" disabled={pending} onClick={onRewards}><PixelIcon name="trophy-star" size={36} alt="" /></button>}
-      <button type="button" className="hub-icon-button" aria-label="Журнал занятий" aria-haspopup="dialog" title="Журнал занятий" disabled={pending} onClick={onJournal}><PixelIcon name="telegram" size={36} alt="" /></button>
+      {onRewards && <button type="button" className="hub-icon-button hub-rewards-button" aria-label="Награды" title="Награды" disabled={pending} onClick={onRewards}><PixelIcon name="trophy-star" size={32} alt="" /></button>}
+      <button type="button" className="hub-icon-button" aria-label="Журнал занятий" aria-haspopup="dialog" title="Журнал занятий" disabled={pending} onClick={onJournal}><PixelIcon name="telegram" size={32} alt="" /></button>
       <StationSound onSettings={onSettings} />
-      <button type="button" className="hub-icon-button" aria-label="Настройки" title="Настройки" onClick={onSettings}><PixelIcon name="settings" size={36} alt="" /></button>
+      <button type="button" className="hub-icon-button" aria-label="Настройки" title="Настройки" onClick={onSettings}><PixelIcon name="settings" size={32} alt="" /></button>
     </div>
   </header>;
 }

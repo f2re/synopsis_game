@@ -27,7 +27,7 @@ import { HubWeatherOverlay, type WeatherMode } from './HubWeatherOverlay';
 import { HubScheduleManager } from '../../world/hubSchedule';
 import { worldBridge } from '../../bridge/WorldBridge';
 import { getR01PhaseStyle, normalizeR01Weather } from './r01Environment';
-import { r08ActorClip } from '../art/r08Gait';
+import { r09ActorClip } from './r09Gait';
 
 export class HubScene extends Phaser.Scene {
   private timeOfDay: HubTimeOfDay;
@@ -66,7 +66,7 @@ export class HubScene extends Phaser.Scene {
     this.useR01 = false;
     this.useR09 = !legacyComparator && (query?.get('stationArt') === 'r09' || R09_STATION_MANIFEST.review.productionReady);
     if (this.useR09) {
-      preloadHubCharacters(this, (clip) => clip.assetId.endsWith('.walk') ? r08ActorClip(clip) : clip);
+      preloadHubCharacters(this, r09ActorClip);
       for (const asset of R09_STATION_MANIFEST.assets) this.load.image(asset.key, asset.url);
       return;
     }
@@ -103,7 +103,7 @@ export class HubScene extends Phaser.Scene {
         return;
       }
       this.timeOfDay = new HubTimeOfDay(r01Assets.scene.world_location);
-      this.r09Layer = new HubR09Layer(this);
+      this.r09Layer = new HubR09Layer(this, this.timeOfDay.getCurrentPhase());
       this.characterLayer = new HubCharacterLayer(this, { profile: 'r09' });
       this.setupBridge();
       this.applyDayPhase(this.timeOfDay.getCurrentPhase());

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { stationSolarPhase } from '@synopsis/world-engine/solar';
 import { worldAudio } from '@synopsis/world-engine/audio';
 import { usePresentationPreferences, useSettings } from '../settings/settingsStore';
 import { ambientWeatherAt, atmospherePolicy, type AmbientWeather, type AtmosphereSurface } from './ambientPolicy';
@@ -16,6 +17,9 @@ export function useStudyBreak(active: boolean) {
     return () => setBreak(false);
   }, [active, setBreak]);
 }
+
+const RoomLightContext = createContext<ReturnType<typeof stationSolarPhase>>('day');
+export function useRoomLight() { return useContext(RoomLightContext); }
 
 const AmbientWeatherContext = createContext<AmbientWeather>('clear');
 export function useAmbientWeather(): AmbientWeather { return useContext(AmbientWeatherContext); }
@@ -54,10 +58,12 @@ export function AtmosphereProvider({ surface, children }: { surface: AtmosphereS
   }, []);
 
   useEffect(() => {
-    if (!visible || settings.weather !== 'auto' || surface === 'silent') return;
+    if (!visible || surface === 'silent') return;
+    // An explicit choice of rain must not freeze the time outside the window.
+    setClock(Date.now());
     const timer = window.setInterval(() => setClock(Date.now()), 15_000);
     return () => window.clearInterval(timer);
-  }, [visible, settings.weather, surface]);
+  }, [visible, surface]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -104,6 +110,8 @@ export function AtmosphereProvider({ surface, children }: { surface: AtmosphereS
   }, [policy.indoorAmbient, policy.campusOwnsAmbient, weather]);
 
   return <AmbientWeatherContext.Provider value={weather}>
-    <StudyBreakContext.Provider value={setStudyBreak}>{children}</StudyBreakContext.Provider>
+    <RoomLightContext.Provider value={stationSolarPhase(new Date(clock))}>
+      <StudyBreakContext.Provider value={setStudyBreak}>{children}</StudyBreakContext.Provider>
+    </RoomLightContext.Provider>
   </AmbientWeatherContext.Provider>;
 }

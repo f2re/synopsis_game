@@ -26,6 +26,36 @@ async function controlGeometry(page, selector) {
   }));
 }
 
+async function checkDesktopHUD(page) {
+  const issues = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const failures = [];
+    const icons = document.querySelectorAll('.hub-topbar img.pixel-icon, .hub-dock img.pixel-icon');
+    for (const icon of icons) {
+      await icon.decode();
+      const bounds = icon.getBoundingClientRect();
+      if (bounds.width !== icon.naturalWidth || bounds.height !== icon.naturalHeight) {
+        failures.push(`${icon.src}: ${icon.naturalWidth}px drawn at ${bounds.width}px`);
+      }
+    }
+    const labels = document.querySelectorAll('.hub-topbar :is(strong, small, .hub-login), .hub-dock :is(strong, small), .station-sign__face');
+    for (const label of labels) {
+      if (!label.clientHeight) continue;
+      const font = getComputedStyle(label).fontSize;
+      if (font !== '16px' && font !== '32px') failures.push(`${label.textContent}: font ${font}`);
+      if (label.scrollWidth > label.clientWidth + 1) failures.push(`${label.textContent}: label overflows`);
+      if (label.matches('.station-sign__face') && label.offsetWidth > label.parentElement.clientWidth) {
+        failures.push(`${label.textContent}: sign exceeds its hit strip`);
+      }
+    }
+    // The frame is an independent element behind the clickable button.
+    const plate = document.querySelector('.hub-dock__plate');
+    if (getComputedStyle(plate).borderImageSource !== 'none') failures.push('Stretched primary frame');
+    return failures;
+  });
+  assert.deepEqual(issues, [], 'Desktop instruments use native icon and glyph sizes');
+}
+
 async function checkDialog(page, viewport, report, capture, name) {
   const dialog = page.locator('.hub-dialog[open]');
   await dialog.waitFor();
@@ -56,6 +86,7 @@ async function checkDialog(page, viewport, report, capture, name) {
 
 async function checkStationUI({ page, base, viewport, report, capture, waitForCampus }) {
   const stationSelection = await assertDefaultStationProfile(page);
+  if (viewport.width >= 1024 && viewport.height >= 560) await checkDesktopHUD(page);
   const controls = await controlGeometry(page, '.hub-topbar button, .hub-dock button');
   assert.ok(controls.length >= 7, 'Inspect all visible main controls');
   for (const c of controls) {

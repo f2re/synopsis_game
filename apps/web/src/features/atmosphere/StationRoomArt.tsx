@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { useRoomLight } from './AtmosphereProvider';
 import './station-room-art.css';
 
 export interface StationRoomArtProps {
@@ -21,6 +22,7 @@ const ROOMS = {
 export function StationRoomArt({ rain, reducedMotion, className = '', presentation = 'vignette', room = 'reading' }: StationRoomArtProps) {
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
   const art = ROOMS[room];
+  const light = useRoomLight();
 
   useEffect(() => {
     const updateVisibility = () => setHidden(document.hidden);
@@ -37,6 +39,7 @@ export function StationRoomArt({ rain, reducedMotion, className = '', presentati
       data-paused={reducedMotion || hidden ? 'true' : 'false'}
       data-library-scene={presentation === 'scene' && room === 'reading' ? 'true' : undefined}
       data-room={room}
+      data-light={light}
       style={{ '--room-glass-mask': `url('${art.root}/window-mask.png')` } as CSSProperties}
     >
       <div className="station-room-art__plane">

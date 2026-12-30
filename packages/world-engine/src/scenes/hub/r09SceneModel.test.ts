@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getStationPixelSurface } from '../../runtime/worldPixelSurface.ts';
 import { R09_ENTRANCES, r09Viewport, r09Pan, r09EntranceTargets, r09InteractionLayout, r09PhaseStyle, r09CloudOffset } from './r09SceneModel.ts';
 
 test('portrait overview frames the entire painting below the HUD on request', () => {
@@ -120,5 +121,55 @@ test('desktop and short landscape offer all six labeled facades, even above a cr
     assert.equal(layout.length, R09_ENTRANCES.length);
     assert.ok(layout.every(t => t.sign && !t.sign.compact));
     assert.equal(Boolean(layout.find(t => t.id === 'archive')?.signOnly), width === 844);
+  }
+});
+
+test('desktop overview and details preserve all entrances at fractional desktop scale', () => {
+  for (const [w, h] of [[1366,768],[1536,864],[1920,1080],[2560,1440]]) {
+    for (const dpr of [1, 1.25, 1.5, 2]) {
+      const { width, height, ratio } = getStationPixelSurface(w, h, dpr);
+      const view = r09Viewport(width, height, ratio);
+      const ids = R09_ENTRANCES.map(entry => entry.id).sort();
+      assert.equal(view.mode, 'overview');
+      assert.deepEqual(r09EntranceTargets(view).map(target => target.id).sort(), ids);
+      assert.ok(r09InteractionLayout(view).every(target => target.sign && !target.sign.compact));
+      assert.ok(view.visibleSourceBounds[2] >= .9 * 512 && view.visibleSourceBounds[3] >= .9 * 288);
+      assert.ok(Number.isInteger(dpr / ratio), 'Do not resample CSS pixels by a fractional OS scale');
+      const seen = new Set<string>();
+      const close = getStationPixelSurface(w, h, dpr, true);
+      let detail = r09Viewport(close.width, close.height, close.ratio, 'detail', 0);
+      for (let i = 0; i < 10; i++) {
+        for (const target of r09EntranceTargets(detail)) seen.add(target.id);
+        if (!detail.canPanRight) break;
+        detail = r09Pan(detail, 'right');
+      }
+      assert.deepEqual([...seen].sort(), ids, w + ' detail at DPR ' + dpr);
+    }
+  }
+});
+
+test('native pitches for desktop output use whole physical pixels with no viewport stretching', () => {
+  assert.deepEqual(getStationPixelSurface(1920, 1080, 1), { width: 960, height: 540, ratio: .5 });
+  for (const [w,h,dpr,step,mode] of [
+    [1366,768,1,2,'detail'], [1920,1080,1,2,'overview'], [2560,1440,1,3,'detail'],
+    [1536,864,1.25,2,'overview'], [1920,1080,1.5,3,'overview'], [2560,1440,1.5,4,'overview'],
+    [1920,1080,1,3,'detail'], [1536,864,1.25,3,'detail'], [1920,1080,1.5,4,'detail'], [2560,1440,1.5,6,'detail'],
+  ] as const) {
+    const { width, height, ratio } = getStationPixelSurface(w,h,dpr, mode === 'detail');
+    const v = r09Viewport(width, height, ratio, mode);
+    assert.equal(width / ratio, w);
+    assert.equal(height / ratio, h);
+    assert.equal(v.zoom / 2 * dpr / ratio, step);
+    assert.ok(Number.isInteger(v.offsetX) && Number.isInteger(v.offsetY));
+    assert.equal(v.zoom % 2, 0);
+  }
+});
+
+test('the archive pair and their contact shadows clear the console in desktop close-ups', () => {
+  for (const [w, h, dpr] of [[1366,768,1], [1920,1080,1], [2560,1440,1], [1536,864,1.25], [1920,1080,1.5]]) {
+    const { width, height, ratio } = getStationPixelSurface(w, h, dpr, true);
+    const view = r09Viewport(width, height, ratio, 'detail');
+    const footY = (view.offsetY + 222 * view.zoom) / ratio;
+    assert.ok(footY <= h - view.safeBottom - 8, w + ' at DPR ' + dpr);
   }
 });

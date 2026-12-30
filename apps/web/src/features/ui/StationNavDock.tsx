@@ -24,27 +24,35 @@ export function StationNavDock({
   return (
     <nav className="hub-dock" aria-label="Действия станции">
       <button type="button" className="hub-dock__button hub-dock__guide" onClick={onOpenHelp}>
-        <PixelIcon name="help" size={40} alt="" />
+        <PixelIcon name="help" size={32} alt="" />
         <span><strong>Помощь</strong><small>Управление</small></span>
       </button>
       <button type="button" className="hub-dock__button hub-dock__route" onClick={onOpenActivities} aria-haspopup="dialog">
-        <PixelIcon name="cartography" size={40} alt="" />
+        <PixelIcon name="cartography" size={32} alt="" />
         <span><strong>Занятия</strong><small>Смена и блиц</small></span>
       </button>
       <button type="button" className="hub-dock__button hub-dock__primary" onClick={onPrimary} disabled={primaryPending}>
         <span className="hub-dock__plate" aria-hidden="true" />
-        <PixelIcon name={primaryIcon} size={48} alt="" />
+        <PixelIcon name={primaryIcon} size={32} alt="" />
         <span><strong>{primaryLabel}</strong><small>{primaryDescription}</small></span>
-        <svg className="hub-dock__arrow" aria-hidden="true" viewBox="0 0 12 18" width="12" height="18">
-          <path fill="currentColor" d="M0 0h6v3h3v3h3v6H9v3H6v3H0v-3h3v-3h3V6H3V3H0z" />
+        <svg className="hub-dock__arrow" aria-hidden="true" viewBox="0 0 6 10" width="12" height="20" shapeRendering="crispEdges">
+          <path fill="currentColor" d="M0 0h2v1h1v1h1v1h1v1h1v2H5v1H4v1H3v1H2v1H0V8h1V7h1V6h1V4H2V3H1V2H0z" />
         </svg>
       </button>
       <button type="button" className="hub-dock__button hub-dock__archive" onClick={onOpenLibrary}>
-        <PixelIcon name={inArchive ? 'map' : 'library'} size={40} alt="" />
+        <PixelIcon name={inArchive ? 'map' : 'library'} size={32} alt="" />
         <span><strong>{inArchive ? 'На площадь' : 'Библиотека'}</strong><small>{inArchive ? 'Станция' : 'Справочник'}</small></span>
       </button>
       <button type="button" className="hub-dock__button hub-dock__profile" onClick={onOpenProfile} disabled={sessionPending}>
-        <img className="hub-art-icon" src="/assets/items/wardrobe/backpack.city.png" width={40} height={40} alt="" draggable={false} />
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 16 16" shapeRendering="crispEdges">
+          <path fill="#080f24" d="M6 1h4v1h2v1h1v4h2v7h-2v1H3v-1H1V7h2V3h1V2h2z" />
+          <path fill="#cf8044" d="M4 4h8v10H4zM2 9h1v4H2zm11 0h1v4h-1z" />
+          <path fill="#ffe0a2" d="M6 1h4v1H6zM5 3h6v1H5zM4 4h1v3H4zm1 5h6v1H5zM2 8h1v1H2zm11 0h1v1h-1z" />
+          <path fill="#ffb954" d="M5 4h6v2H5zm0 6h6v2H5z" />
+          <path fill="#763744" d="M4 7h8v1H4zm7 1h1v6H4v-1h7zM5 10h6v1H5z" />
+          <path fill="#312437" d="M6 6h4v3H6z" />
+          <path fill="#fff1ac" d="M7 6h2v2H7zM6 10h1v2H6z" />
+        </svg>
         <span><strong>Персонаж</strong><small>Снаряжение</small></span>
       </button>
     </nav>

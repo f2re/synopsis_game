@@ -4,7 +4,7 @@ import { HubScene } from '../scenes/hub/HubScene';
 import { R08PreviewScene } from '../scenes/art/R08PreviewScene';
 import { worldBridge } from '../bridge/WorldBridge';
 import { WORLD_LOGICAL_HEIGHT, WORLD_LOGICAL_WIDTH } from './fitLogicalViewport';
-import { getWorldPixelSurface } from './worldPixelSurface';
+import { getStationPixelSurface, getWorldPixelSurface } from './worldPixelSurface';
 import { R08_SOURCE_SIZE } from '../scenes/art/r08PreviewModel';
 import { R08_STATION_SCALE } from '../scenes/art/r08StationLayout';
 
@@ -18,11 +18,12 @@ export interface CreateWorldGameOptions {
 
 export function createWorldGame(options: CreateWorldGameOptions): Phaser.Game {
   const parent = typeof options.parent === 'string' ? document.querySelector<HTMLElement>(options.parent) : options.parent;
+  let detail = false;
   const measure = () => {
     const width = parent?.clientWidth || WORLD_LOGICAL_WIDTH;
     const height = parent?.clientHeight || WORLD_LOGICAL_HEIGHT;
+    if (options.stationArt !== 'r08') return getStationPixelSurface(width, height, window.devicePixelRatio, detail);
     const surface = getWorldPixelSurface(width, height, window.devicePixelRatio);
-    if (options.stationArt !== 'r08') return surface;
     // The panorama may be wider than the screen. Bound fill work to one 2×
     // source frame while Phaser and the DOM still share the CSS projection.
     const [sourceWidth, sourceHeight] = R08_SOURCE_SIZE;
@@ -74,9 +75,15 @@ export function createWorldGame(options: CreateWorldGameOptions): Phaser.Game {
     game.scale.resize(width, height);
   };
   const observer = new ResizeObserver(resize);
+  const offStationView = options.stationArt === 'r08' ? undefined : worldBridge.on<'overview' | 'detail'>('ui:station_view', (mode) => {
+    if (mode !== 'detail' && mode !== 'overview') return;
+    detail = mode === 'detail';
+    resize();
+  });
   if (parent) observer.observe(parent);
   window.addEventListener('resize', resize);
   game.events.once(Phaser.Core.Events.DESTROY, () => {
+    offStationView?.();
     observer.disconnect();
     window.removeEventListener('resize', resize);
   });

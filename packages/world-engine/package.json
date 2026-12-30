@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./avatar": "./src/avatar.ts",
+    "./solar": "./src/stationSolar.ts",
     "./audio": "./src/audio/WorldAudioManager.ts",
     "./renderer-mode": "./src/runtime/hubRendererMode.ts",
     "./experimental": "./src/runtime/createExperimentalHubGame.ts"

@@ -18,8 +18,8 @@ import {
   STATION_CROWD_TEXTURES, STATION_VISITOR_LIMIT, STATION_VISITOR_LOW_POWER_LIMIT,
 } from './stationCrowd';
 import { isMovingFauna, stationFaunaPose, STATION_FAUNA_CYCLE_MS } from './stationFaunaMotion';
-import { r08WalkFrame } from '../art/r08Gait';
-import { R09_ACTOR_SPACE, r09ActorDepth, r09CharacterDefinition, r09CrowdPlan, r09FaunaOffset, r09HasContactShadow, r09PatrolPlan } from './r09ActorLayout';
+import { r09WalkFrame } from './r09Gait';
+import { R09_ACTOR_SPACE, r09ActorDepth, r09CharacterDefinition, r09CrowdPlan, r09FaunaOffset, r09HasContactShadow, r09LampBand, r09PatrolPlan } from './r09ActorLayout';
 
 const MANIFEST_KEY = 'hub.characters.manifest.v1';
 const MANIFEST_URL = '/hub/characters/manifest.json';
@@ -91,8 +91,7 @@ interface Actor {
   state: WorldCharacterAction;
   faunaReady: boolean;
   patrol?: { plan: NonNullable<ReturnType<typeof r09PatrolPlan>>; timeMs: number };
-  tint?: number;
-  nearLamp?: boolean;
+  lampBand?: number;
   shadow?: Phaser.GameObjects.Ellipse;
 }
 
@@ -199,13 +198,13 @@ export class HubCharacterLayer {
 
   private place(image: Phaser.GameObjects.Image, x: number, y: number): void {
     if (image.x === x && image.y === y) return;
-    if (Math.round(image.x) !== Math.round(x) || Math.round(image.y) !== Math.round(y)) this.shadowsDirty = true;
+    if (this.contactShadows) this.shadowsDirty = true;
     image.setPosition(x, y);
   }
 
   private placeOnGrid(actor: Actor, x: number, y: number): void {
-    // One R09 ground pixel spans three worker/squirrel or four bird texels.
-    // Snap motion to the sprite itself, including the crest and landing of a hop.
+    // Feet, frame corners and contact shadows follow the architecture grid.
+    // Keep the animation phase in the same units even at fractional camera zoom.
     const grid = this.profile === 'r09' ? actor.clip.frameHeight / actor.definition.displayHeight : 1;
     this.place(actor.image, Math.round(x * grid) / grid, Math.round(y * grid) / grid);
   }
@@ -217,9 +216,14 @@ export class HubCharacterLayer {
       if (!actor.image.visible) continue;
       this.paintActorLight(actor);
       if (!r09HasContactShadow(actor.definition)) continue;
-      const x = Math.round(actor.image.x), y = Math.round(actor.image.y);
-      this.contactShadows.fillStyle(0x101b25, .28).fillRect(x - 3, y, 7, 1);
-      this.contactShadows.fillStyle(0x101b25, .18).fillRect(x - 2, y + 1, 5, 1);
+      const { x, y } = actor.image;
+      // Discrete penumbra. Anchor the darkest strip at the planted foot and
+      // narrow it during the passing poses. No blurred or per-actor textures.
+      const passing = actor.state === 'walk' && actor.frame % 4 >= 2;
+      const width = passing ? 4 : 6;
+      this.contactShadows.fillStyle(0x11192f, .11).fillRect(x - 4, y - 1, 8, 2.5);
+      this.contactShadows.fillStyle(0x11192f, .09).fillRect(x - 5, y - .5, 10, 1.5);
+      this.contactShadows.fillStyle(0x101b25, .31).fillRect(x - width / 2, y - .5, width, 1);
     }
     this.shadowsDirty = false;
   }
@@ -356,15 +360,13 @@ export class HubCharacterLayer {
 
   private paintActorLight(actor: Actor, force = false): void {
     const { ambient, lamp, resolveTexture } = this.lighting;
-    // The archive lamp reaches the adjoining path. Sampling at the foot keeps
-    // the light attached to the courtyard as an actor walks past.
-    const nearLamp = lamp !== undefined && ((actor.image.x - 294) / 16) ** 2 + ((actor.image.y - 211) / 10) ** 2 <= 1;
-    const tint = nearLamp && lamp !== undefined ? lamp : ambient;
-    if (!force && actor.tint === tint && actor.nearLamp === nearLamp) return;
-    actor.tint = tint;
-    actor.nearLamp = nearLamp;
+    const band = lamp === undefined ? 0 : r09LampBand(actor.image.x, actor.image.y);
+    if (!force && actor.lampBand === band) return;
+    actor.lampBand = band;
+    const mix = (bit: number) => Math.round(((ambient >> bit & 255) * (3 - band) + ((lamp ?? ambient) >> bit & 255) * band) / 3);
+    const tint = band ? mix(16) << 16 | mix(8) << 8 | mix(0) : ambient;
     if (resolveTexture) {
-      const key = resolveTexture(characterTextureKey(actor.clip.assetId), tint, nearLamp ? 'actor-lamp' : 'actor-ambient');
+      const key = resolveTexture(characterTextureKey(actor.clip.assetId), tint, band ? 'actor-lamp-' + band : 'actor-ambient');
       actor.image.setTexture(key, actor.frame);
     } else {
       actor.image.setTint(tint);
@@ -378,7 +380,11 @@ export class HubCharacterLayer {
       if (walkersOnly && plan.action !== 'walk') continue;
       const visible = plan.visitors <= online;
       const image = actor.image;
-      if (image.visible !== visible) { image.setVisible(visible); this.shadowsDirty = true; }
+      if (image.visible !== visible) {
+        image.setVisible(visible);
+        actor.lampBand = undefined;
+        this.shadowsDirty = true;
+      }
       if (actor.shadow && actor.shadow.visible !== visible) actor.shadow.setVisible(visible);
       if (!visible) continue;
       const still = this.preferences.reducedMotion || (this.preferences.lowPower && (this.placement !== undefined || plan.visitors > 0));
@@ -477,7 +483,8 @@ export class HubCharacterLayer {
         // rounding changed the support cel while the worker was still static.
         const origin = pose.facesLeft === (plan.from[0] > plan.to[0]) ? plan.from : plan.to;
         const moved = Math.hypot(actor.image.x - origin[0], actor.image.y - origin[1]);
-        return r08WalkFrame(Math.round(moved * actor.clip.frameHeight / actor.definition.displayHeight), actor.clip.frameCount);
+        const texels = Math.round(moved * actor.clip.frameHeight / actor.definition.displayHeight);
+        return r09WalkFrame(texels, actor.clip.frameCount);
       }
       const length = Math.hypot(plan.to[0] - plan.from[0], plan.to[1] - plan.from[1]);
       const distance = length * pose.elapsed / plan.travelMs;

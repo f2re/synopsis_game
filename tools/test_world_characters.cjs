@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
+const { decodePng } = require('./test_station_r09_browser.cjs');
 const ts = require(path.join(process.cwd(), 'apps/web/node_modules/typescript'));
 const root = 'packages/world-engine/src/';
 function moduleFrom(file, imports = {}) {
@@ -30,6 +31,9 @@ const r09Actors = moduleFrom('scenes/hub/r09ActorLayout.ts');
 const r08Gait = moduleFrom('scenes/art/r08Gait.ts', {
   '../../assets/characters/r08-walk.json': require('../packages/world-engine/src/assets/characters/r08-walk.json'),
 });
+const r09Gait = moduleFrom('scenes/hub/r09Gait.ts', {
+  '../../assets/characters/r09-walk.json': require('../packages/world-engine/src/assets/characters/r09-walk.json'),
+});
 const crowd = moduleFrom('scenes/hub/stationCrowd.ts', { './r01Layout.ts': moduleFrom('scenes/hub/r01Layout.ts', {
   '../../runtime/worldPixelSurface.ts': moduleFrom('runtime/worldPixelSurface.ts'),
 }) });
@@ -42,7 +46,7 @@ const { HubCharacterLayer, preloadHubCharacters } = moduleFrom('scenes/hub/HubCh
   './r01Layout': { getR01Layout(w, h) { return { width: w, height: h, portrait: w < h, shore: 150, zoom: 1 }; } },
   './stationCrowd': crowd,
   './stationFaunaMotion': faunaMotion,
-  '../art/r08Gait': r08Gait,
+  './r09Gait': r09Gait,
   './r09ActorLayout': r09Actors,
 });
 const pack = assets.parseCharacterManifest({ version: 1, artAcceptance: 'PASS', actors: [
@@ -290,12 +294,45 @@ for (const portrait of [false, true]) {
 // courtyard. The camera may crop/pan, but must not restart a walk on resize.
 const unchangedPack = JSON.stringify(productionPack);
 const fixedR09 = new Set(['character.r01.observer', 'npc.r01.vera', 'companion.r01.pascal', 'animal_squirrel', 'bird_tit']);
-const r09Pack = {
-  ...productionPack,
-  actors: productionPack.actors.map(actor => actor.clips.walk ? {
-    ...actor, clips: { ...actor.clips, walk: r08Gait.r08ActorClip(actor.clips.walk) },
-  } : actor),
-};
+const r09Loader = makeScene(false);
+r09Loader.cache = { json: { exists: () => true, get: () => generated } };
+r09Loader.load = new Events();
+preloadHubCharacters(r09Loader, r09Gait.r09ActorClip);
+r09Loader.load.emit('complete');
+const r09Pack = r09Loader.registry.get('world.characters.manifest');
+// Sheet dimensions alone cannot catch 16×24 source art repacked as 32×48.
+// Look for internal colour edges across odd columns and rows in every cel.
+for (const actor of r09Pack.actors.filter(actor => actor.clips.walk || actor.id === 'npc.r01.vera')) {
+  for (const action of ['idle', 'walk', 'talk']) {
+    const clip = actor.clips[action];
+    if (!clip) continue;
+    const { width, height, channels, pixels } = decodePng(fs.readFileSync(path.join('apps/web/public', clip.url.split('?')[0])));
+    assert.deepEqual([width, height, channels], [clip.frameWidth * clip.frameCount, clip.frameHeight, 4]);
+    if (action === 'walk') {
+      assert.ok(clip.assetId.startsWith('character.r09.'));
+      assert.equal(clip.frameCount, 8);
+    }
+    for (let frame = 0; frame < clip.frameCount; frame++) {
+      const left = frame * clip.frameWidth;
+      let horizontal = 0, vertical = 0;
+      for (let y = 1; y < height; y++) for (let x = 1; x < clip.frameWidth; x++) {
+        const i = (y * width + left + x) * channels;
+        if (!pixels[i + 3]) continue;
+        const colour = pixels.readUInt32BE(i);
+        if (x % 2 && pixels[i - 1] && colour !== pixels.readUInt32BE(i - channels)) horizontal++;
+        if (y % 2 && pixels[i + 3 - width * channels] && colour !== pixels.readUInt32BE(i - width * channels)) vertical++;
+      }
+      assert.ok(horizontal >= 10 && vertical >= 10, `${clip.assetId} frame ${frame} lost its native pixel detail`);
+      if (action === 'walk') {
+        // An eight-texel half stride moves the planted shoe back two texels
+        // per cel. Both feet share the support row at a change of leg.
+        const y = actor.pivot[1] * height - 1;
+        const x = actor.pivot[0] * clip.frameWidth + 4 - 2 * (frame % 4);
+        assert.ok(pixels[((y * width + left + x) * channels) + 3], 'The support boot stays on the sole line');
+      }
+    }
+  }
+}
 const r09Geometry = new Map(r09Pack.actors.flatMap(actor => Object.values(actor.clips).map(clip => [
   assets.characterTextureKey(clip.assetId), { source: [{width: clip.frameWidth * clip.frameCount, height: clip.frameHeight}], has: () => true, setFilter() {} },
 ])));
@@ -323,6 +360,9 @@ for (const hz of [30, 60]) {
       assert.ok(Math.abs(image.x - x) <= image.scale + 1e-9, 'A walking visitor never skips a sprite texel');
       if (image.x !== x) moved.add(image);
       else if (image.key === key && key.endsWith('.walk')) assert.equal(image.frame, frame, 'No step in place');
+      if (image.key === key && key.endsWith('.walk') && image.frame !== frame) {
+        assert.equal(image.frame, (frame + 1) % 8, 'All eight support poses advance in sequence in either direction');
+      }
     });
     for (const image of animals) {
       for (const value of [image.x, image.y]) {
@@ -357,7 +397,15 @@ for (const [width, height] of [[1366, 768], [390, 844], [844, 390]]) {
   const idleKey = assets.characterTextureKey(observerDefinition.clips.idle.assetId);
   const observer = stationScene.images.find(({ key }) => key === walkKey);
   assert.deepEqual([observer.x, observer.y], [121, 217]);
-  assert.equal(observer.scale, 1 / 3, '48-pixel source frame has 16 native scene-pixel height');
+  const architecture = require('../packages/world-engine/src/assets/hub/r09-manifest.json').assets.find(a => a.role === 'architecture-ground');
+  assert.equal(observer.scale, 1 / architecture.density, 'The 48-pixel observer shares the 1024-pixel facade grid');
+  for (const image of stationScene.images) assert.equal(image.scale, observer.scale, 'Every R09 costume and animal has one pitch');
+  for (const actor of r09Pack.actors) {
+    for (const clip of Object.values(actor.clips)) {
+      assert.ok(Number.isInteger(clip.frameWidth * actor.pivot[0]));
+      assert.ok(Number.isInteger(clip.frameHeight * actor.pivot[1]));
+    }
+  }
   assert.equal(observer.originY * observerDefinition.clips.walk.frameHeight, 46, 'Source foot pivot stays intact');
   assert.equal(observer.depth, r09Actors.r09ActorDepth(217));
   assert.equal(diagnostic().placementProfile, 'r09');
@@ -370,8 +418,18 @@ for (const [width, height] of [[1366, 768], [390, 844], [844, 390]]) {
   assert.equal(stationScene.ellipses.length, 0, 'R09 profile options never enable R08 per-actor ellipse shadows');
   assert.equal(stationScene.graphics.length, 1, 'One shared contact-shadow graphic, no per-actor textures');
   assert.equal(shadows.depth, 19.8);
-  assert.equal(shadows.rectangles.length, 8, 'Four human figures have two small contact strips each');
-  assert(shadows.rectangles.every(({width, height, alpha}) => width <= 7 && height === 1 && alpha <= .28));
+  assert.equal(shadows.rectangles.length, 12, 'Four human figures have three quantised strips each');
+  assert(shadows.rectangles.every(({x, y, width, height, alpha}) =>
+    [x,y,width,height].every(value => Number.isInteger(value * 2)) && width <= 10 && height <= 2.5 && alpha <= .31));
+  const ambient = 0x304060, lamp = 0xf4d782;
+  stationLayer.applyLighting({ ambient, lamp });
+  assert.equal(observer.tint, lamp);
+  assert.equal(stationScene.images.find(image => image.key.includes('vera')).tint, lamp);
+  assert.equal(stationScene.images.find(image => image.x === 344).tint, lamp);
+  const east = stationScene.images.find(image => image.x === 357);
+  assert.ok(east.tint > ambient && east.tint < lamp, 'Far side of the east footprint catches softer light');
+  stationLayer.applyLighting({ ambient: 0xffffff });
+  assert.equal(observer.tint, 0xffffff, 'Morning removes lamp accents');
   const sourceKeys = new Set(r09Geometry.keys());
   assert(stationScene.images.every(({key}) => sourceKeys.has(key)), 'Only accepted source textures are used');
 
@@ -396,7 +454,7 @@ for (const [width, height] of [[1366, 768], [390, 844], [844, 390]]) {
     assert(observer.x >= 116 && observer.x <= 156 && observer.y === 217, 'Observer stays on the left paved passage');
     assert(stationScene.images.filter(({visible}) => visible).every(({x,y}) => x >= 0 && x <= 512 && y >= 0 && y <= 288));
   }
-  assert.equal(frames.size, 8); assert.equal(facings.size, 2);
+  assert.equal(frames.size, observerDefinition.clips.walk.frameCount); assert.equal(facings.size, 2);
   assert.deepEqual([...rests].sort(), [116,156], 'Observer idles before both turnarounds');
   const inactive = imageState(), inactiveFrames = observer.frameWrites;
   for (let frame = 0; frame < 10; frame++) stationLayer.update(0);
@@ -405,7 +463,7 @@ for (const [width, height] of [[1366, 768], [390, 844], [844, 390]]) {
   worldBridge.emit('server:station_presence', 99);
   assert.equal(diagnostic().onlineVisitors, 6);
   assert.equal(diagnostic().visibleActors, 13);
-  assert.equal(shadows.rectangles.length, 20, 'Contact strips follow the actual visible population');
+  assert.equal(shadows.rectangles.length, 30, 'Contact strips follow the actual visible population');
   stationScene.events.emit('ui:preferences', { lowPower: true });
   assert.equal(diagnostic().onlineVisitors, 3);
   assert.equal(diagnostic().visibleActors, 10);
@@ -521,6 +579,6 @@ afterR08Scene.textures.get = key => r09Geometry.get(key);
 const afterR08Layer = new HubCharacterLayer(afterR08Scene, {profile: 'r09'});
 assert.equal(afterR08Scene.registry.get('world.characters.diagnostics').actors.find(({id}) => id === 'character.r01.observer').frames, 8);
 assert.equal(afterR08Scene.ellipses.length, 0); assert.equal(afterR08Scene.graphics.length, 1);
-assert(afterR08Scene.images.every(image => image.depth < 32 && (!image.key.includes('.r08.') || image.key.endsWith('.walk'))), 'Returning to R09 restores its own wardrobe and foreground ordering, with the shared walk cels');
+assert(afterR08Scene.images.every(image => image.depth < 32 && !image.key.includes('.r08.')), 'Returning to R09 restores its native wardrobe, gait and foreground ordering');
 afterR08Layer.destroy();
 console.log('PASS: NPC cadence, pivot, reduced motion, low-power sampling, portrait placement, complete published station staff, bounded online crowd, seated actors, conversational turns, closed routes, fauna and loader/layer cleanup. R09: constant native placement, source-pack preservation, bounded paved routes, resize continuity, ground contact, presence limits and cleanup. R08 integration: clip adapter, retained crowd wardrobe, eight-frame distance gait, raw source depth, foot shadows, population limits, low-power/reduced motion and isolation from R09.');

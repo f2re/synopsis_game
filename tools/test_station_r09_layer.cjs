@@ -45,11 +45,32 @@ const weather = load('scenes/hub/r01Environment.ts');
 const manifestFile = root + 'assets/hub/r09-manifest.json';
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 const nightKeys = new Map(manifest.assets.filter(asset => asset.role === 'night-light').map(asset => [asset.dayKey, asset.key]));
+const lighting = load('scenes/hub/r09Light.ts', { phaser });
 const { HubR09Layer } = load('scenes/hub/HubR09Layer.ts', {
   phaser, '../../assets/hub/r09-manifest.json': manifest, '../../bridge/WorldBridge': { worldBridge: bridge },
   '../../runtime/uiPreferences': preferences, './HubVegetationWindLayer': windLayer,
+  './r09Light': lighting,
   './r01Environment': weather, './r09ActorLayout': actorLayout, './r09SceneModel': sceneModel,
 });
+
+// The stage painter consumes native rows, independent of Phaser and screen size.
+function paint(plane, x, y, phase, wet = false, rgb = [51, 72, 114]) {
+  const rgba = new Uint8ClampedArray([...rgb, 255, 15, 16, 17, 0, ...rgb, 143]);
+  lighting.lightStationPlane(rgba, 3, 1, plane, [x, y], 2, phase, wet);
+  assert.deepEqual([...rgba.slice(3, 8)], [255, 15, 16, 17, 0], 'No light outside the silhouette');
+  assert.equal(rgba[11], 143, 'Keep partial coverage as authored');
+  return [...rgba.slice(0, 3)];
+}
+for (const plane of ['sky', 'architecture-ground', 'foreground-occluder', 'water']) {
+  for (const phase of ['day', 'dawn', 'twilight', 'golden_hour', 'night', 'white_nights']) {
+    const sample = paint(plane, 314, 78, phase);
+    paint(plane, 314, 78, phase, true);
+    assert.deepEqual(sample, paint(plane, 314, 78, phase), 'No random drift when returning to a phase');
+  }
+}
+assert.ok(paint('architecture-ground', 115, 220, 'night')[0] > paint('architecture-ground', 149, 220, 'night')[0] + 30);
+assert.deepEqual(paint('sky', 351, 62, 'day', false, [21, 72, 142]), [21, 72, 142], 'Aerial keeps its silhouette');
+assert.ok(paint('sky', 312, 62, 'golden_hour', false, [192, 232, 255])[1] > paint('sky', 312, 62, 'golden_hour', true, [192, 232, 255])[1]);
 
 function makeScene() {
   const objects = [], masks = [], filters = [], registry = new Map([['world.pixelRatio', 1], ['ui.world_visible', true]]);

@@ -454,7 +454,85 @@ async function repeatedMounts(page, report) {
   result.status = 'PASS';
 }
 
+// Opt-in desktop capture. Decode the actual composited browser output so a
+// fractional OS scale, backing-store change or CSS filter cannot go unnoticed.
+function measureDesktopPixels(image, camera, deviceScaleFactor, pitch) {
+  const { width, height, channels, pixels } = image;
+  const physical = deviceScaleFactor / camera.pixelRatio;
+  assert.equal(camera.zoom * physical / 2, pitch);
+  const rgb = (x, y) => pixels.readUIntBE((y * width + x) * channels, 3);
+  const regions = [
+    ['observer', 113, 194, 16, 24], ['entrance', 193, 118, 75, 30],
+    ['vera', 277, 182, 16, 24], ['colleagues', 336, 198, 29, 25],
+  ];
+  return regions.map(([name, x, y, w, h]) => {
+    const left = (camera.offsetX + x * camera.zoom) * physical;
+    const top = (camera.offsetY + y * camera.zoom) * physical;
+    const right = left + w * pitch * 2, bottom = top + h * pitch * 2;
+    assert.ok(Number.isInteger(left) && Number.isInteger(top) && left >= 0 && top >= 0 && right <= width && bottom <= height);
+    const colors = new Set();
+    let blocks = 0;
+    for (let yy = top; yy < bottom; yy += pitch) for (let xx = left; xx < right; xx += pitch) {
+      const first = rgb(xx, yy);
+      colors.add(first);
+      for (let v = 0; v < pitch; v++) for (let u = 0; u < pitch; u++) {
+        assert.equal(rgb(xx + u, yy + v), first, name + ' split a physical pixel block at ' + [xx, yy]);
+      }
+      blocks++;
+    }
+    assert.ok(colors.size > 100, name + ' contains visible artwork');
+    return { name, blocks, colors: colors.size };
+  });
+}
+
+async function checkDesktopPixelGrid({ base, browser, report, output }) {
+  const gait = require('../packages/world-engine/src/assets/characters/r09-walk.json');
+  const expectedWalks = Object.values(gait.clips).map(clip => clip.url).sort();
+  assert.equal(expectedWalks.length, 4);
+  // Zero means the overview needs fractional scaling to keep all entrances.
+  // The detail button offers an integer pitch across all five display modes.
+  for (const [width, height, dpr, pitch, closePitch] of [
+    [1366,768,1,0,2], [1920,1080,1,2,3], [2560,1440,1,0,3],
+    [1536,864,1.25,2,3], [1920,1080,1.5,3,4],
+  ]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: 'reduce' });
+    const name = 'station-desktop-' + width + '-dpr' + dpr;
+    const walks = [];
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith('/hub/characters/') && url.pathname.endsWith('-walk.png') && response.ok()) {
+        walks.push(url.pathname + url.search);
+      }
+    });
+    page.on('pageerror', error => report.errors.push({ name, message: error.message }));
+    try {
+      await page.addInitScript(installDayFixture, dpr === 1.5 ? '2026-11-24T21:00:00Z' : '2026-06-21T09:00:00Z');
+      await page.addInitScript(() => {
+        localStorage.setItem('synopsis_26063_settings', JSON.stringify({ weather: 'clear', soundEnabled: false, reducedMotion: true }));
+      });
+      await page.goto(base); await stationReady(page); await page.evaluate(() => document.fonts.ready);
+      const first = await stationState(page);
+      assert.equal(first.camera.mode, 'overview');
+      const boxes = await visibleEntranceGeometry(page);
+      assert.deepEqual(boxes.map(box => box.id).sort(), [...IDS].sort());
+      const image = decodePng(await page.screenshot({ path: path.join(output, name + '.png') }));
+      report.screenshots.push({ name: name + '.png' });
+      assert.deepEqual([image.width, image.height], [width * dpr, height * dpr]);
+      const regions = pitch ? measureDesktopPixels(image, first.camera, dpr, pitch) : [];
+      const views = await forEachStationView(page, async () => {});
+      assert.deepEqual(walks.sort(), expectedWalks, 'All four native gait sheets load once across camera changes');
+      for (const { camera } of views) {
+        assert.equal(camera.zoom % 2, 0, 'Each detailed texel spans whole backing pixels');
+        assert.equal(camera.zoom * dpr / camera.pixelRatio / 2, closePitch);
+      }
+      assert.deepEqual((await stationState(page)).camera, first.camera, 'Overview returns to the original grid');
+      report.cases.push({ name, width, height, dpr, pitch: pitch || 'fractional', regions, camera: first.camera, walks, views });
+    } finally { await page.close(); }
+  }
+}
+
 async function runStationR09Checks({ base, browser, report, capture, output }) {
+  if (process.env.STATION_R09_DESKTOP === '1') return checkDesktopPixelGrid({ base, browser, report, output });
   const manifestPath = 'packages/world-engine/src/assets/hub/r09-manifest.json';
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   report.stationR09Acceptance = { runnerSha256: crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex'),
