@@ -16,6 +16,6 @@ export function WorkroomBackdrop({ room = 'telegraph', interlude = false }: { ro
   useStudyBreak(interlude);
   const weather = useAmbientWeather();
   const preferences = usePresentationPreferences();
-  return <StationRoomArt room={room} presentation="scene" className="workroom-backdrop"
+  return <StationRoomArt key={room} room={room} presentation="scene" className="workroom-backdrop"
     rain={weather === 'rain'} reducedMotion={preferences.reducedMotion || preferences.lowPower} />;
 }

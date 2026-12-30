@@ -202,6 +202,9 @@
   .station-room-art__rain { display: none; }
 }
 
+/* The window and furniture are one scene. Never flash reflections or steam
+   in an empty room when the foreground arrives later than the view. */
+.workroom-backdrop[data-layers-ready=false] .station-room-art__plane { visibility: hidden; }
 .telegraph-details { display: none; }
 @media (min-width: 1024px) and (min-height: 560px) and (forced-colors: none) {
   /* Keep the board, window, glass mask and drawing on the same physical pixel.

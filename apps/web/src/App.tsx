@@ -260,6 +260,12 @@ export function App() {
   const stationWorld = path === '/' || path === '/campus';
   const routeContent = <><RouteHeadingFocus key={focusKey} />{screen}</>;
   return <AtmosphereProvider surface={exiting ? 'silent' : screenSurface(path)}>
+    {(path === '/level-one' || path === '/course' || path === '/shift' || path === '/blitz'
+      || (path === '/profile/avatar' && query.get('returnTo') === '/level-one')) && user &&
+      ['/assets/atmosphere/workrooms-r01/telegraph', '/assets/atmosphere/station-room-r01',
+        '/assets/atmosphere/workrooms-r01/synoptic'].flatMap(root =>
+        ['room-front.png', 'window-view.png'].map(layer =>
+          <link key={root + layer} rel="preload" as="image" fetchPriority="low" href={root + '/' + layer} />))}
     <WorldLoadBoundary key={path} fallback={<main className="app-shell app-loading"><section className="panel compact-panel" role="alert"><h1>Не удалось открыть экран</h1><p>Проверьте соединение и перезагрузите страницу.</p><div className="hub-profile-actions"><button type="button" className="hub-action hub-action--primary" onClick={() => window.location.reload()}>Перезагрузить страницу</button><button type="button" className="hub-action" onClick={() => navigate('/help')}>Открыть помощь</button></div></section></main>}>
       <Suspense fallback={<LoadingScreen text="Открываем станцию…" />}>{stationWorld || path === '/codebook' ? routeContent : <PixelScrollArea key={focusKey} label={SCREEN_TITLES[path] ?? 'Страница'} className="app-page-scroll" viewportClassName="app-page-viewport">{routeContent}</PixelScrollArea>}</Suspense>
     </WorldLoadBoundary>

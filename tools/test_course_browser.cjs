@@ -60,8 +60,22 @@ async function runCourseChecks({ browser, base, fixture, report, capture }) {
       return response.json();
     };
     await page.locator('.hub-dock__route').click();
-    await page.locator('.hub-course').click();
-    await ticket('shift_c1').waitFor();
+    // Delay a real foreground response while the window and interface arrive.
+    // Lighting effects must not float over a room without its furniture.
+    const front = '**/assets/atmosphere/station-room-r01/room-front.png';
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route(front, async route => { await gate; await route.continue(); });
+    try {
+      await page.locator('.hub-course').click();
+      await ticket('shift_c1').waitFor();
+      await page.waitForFunction(() => document.querySelector('.workroom-backdrop .station-room-art__window')?.naturalWidth === 512);
+      assert.equal(await page.locator('.workroom-backdrop .station-room-art__plane').isVisible(), false);
+    } finally {
+      release();
+    }
+    await page.locator('.workroom-backdrop[data-layers-ready=true] .station-room-art__plane').waitFor();
+    await page.unroute(front);
     assert.equal(await page.locator('.course-ticket:disabled').count(), 5);
     await capture(page, 'course-map');
     // Test an alternative path through the three independent topics.

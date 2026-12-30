@@ -21,6 +21,7 @@ const ROOMS = {
 /** The same layered reading room supports a vignette and a full-screen scene. */
 export function StationRoomArt({ rain, reducedMotion, className = '', presentation = 'vignette', room = 'reading' }: StationRoomArtProps) {
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
+  const [layers, setLayers] = useState(0);
   const art = ROOMS[room];
   const light = useRoomLight();
 
@@ -39,11 +40,12 @@ export function StationRoomArt({ rain, reducedMotion, className = '', presentati
       data-paused={reducedMotion || hidden ? 'true' : 'false'}
       data-library-scene={presentation === 'scene' && room === 'reading' ? 'true' : undefined}
       data-room={room}
+      data-layers-ready={layers === 3}
       data-light={light}
       style={{ '--room-glass-mask': `url('${art.root}/window-mask.png')` } as CSSProperties}
     >
       <div className="station-room-art__plane">
-        <img className="station-room-art__window" src={`${art.root}/window-view.png`} alt="" width={512} height={288} draggable={false} />
+        <img className="station-room-art__window" onLoad={() => setLayers(n => n | 1)} src={`${art.root}/window-view.png`} alt="" width={512} height={288} draggable={false} />
         {rain && (
           <div className="station-room-art__rain" aria-hidden="true">
             {!reducedMotion && art.drops.map((left, index) => (
@@ -59,7 +61,7 @@ export function StationRoomArt({ rain, reducedMotion, className = '', presentati
             ))}
           </div>
         )}
-        <img className="station-room-art__interior" src={`${art.root}/room-front.png`} alt="" width={512} height={288} draggable={false} />
+        <img className="station-room-art__interior" onLoad={() => setLayers(n => n | 2)} src={`${art.root}/room-front.png`} alt="" width={512} height={288} draggable={false} />
         {room === 'telegraph' && presentation === 'scene' && <TelegraphDetails />}
       </div>
     </div>
