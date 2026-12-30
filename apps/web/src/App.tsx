@@ -245,7 +245,7 @@ export function App() {
               onRecord={id => navigate('/shift?result=' + encodeURIComponent(id), true)}
               onOpenBlitz={startBlitz} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;
   } else if (path === '/' || path === '/campus') screen = <HubScreen
-    onDuel={() => openStudy('/duel')} onTournament={() => openStudy('/tournament')}
+    stationArt={query.get('stationArt')} onDuel={() => openStudy('/duel')} onTournament={() => openStudy('/tournament')}
     user={user} onOpenReport={id => navigate('/shift?result=' + encodeURIComponent(id))} onLoginClick={openLogin} onLogout={requestExit}
     onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne}
     onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={openAdmin}

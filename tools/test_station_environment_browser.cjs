@@ -20,7 +20,8 @@ const repo = process.cwd(), dist = path.join(repo, 'apps/web/dist');
 const browserName = process.env.STATION_BROWSER || 'chromium';
 assert.ok(['chromium', 'firefox'].includes(browserName), 'Supported browser');
 const baseline = process.env.STATION_ENV_BASELINE === '1';
-const r09OptIn = !baseline && process.env.STATION_ENV_R09 === '1';
+// Solar phases and projected entrances belong to the classic R09 renderer.
+const r09OptIn = !baseline;
 const output = path.resolve(process.env.STATION_ENV_EVIDENCE || 'artifacts/station-environment-r07');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'station-environment-'));
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

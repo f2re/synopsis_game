@@ -5,7 +5,6 @@ import { api, type LevelOneLobby, type PracticeOverview, type SessionUser } from
 import { GAME_TITLE } from '../../brand';
 import { isSavedAvatarPortrait, SavedAvatarPortrait } from '../avatar/SavedAvatarPortrait';
 import { PixelIcon } from '../ui/PixelIcon';
-import './sunset.css';
 import { StationNavDock, type StationDockModalId } from '../ui/StationNavDock';
 import { StudyJournal } from './StudyJournal';
 import { WorldLoadBoundary } from './WorldLoadBoundary';
@@ -18,6 +17,7 @@ const WorldCanvas = lazy(() => import('../../game/WorldCanvas').then((module) =>
 const ExperimentalWorldCanvas = lazy(() => import('../../game/ExperimentalWorldCanvas').then((module) => ({ default: module.ExperimentalWorldCanvas })));
 
 interface HubScreenProps {
+  stationArt?: string | null;
   user: SessionUser | null;
   onLoginClick: (origin?: 'journal') => void;
   onLogout: () => void;
@@ -53,7 +53,7 @@ const facilities: Record<string, { title: string; icon: string; description: str
   hall: { title: 'Турнирный зал', icon: 'trophy', description: 'Выберите тренировку на нижней панели.' },
 };
 
-export function HubScreen({ onDuel, onTournament, user, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
+export function HubScreen({ stationArt, onDuel, onTournament, user, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
   const requestedRenderer = resolveHubRendererMode();
   const rendererMode = useMemo(() => requestedRenderer === 'three2d' && supportsWebGL2() ? 'three2d' : 'legacy2d', [requestedRenderer]);
   const [classic, setClassic] = useState(() => {
@@ -66,7 +66,7 @@ export function HubScreen({ onDuel, onTournament, user, onLoginClick, onLogout, 
     setClassic(!classic);
     try { localStorage.setItem('station.classic', String(!classic)); } catch { /* Session only. */ }
   }
-  const sunset = !classic && rendererMode === 'legacy2d' && !['r08', 'r09'].includes(new URLSearchParams(window.location.search).get('stationArt') ?? '');
+  const sunset = !classic && rendererMode === 'legacy2d' && !['r08', 'r09'].includes(stationArt ?? '');
   const [bridgeReady, setBridgeReady] = useState(false);
   const [activeModal, setActiveModal] = useState<StationDockModalId>(null);
   const preferences = usePresentationPreferences();
@@ -246,8 +246,8 @@ export function HubScreen({ onDuel, onTournament, user, onLoginClick, onLogout, 
   return (
     <main className="game-viewport hub-screen" aria-label={GAME_TITLE} data-world-state={sceneError ? 'error' : sceneReady ? 'ready' : 'loading'}>
       <WorldLoadBoundary onError={() => { setSceneError(true); setSceneReady(false); }}><Suspense fallback={null}>{bridgeReady && (rendererMode === 'three2d'
-        ? <ExperimentalWorldCanvas stationPresence={stationPresence} />
-        : <WorldCanvas key={String(sunset)} stationPresence={stationPresence} entrances={entrances} />)}</Suspense></WorldLoadBoundary>
+        ? <ExperimentalWorldCanvas key={rendererMode} stationPresence={stationPresence} />
+        : <WorldCanvas key={classic ? 'classic' : rendererMode} stationPresence={stationPresence} entrances={entrances} />)}</Suspense></WorldLoadBoundary>
       {!sceneReady && <section className={`hub-world-status${sceneError ? ' hub-world-status--error' : slowScene ? ' hub-world-status--slow' : ''}`} role="status" aria-live="polite" aria-busy={!sceneError}>
         <PixelIcon name="kn01" size={40} alt="" />
         <h2>{sceneError ? 'Не удалось открыть вид станции' : slowScene ? 'Загрузка занимает больше времени' : 'Открываем станцию…'}</h2>
@@ -307,7 +307,7 @@ export function HubScreen({ onDuel, onTournament, user, onLoginClick, onLogout, 
 
       {activeModal === 'profile' && (
         <HubDialog title={user ? user.displayName : 'Наблюдатель'} subtitle={user ? `Учебная группа: ${user.groupId}` : 'Добро пожаловать на станцию'} icon={user ? 'student' : 'observer'} onClose={() => setActiveModal(null)}>
-          {rendererMode === 'legacy2d' && !new URLSearchParams(window.location.search).has('stationArt') &&
+          {rendererMode === 'legacy2d' && !stationArt &&
             <button className="hub-action" onClick={switchView}>{classic ? 'Показать станцию на закате' : 'Открыть классический вид станции'}</button>}
           {user ? <div className="hub-profile-actions">
             <div className="hub-profile-identity"><SavedAvatarPortrait portrait={user.avatarPortrait} size={80} label={`Сохранённый портрет: ${user.displayName}`} /><p>{isSavedAvatarPortrait(user.avatarPortrait) ? 'Ваш портрет для станции, смен и блица.' : 'Выберите внешность и одежду в гардеробе, затем сохраните персонажа.'}</p></div>
