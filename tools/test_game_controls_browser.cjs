@@ -1097,20 +1097,24 @@ async function checkBlitz({page, base, viewport, report, capture}) {
     if (count === 1 && state.task.response.kind === 'numeric') {
       const field = page.locator('#blitz-number');
       const send = page.getByRole('button', { name: 'Отправить ответ', exact: true });
-      const offset = () => send.evaluate(button => button.offsetTop);
+      // The card can change offsetParent as its entrance animation finishes.
+      // Measure the actual gap reserved for validation, independent of scroll.
+      const fieldGap = () => send.evaluate(button => Math.round(button.getBoundingClientRect().top -
+        document.getElementById('blitz-number').getBoundingClientRect().bottom));
       await field.focus();
-      const before = await offset();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const before = await fieldGap();
       for (const draft of ['−', '-', '-0,', '3.']) {
         await field.fill(draft);
         assert.equal(await field.getAttribute('aria-invalid'), 'false');
         assert.equal(await send.isDisabled(), true);
-        assert.equal(await offset(), before);
+        assert.equal(await fieldGap(), before);
       }
       await field.blur();
       assert.equal(await field.getAttribute('aria-invalid'), 'true');
       await field.fill('5,,2');
       assert.equal(await field.getAttribute('aria-invalid'), 'true');
-      assert.equal(await offset(), before);
+      assert.equal(await fieldGap(), before);
       await field.fill('');
     }
     await fillTask(page, state.task, { report, capture, phase: 'blitz' });
