@@ -1091,6 +1091,25 @@ async function checkBlitz({page, base, viewport, report, capture}) {
   let count = 0;
   while (state.status === 'active' && state.task && count++ < 8) {
     await page.getByRole('heading', { name: state.task.question, exact: true }).waitFor();
+    if (count === 1 && state.task.response.kind === 'numeric') {
+      const field = page.locator('#blitz-number');
+      const send = page.getByRole('button', { name: 'Отправить ответ', exact: true });
+      const offset = () => send.evaluate(button => button.offsetTop);
+      await field.focus();
+      const before = await offset();
+      for (const draft of ['−', '-', '-0,', '3.']) {
+        await field.fill(draft);
+        assert.equal(await field.getAttribute('aria-invalid'), 'false');
+        assert.equal(await send.isDisabled(), true);
+        assert.equal(await offset(), before);
+      }
+      await field.blur();
+      assert.equal(await field.getAttribute('aria-invalid'), 'true');
+      await field.fill('5,,2');
+      assert.equal(await field.getAttribute('aria-invalid'), 'true');
+      assert.equal(await offset(), before);
+      await field.fill('');
+    }
     await fillTask(page, state.task, { report, capture, phase: 'blitz' });
     const submit = page.getByRole('button', { name: 'Отправить ответ', exact: true });
     await submit.scrollIntoViewIfNeeded();

@@ -129,6 +129,7 @@
 }
 .blitz-shell .blitz-number > div input:focus-visible { outline: none; }
 .blitz-number > div b { padding: 0 12px; }
+.blitz-number p[aria-hidden="true"] { visibility: hidden; }
 .blitz-number p { color: #ffda93; margin: 8px 0 0; }
 .blitz-number .blitz-sign { min-width: 52px; min-height: 48px; border: 0; border-right: 2px solid #a67635; background: #ffda7b; color: #152645; font-size: 24px; }
 .blitz-sign:hover:not(:disabled) { background: #ffedaf; }

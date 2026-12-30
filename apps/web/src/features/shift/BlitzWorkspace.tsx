@@ -392,7 +392,11 @@ function BlitzQuestion({ task, disabled, notice, onSubmit }: { task: ShiftTask; 
   // five-digit group already printed in the public question.
   const printed = kind === 'choice' ? task.question.match(/(?<=группа )\d{5}\b/giu) : null;
   const code = task.payload?.encoded ?? (printed?.length === 1 ? printed[0] : null);
-  const invalid = numeric.trim() !== '' && number === null;
+  const [editingNumber, setEditingNumber] = useState(false);
+  // A sign or a decimal separator can be the next keystroke in a valid
+  // observation. These drafts are never submitted as a complete number.
+  const partial = /^[+−-]?$|^[+−-]?\d*[.,]$/u.test(numeric.trim());
+  const invalid = numeric.trim() !== '' && number === null && !(editingNumber && partial);
   const valid = kind === 'numeric' ? number !== null
     : kind === 'choice' ? choiceIndex !== null
       : kind === 'sequence' ? steps.length > 0
@@ -444,11 +448,12 @@ function BlitzQuestion({ task, disabled, notice, onSubmit }: { task: ShiftTask; 
         }}>±</button>}
         <input ref={input} id="blitz-number" disabled={disabled} inputMode="decimal" enterKeyHint="send" maxLength={80}
           value={numeric} aria-invalid={invalid} aria-describedby={invalid ? 'blitz-number-help' : 'blitz-question'}
+          onFocus={() => setEditingNumber(true)} onBlur={() => setEditingNumber(false)}
           onChange={event => setNumeric(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) submit(); }} />
         {unit && <b>{unit === 'degC' ? '°C' : unit === 'hPa' ? 'гПа' : unit}</b>}
       </div>
-      {invalid && <p id="blitz-number-help">Введите число без единиц. Подойдут запятая и точка.</p>}
+      <p id="blitz-number-help" aria-hidden={!invalid}>Введите число без единиц. Подойдут запятая и точка.</p>
     </div>}
     {kind === 'choice' && <div className="shift-options" role="radiogroup" aria-label="Варианты ответа" onKeyDown={handleRadioGroupKeyDown}>{(task.payload?.options ?? []).map((option, index) => <button key={option.id} disabled={disabled} type="button" role="radio" tabIndex={!disabled && (choiceIndex ?? task.payload?.options?.[0]?.id) === option.id ? 0 : -1} aria-checked={choiceIndex === option.id} className={choiceIndex === option.id ? 'is-selected' : ''} onClick={() => setChoiceIndex(option.id)}><span>{index + 1}</span>{option.label}</button>)}</div>}
     {kind === 'sequence' && <div className="shift-sequence" aria-label="Порядок групп">
