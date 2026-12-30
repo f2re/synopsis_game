@@ -210,14 +210,10 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
     if (shift) {
       return { label: 'Продолжить смену', detail: `Проверено ${shift.answered} из ${shift.total}`, action: onStartShift, icon: 'kn01' as const };
     }
-    if (view?.blitzEligible && !round && level?.status !== 'active') {
-      return { label: 'К блицу', detail: '6 заданий · 90 с', action: onStartBlitz, icon: 'trend' as const };
-    }
-    if (level?.status === 'completed' && view && !view.blitzEligible) {
+    // Blitz has its own shortcut. Keep practice available after a completed
+    // shift, even for profiles that went straight to practice via Activities.
+    if (view && (level?.status === 'completed' || (view.latest && !level))) {
       return { label: 'Начать смену', detail: '10 заданий · КН-01', action: onStartShift, icon: 'kn01' as const };
-    }
-    if (level?.status === 'completed' && round) {
-      return { label: 'Итоги блица', detail: `Верно ${round.progress.correct} из ${round.progress.total}`, action: onStartBlitz, icon: 'trend' as const };
     }
     return { label: levelLabel, detail, action: onStartLevelOne, icon: 'weather' as const };
   }

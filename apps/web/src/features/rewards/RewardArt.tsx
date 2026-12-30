@@ -2,7 +2,7 @@ import type { RewardView } from '../../api';
 
 /** Small UI symbols use the same coarse pixel grid as the existing controls. */
 export function RewardArt({ reward, size = 96 }: { reward: Pick<RewardView, 'image' | 'icon'>; size?: number }) {
-  if (reward.image) return <img src={reward.image} alt="" width={size} height={size} loading="lazy" decoding="async" draggable={false} />;
+  if (reward.image) return <img src={reward.image} alt="" width={size} height={size} draggable={false} />;
   return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false" shapeRendering="crispEdges" className="reward-symbol">
     {reward.icon === 'lamp' ? <>
       <path fill="#253d36" d="M15 14h3v13h-3zM9 26h15v3H9zM11 25h11v2H11z" />

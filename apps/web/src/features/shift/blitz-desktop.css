@@ -257,3 +257,57 @@
     .blitz-console .blitz-question[data-kind=sequence] .shift-primary { margin-top: 10px; }
   }
 }
+
+/* A magnified copy of the group in a choice question is for large screens only. */
+.blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .kn01-code:where([data-magnified]) { display: none; }
+
+@media (min-width: 1500px) and (min-height: 900px) and (forced-colors: none) {
+  .blitz-console.workroom-screen.blitz-shell:has(.blitz-question:is([data-kind=choice],[data-kind=numeric],[data-kind=sequence])) {
+    --workroom-desk-width: min(70vw, 1366px);
+    --desk-inset: max(20px, 100% - 100vw + max(5vw, 50vw - 960px));
+    padding-top: clamp(20px, 100dvh - 880px, 156px);
+    padding-bottom: 20px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .kn01-code {
+    display: flex;
+    gap: 28px;
+    min-height: 144px;
+    font-size: 44px;
+    background:
+      linear-gradient(90deg, #051e4244, #071c40 31% 69%, #0a193744),
+      url('/hub/r09/architecture-ground.png') left -16px no-repeat,
+      url('/hub/r09/sky.png') center top / 1024px 154px no-repeat #0a1937;
+    border: 2px solid #6f95c5;
+    box-shadow: inset 0 0 0 4px #081931, inset 0 0 28px #020d25;
+    image-rendering: pixelated;
+  }
+  .blitz-console .blitz-question .kn01-code img { width: 96px; height: 96px; }
+  .blitz-console .blitz-question .kn01-code span {
+    text-shadow: 0 4px #593326, 0 0 20px #ffbf565c;
+    letter-spacing: 6px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question:is([data-kind=choice],[data-kind=numeric]) {
+    padding: 26px 32px;
+  }
+  .blitz-console .blitz-layout .blitz-question:is([data-kind=choice],[data-kind=numeric]) h1 {
+    font-size: 30px;
+    margin: 16px 0 20px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options {
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button {
+    font-size: 19px;
+    line-height: 1.4;
+    min-height: 100px;
+    padding: 12px 16px;
+    gap: 14px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question:is([data-kind=choice],[data-kind=numeric]) > .shift-primary {
+    font-size: 20px;
+    min-height: 60px;
+  }
+  .blitz-console:not(:has([data-kind=stationPlot])) .blitz-profile .blitz-log { gap: 10px; }
+  .blitz-console:not(:has([data-kind=stationPlot])) .blitz-log li { min-height: 54px; }
+}

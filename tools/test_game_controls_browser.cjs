@@ -1059,6 +1059,11 @@ async function checkShift({page, base, viewport, report, capture}) {
   await page.getByRole('button', { name: /К итогам смены/ }).first().click();
   await verifyReport();
   await final.getByRole('button', { name: 'На станцию', exact: true }).click();
+  // Completing practice must not replace the main action with a second Blitz link.
+  // A first level still in progress may legitimately take priority.
+  await page.locator('.hub-dock__primary:enabled').waitFor();
+  await page.locator('.hub-dock__quick').getByText('Блиц', { exact: true }).waitFor();
+  assert.doesNotMatch(await page.locator('.hub-dock__primary strong').innerText(), /^(К блицу|Итоги блица)$/);
   await page.getByRole('button', { name: 'Журнал занятий', exact: true }).click();
   await page.getByRole('button', { name: /Разбор последней смены/ }).click();
   await verifyReport();

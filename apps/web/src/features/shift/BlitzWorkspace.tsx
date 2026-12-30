@@ -388,6 +388,10 @@ function BlitzQuestion({ task, disabled, notice, onSubmit }: { task: ShiftTask; 
   const number = levelOneNumber(numeric);
   const kind = task.response.kind;
   const unit = task.response.unit;
+  // Choice payloads contain only options. Magnify only an unambiguous
+  // five-digit group already printed in the public question.
+  const printed = kind === 'choice' ? task.question.match(/(?<=группа )\d{5}\b/giu) : null;
+  const code = task.payload?.encoded ?? (printed?.length === 1 ? printed[0] : null);
   const invalid = numeric.trim() !== '' && number === null;
   const valid = kind === 'numeric' ? number !== null
     : kind === 'choice' ? choiceIndex !== null
@@ -423,10 +427,12 @@ function BlitzQuestion({ task, disabled, notice, onSubmit }: { task: ShiftTask; 
   return <article className="shift-card blitz-question" data-kind={kind}>
     {notice && <p className="blitz-notice" data-correct={notice.correct} role="status">{notice.text}</p>}
     <h1 id="blitz-question" tabIndex={-1}>{task.question}</h1>
-    {task.payload?.encoded && <div className="kn01-code" aria-label={`Кодовая группа ${task.payload.encoded}`}>
+    {code && <div className="kn01-code" data-magnified={!task.payload?.encoded || undefined}
+      aria-hidden={!task.payload?.encoded || undefined} aria-label={`Кодовая группа ${code}`}>
       {unit === 'degC' && <img src="/assets/course-r10/thermometer.png" width={48} height={48} alt="" />}
       {unit === 'hPa' && <img src="/assets/course-r10/barometer.png" width={48} height={48} alt="" />}
-      {task.payload.encoded}
+      {kind === 'choice' && <img src="/assets/course-r10/post.png" width={48} height={48} alt="" />}
+      <span>{code}</span>
     </div>}
     {task.payload?.group && <div className="kn01-group">Группа <code>{task.payload.group}</code></div>}
     {kind === 'numeric' && <div className="blitz-number">
