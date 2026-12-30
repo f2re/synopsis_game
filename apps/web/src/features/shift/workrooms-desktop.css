@@ -373,3 +373,20 @@
   .workroom-screen.level-one-shell .level-one-task .shift-options { gap: 6px; margin: 8px 0 0; }
   .workroom-screen.level-one-shell .level-one-task .shift-options button { min-height: 48px; padding-block: 6px; }
 }
+
+/* The last timed question uses a calibrated SVG station model. Preserve
+   the original timer, heading and line boxes above it, including subpixels.
+   Rounding a pointer on the rim of an observation must stay inside the slot. */
+.workroom-screen.blitz-shell:has([data-kind=stationPlot]) > .blitz-topbar.is-active {
+  padding: 8px 14px;
+  min-height: 64px;
+}
+.workroom-screen.blitz-shell:has([data-kind=stationPlot]) .blitz-timer { font-size: 22px; }
+.workroom-screen.blitz-shell:has([data-kind=stationPlot]) > .blitz-layout { margin-top: 14px; }
+.workroom-screen.blitz-shell .blitz-layout .blitz-question[data-kind=stationPlot] { line-height: 1.45; }
+.workroom-screen.blitz-shell .blitz-layout .blitz-question[data-kind=stationPlot] h1 {
+  font: 26px/1.35 var(--font-pixel-display);
+  margin: 2px 0 12px;
+  text-wrap: wrap;
+}
+.workroom-screen.blitz-shell .blitz-question[data-kind=stationPlot] .blitz-notice { font-size: 15px; }
