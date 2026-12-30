@@ -12,6 +12,7 @@ interface HeaderProps {
   onLogin: () => void;
   onJournal: () => void;
   onRewards?: () => void;
+  onHelp: () => void;
   onSettings: () => void;
 }
 
@@ -27,7 +28,7 @@ function StationClock() {
   </time>;
 }
 
-export function StationHeader({ user, pending, onProfile, onLogin, onJournal, onRewards, onSettings }: HeaderProps) {
+export function StationHeader({ onHelp, user, pending, onProfile, onLogin, onJournal, onRewards, onSettings }: HeaderProps) {
   return <header className="hub-topbar" aria-label="Состояние станции">
     <div className="hub-account">
       <button type="button" className="hub-profile-button" onClick={onProfile} aria-haspopup="dialog"
@@ -46,6 +47,7 @@ export function StationHeader({ user, pending, onProfile, onLogin, onJournal, on
     </h1>
     <div className="hub-topbar__actions">
       <StationClock />
+      <button type="button" className="hub-icon-button hub-dock__guide" aria-label="Помощь" title="Помощь" onClick={onHelp}><PixelIcon name="help" size={36} alt="" /></button>
       {onRewards && <button type="button" className="hub-icon-button hub-rewards-button" aria-label="Награды" title="Награды" disabled={pending} onClick={onRewards}><PixelIcon name="trophy-star" size={36} alt="" /></button>}
       <button type="button" className="hub-icon-button" aria-label="Журнал занятий" aria-haspopup="dialog" title="Журнал занятий" disabled={pending} onClick={onJournal}><PixelIcon name="telegram" size={36} alt="" /></button>
       <button type="button" className="hub-icon-button" aria-label="Настройки" title="Настройки" onClick={onSettings}><PixelIcon name="settings" size={36} alt="" /></button>

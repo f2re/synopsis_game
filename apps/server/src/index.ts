@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { ArenaPractice, loadObservations } from './modules/arena/practice.js';
 import os from 'node:os';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
@@ -44,6 +45,7 @@ const version = process.env.SYNOPSIS_VERSION ?? (() => {
   }
 })();
 
+const arena = new ArenaPractice(loadObservations(CONTENT_ROOT));
 const equipment = new EquipmentService({ storePath: EQUIPMENT_STORE });
 const shifts = new ShiftService({ contentRoot: CONTENT_ROOT, attemptLogPath: ATTEMPT_LOG_PATH, equipment, avatarAssetsRoot: AVATAR_ASSETS_ROOT });
 await shifts.init();
@@ -228,6 +230,15 @@ const server = createServer(async (request, response) => {
           ? await shifts.openLevelOneReference(user.id, runId, instanceId)
           : await shifts.submitLevelOneAnswer(user.id, runId, instanceId, body.answer));
       }
+      return;
+    }
+
+    const arenaRoute = path.match(/^\/api\/arena-practice\/(duel|tournament)$/);
+    if (arenaRoute && (request.method === 'GET' || request.method === 'POST')) {
+      const user = identity.me(bearer(request));
+      if (user.roles.includes('display')) throw new IdentityError(403, 'Требуется игровая сессия', 'game_session_required');
+      const action = request.method === 'POST' ? await readJson(request) : undefined;
+      sendJson(response, 200, arena.snapshot(user.id, arenaRoute[1] === 'duel' ? 'duel' : 'tournament', action));
       return;
     }
 

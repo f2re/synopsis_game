@@ -1,52 +1,37 @@
 import { PixelIcon } from './PixelIcon';
 
-export type StationDockModalId = 'route' | 'journal' | 'profile' | null;
+export type StationDockModalId = 'route' | 'arena' | 'journal' | 'profile' | null;
 
 export interface StationNavDockProps {
-  onPrimary: () => void;
-  primaryPending: boolean;
-  primaryIcon: 'weather' | 'kn01' | 'trend';
-  onOpenActivities: () => void;
-  onOpenHelp: () => void;
+  primary: { action: () => void; icon: 'weather' | 'kn01' | 'trend'; label: string; detail: string };
+  busy: boolean;
+  timed: boolean;
+  onDuel: () => void;
+  onTournament: () => void;
+  onStartBlitz: () => void;
+  activities: () => void;
   onOpenLibrary: () => void;
-  onOpenProfile: () => void;
+  onOpenAvatar: () => void;
   inArchive: boolean;
   sessionPending: boolean;
-  primaryLabel: string;
-  primaryDescription: string;
 }
 
-/** Each visible destination is also reachable without the world renderer. */
 export function StationNavDock({
-  onPrimary, primaryIcon, primaryPending, onOpenActivities, onOpenHelp, onOpenLibrary, onOpenProfile,
-  inArchive, sessionPending, primaryLabel, primaryDescription,
+  primary, busy, timed, onStartBlitz, onDuel, onTournament, activities, onOpenLibrary, onOpenAvatar,
+  inArchive, sessionPending,
 }: StationNavDockProps) {
   return (
-    <nav className="hub-dock" aria-label="Действия станции">
-      <button type="button" className="hub-dock__button hub-dock__guide" onClick={onOpenHelp}>
-        <PixelIcon name="help" size={40} alt="" />
-        <span><strong>Помощь</strong><small>Управление</small></span>
-      </button>
-      <button type="button" className="hub-dock__button hub-dock__route" onClick={onOpenActivities} aria-haspopup="dialog">
-        <PixelIcon name="cartography" size={40} alt="" />
-        <span><strong>Занятия</strong><small>Смена и блиц</small></span>
-      </button>
-      <button type="button" className="hub-dock__button hub-dock__primary" onClick={onPrimary} disabled={primaryPending}>
-        <span className="hub-dock__plate" aria-hidden="true" />
-        <PixelIcon name={primaryIcon} size={48} alt="" />
-        <span><strong>{primaryLabel}</strong><small>{primaryDescription}</small></span>
-        <svg className="hub-dock__arrow" aria-hidden="true" viewBox="0 0 12 18" width="12" height="18">
-          <path fill="currentColor" d="M0 0h6v3h3v3h3v6H9v3H6v3H0v-3h3v-3h3V6H3V3H0z" />
-        </svg>
-      </button>
-      <button type="button" className="hub-dock__button hub-dock__archive" onClick={onOpenLibrary}>
-        <PixelIcon name={inArchive ? 'map' : 'library'} size={40} alt="" />
-        <span><strong>{inArchive ? 'На площадь' : 'Библиотека'}</strong><small>{inArchive ? 'Станция' : 'Справочник'}</small></span>
-      </button>
-      <button type="button" className="hub-dock__button hub-dock__profile" onClick={onOpenProfile} disabled={sessionPending}>
-        <img className="hub-art-icon" src="/assets/items/wardrobe/backpack.city.png" width={40} height={40} alt="" draggable={false} />
-        <span><strong>Персонаж</strong><small>Снаряжение</small></span>
-      </button>
-    </nav>
+      <nav className="sunset-nav hub-dock" aria-label="Действия станции">
+        <button onClick={onStartBlitz} disabled={sessionPending}><PixelIcon name="trend" size={36} alt="" /><span>Блиц<small>{timed ? 'Отсчёт идёт' : '90 секунд'}</small></span></button>
+        <button onClick={onDuel} disabled={sessionPending}><PixelIcon name="team" size={36} alt="" /><span>Дуэль<small>Против бота</small></span></button>
+        <button className="launch hub-dock__primary" onClick={primary.action} disabled={busy}>
+          <PixelIcon name={primary.icon} size={48} alt="" />
+          <span><b>{busy ? 'Занятия' : primary.label}</b><small>{busy ? 'Проверяем прогресс…' : primary.detail}</small></span>›
+        </button>
+        <button className="hub-dock__profile" onClick={onOpenAvatar} disabled={sessionPending}><img src="/assets/items/wardrobe/backpack.city.png" width="36" alt="" /><span>Инвентарь<small>Снаряжение</small></span></button>
+        <button onClick={onTournament} disabled={sessionPending}><PixelIcon name="trophy" size={36} alt="" /><span>Турнир<small>На вылет</small></span></button>
+        <button className="hub-dock__archive" onClick={onOpenLibrary}><PixelIcon name="library" size={36} alt="" /><span>{inArchive ? 'Станция' : 'Библиотека'}<small>Справочник</small></span></button>
+        <button className="hub-dock__route" onClick={activities} aria-haspopup="dialog"><PixelIcon name="doc" size={36} alt="" /><span>Занятия<small>Все задания</small></span></button>
+      </nav>
   );
 }

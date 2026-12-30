@@ -24,7 +24,7 @@ assert.ok(worldChunks.length > 0, 'Identify the actual Phaser chunk from built r
 const output = path.resolve(process.env.STATION_SCREEN_EVIDENCE || 'artifacts/cozy-screens-r01');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'station-screen-test-'));
 const fixture = JSON.parse(fs.readFileSync('config/test-roster.example.json', 'utf8')).groups[0];
-const supportedPhases = ['library', 'station', 'station-r09', 'r08', 'public', 'portraits', 'game', 'level-one', 'rewards', 'admin', 'audio'];
+const supportedPhases = ['six', 'library', 'station', 'station-r09', 'r08', 'public', 'portraits', 'game', 'level-one', 'rewards', 'admin', 'audio'];
 const phases = new Set((process.env.STATION_SCREEN_PHASES || supportedPhases.join(',')).split(','));
 // A clean installation has no student accounts. Run it on its own store.
 const firstVisit = phases.size === 1 && phases.has('first-visit');
@@ -176,7 +176,7 @@ async function measurePresentation(page, name) {
       jsHeapBytes: performance.memory?.usedJSHeapSize ?? null,
       decorativeDrops: drops.length,
       animatedDrops: drops.filter(node => getComputedStyle(node).display !== 'none' && getComputedStyle(node).animationName !== 'none').length,
-      fpsLimit: document.querySelector('.world-canvas-host > div')?.dataset.fpsLimit ?? null,
+      fpsLimit: document.querySelector('.world-canvas-host [data-fps-limit]')?.dataset.fpsLimit ?? null,
       reducedMotion: document.documentElement.dataset.reducedMotion,
       lowPower: document.documentElement.dataset.lowPower,
       // Transfer size is observable here; GPU hardware memory is not.
@@ -204,12 +204,15 @@ async function waitForCampus(page) {
   browser.newContext = async options => { const context = await createContext(options); context.setDefaultTimeout(20_000); return context; };
   // Independent fresh accounts let the new earning flow fail early without
   // depending on the long legacy portrait/game fixtures that follow.
+  if (phases.has('six')) await require('./test_six_screens.cjs')({ base, browser, fixture, waitForCampus, report, capture });
   if (firstVisit) await require('./test_first_visit_browser.cjs').runFirstVisit({ base, browser, report, capture, waitForCampus, adminCode: '26063review' });
   if (phases.has('rewards')) await require('./test_rewards_browser.cjs').runRewardChecks({ base, browser, report, capture });
   if (phases.has('library')) await require('./test_library_scene.cjs').runLibrarySceneChecks({ base, browser, report, capture, output });
   for (const viewport of (phases.has('station') ? [{ width: 1366, height: 768 }, { width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 844, height: 390 }] : [])) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     await context.addInitScript(() => {
+      // Exercise the classic R01/R09 scene and its projected entrances.
+      localStorage.setItem('station.classic', 'true');
       if (!localStorage.getItem('synopsis_26063_settings')) localStorage.setItem('synopsis_26063_settings', JSON.stringify({ weather: 'rain', soundEnabled: false }));
     });
     const page = await context.newPage();
@@ -266,7 +269,7 @@ async function waitForCampus(page) {
     await page.getByRole('heading', { name: 'Помощь и управление' }).waitFor();
     await page.goto(base + '/campus'); await waitForCampus(page);
     await capture(page, `campus-${viewport.width}`);
-    assert.equal(await page.locator('.world-canvas-host > div').first().getAttribute('data-fps-limit'), '30');
+    assert.equal(await page.locator('.world-canvas-host [data-fps-limit]').first().getAttribute('data-fps-limit'), '30');
     await measurePresentation(page, `campus-performance-${viewport.width}`);
     await page.locator('.hub-dock__route').click();
     await page.getByRole('button', { name: /Архив наблюдений/ }).click();
@@ -420,7 +423,7 @@ async function waitForCampus(page) {
     .getByRole('button', { name: 'На станцию', exact: true }).click();
   await waitForCampus(page);
   assert.equal(await page.evaluate(() => window.__stationAudioProbe.contexts), 1, 'Campus must reuse the station audio context');
-  assert.equal(await page.locator('.world-canvas-host > div').first().getAttribute('data-fps-limit'), '60');
+  assert.equal(await page.locator('.world-canvas-host [data-fps-limit]').first().getAttribute('data-fps-limit'), '60');
   await measurePresentation(page, 'campus-full-motion-performance');
   await page.getByRole('button', { name: `Профиль: ${fixture.users[0].displayName}`, exact: true }).click();
   await page.getByRole('button', { name: 'Выйти из игры', exact: true }).click();

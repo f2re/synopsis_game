@@ -588,9 +588,9 @@ async function fillTask(page, task, evidence) {
         await observations.first().click();
         await clickSvgPosition(page, position, evidence, { indices: [0], fresh: false, name: 'restore-original' });
 
-        // The compact timer moved the diagram up. Also replay the original
-        // Firefox edge case with the old header height, after checking the
-        // current screen above. Neither the SVG nor its hit areas are modified.
+        // The live two-column layout was checked above. For the Firefox
+        // regression, restore the old single-column desk and unpadded notice.
+        // Neither the SVG nor its hit areas are modified.
         if (historical) {
           const desk = page.locator('.blitz-layout');
           const geometry = { scrollTop: 158.51666259765625,
@@ -602,6 +602,18 @@ async function fillTask(page, task, evidence) {
             // 40px above the viewport and let Firefox anchor the second block
             // while adding the remaining fractional scroll to the first.
             await desk.evaluate(node => {
+              const replay = document.createElement('style');
+              replay.dataset.replayLayout = '';
+              replay.textContent = `
+                .workroom-screen.blitz-shell > .blitz-layout {
+                  width: min(var(--workroom-desk-width), calc(100% - 48px));
+                  grid-template-columns: minmax(0, 1fr);
+                  margin-right: 24px;
+                  gap: 12px;
+                }
+                .blitz-shell .blitz-notice { padding: 0; border: 0; }
+              `;
+              document.head.append(replay);
               const spacer = document.createElement('div');
               spacer.style.height = '40px';
               spacer.dataset.replayHeader = '';
@@ -619,7 +631,7 @@ async function fillTask(page, task, evidence) {
             });
             assert.ok(!replay.after.observations[0].placed && replay.after.observations[1].placed, 'Historical Firefox edge still replaces T with Td');
           } finally {
-            await page.locator('[data-replay-header]').evaluateAll(nodes => nodes.forEach(node => node.remove()));
+            await page.locator('[data-replay-header], style[data-replay-layout]').evaluateAll(nodes => nodes.forEach(node => node.remove()));
             await settleSvgLayout(page);
           }
           await observations.first().click();

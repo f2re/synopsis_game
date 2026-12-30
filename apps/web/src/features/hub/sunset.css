@@ -1,0 +1,65 @@
+.hub-screen { --roof: max(78px, calc(60px + env(safe-area-inset-top))); --base: max(106px, calc(88px + env(safe-area-inset-bottom))); }
+.sunset-scroll { position:absolute; inset:var(--roof) 0 var(--base); }
+.sunset-scroll .pixel-scroll-area__content { height:100%; }
+.sunset-plane { position:relative; height:100%; width:max(100%, calc((100dvh - var(--roof) - var(--base)) * 2), 740px); container-type:inline-size; }
+.sunset-plane .sign, .sunset-nav button {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  background:linear-gradient(#182f53,#09172e); color:#f5f8ff; border:2px solid #6684aa;
+  box-shadow:inset 0 2px #ffffff21,inset 0 -4px #030f23,0 0 0 2px #050d1b,0 4px 8px #020614bb;
+  border-radius:9px; cursor:pointer; font:inherit; min-height:44px; padding:2px;
+}
+.sunset-plane .sign { position:absolute; translate:-50% -50%; height:9%; text-transform:uppercase; font-size:clamp(12px,1.12cqw,24px); border-color:#ab9270; }
+.sunset-plane .radar {left:18.6%;top:21.4%;width:12%}
+.sunset-plane .maps {left:16.1%;top:45%;width:15%}
+.sunset-plane .centre {left:46%;top:35.6%;width:20%;height:7%;color:#fff;text-shadow:0 0 8px #5bb1ff;border-color:#759dd4;font-size:clamp(12px,1.35cqw,26px)}
+.sunset-plane .lab {left:77.2%;top:29.8%;width:15%}
+.sunset-plane .archive {left:64.3%;top:56.8%;width:13%}
+.sunset-plane .hall {left:86.6%;top:59%;width:15%;color:#ffda83}
+.signal-light {position:absolute;left:26%;top:0;width:6px;height:6px;background:#fff;box-shadow:0 0 6px 3px red;border-radius:50%;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-reduced-motion=true]):not([data-low-power=true]) .signal-light { animation:beacon 2s steps(2) infinite }
+  @keyframes beacon { 50% {opacity:.1} }
+}
+.sunset-nav {position:absolute;z-index:31;inset:auto 1.4% 0; height:var(--base); display:grid; align-items:center; grid-template-columns:1fr 1fr 2.55fr repeat(4,1fr);gap:clamp(6px,.7vw,15px);padding-bottom:env(safe-area-inset-bottom)}
+.sunset-nav button {height:72%; min-width:0; font-size:clamp(14px,1.2vw,22px); line-height:1.2}
+.sunset-nav span {display:grid;text-align:left}
+.sunset-nav small {color:#b8cee8;font-size:clamp(12px,.9vw,17px);margin-top:4px}
+.sunset-nav .launch {height:84%;background:linear-gradient(#ffdf87,#ffb54d 74%,#ea8c40);border:3px solid #ffefb7;color:#172640;box-shadow:inset 0 -5px #b96532,0 0 0 2px #86471b,0 0 20px #ffad4166;font-size:clamp(19px,1.86vw,36px);gap:4%;border-radius:18px}
+.sunset-nav .launch span {text-align:center}
+.sunset-nav .launch small {color:#48321d}
+.sunset-nav button:disabled {opacity:.65;cursor:wait}
+.sunset-nav button:enabled:hover,.sunset-plane .sign:hover {border-color:#ffdd83;filter:brightness(1.25)}
+.sunset-nav button:focus-visible,.sunset-plane .sign:focus-visible {outline:3px solid #ffda6a;outline-offset:3px}
+.sunset-nav button:enabled:active,.sunset-plane .sign:active {transform:translateY(2px)}
+@media(max-width:1190px){
+ .sunset-nav button:not(.launch){flex-direction:column;gap:2px}
+ .sunset-nav button:not(.launch) small {display:none}
+ .sunset-nav button img {width:30px!important;height:30px!important}
+}
+@media(max-width:900px){
+ .hub-screen .hub-station-title,.hub-screen .station-time {display:none}
+ .hub-screen .hub-topbar {display:flex;justify-content:space-between}
+ .sunset-nav .launch img {display:none}
+}
+@media(max-width:720px) and (orientation:portrait){
+ .hub-screen {--base:calc(200px + env(safe-area-inset-bottom))}
+ .sunset-nav {grid-template-columns:repeat(3,1fr);grid-template-rows:60px 56px 56px;align-content:center;gap:7px;inset-inline:10px}
+ .sunset-nav .launch {grid-column:1/-1;grid-row:1}
+ .sunset-nav button,.sunset-nav .launch {height:100%}
+ .sunset-nav .launch img {display:block}
+}
+@media(max-width:480px){
+ .hub-screen .hub-profile-button__copy {display:none}
+ .hub-screen .hub-profile-button,.hub-screen .hub-login {padding:0 3px}
+ .hub-screen .hub-topbar {gap:2px;inset-inline:6px}
+ .hub-screen .hub-topbar__actions,.hub-screen .hub-account {gap:0}
+}
+@media(orientation:landscape) and (max-height:540px){
+ .hub-screen {--base:68px;--roof:64px}
+ .hub-screen .hub-topbar {top:4px}
+ .sunset-nav {inset-inline:6px;gap:5px}
+ .sunset-nav button {height:54px;font-size:clamp(10px,1.65vw,14px)}
+ .sunset-nav .launch {font-size:clamp(13px,2vw,20px)}
+ .sunset-nav .launch small {display:none}
+ .sunset-nav button img {width:24px!important;height:24px!important}
+}

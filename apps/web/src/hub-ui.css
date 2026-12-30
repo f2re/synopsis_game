@@ -1,4 +1,5 @@
 @import './features/hub/station-navigation.css';
+@import './features/hub/sunset.css';
 
 /* Station HUD: one 2px chrome grid, independent of the world-art scale. */
 :root {
@@ -134,8 +135,8 @@ button.hub-route-card:active:not(:disabled) { box-shadow: var(--ui-control-press
 [data-entrance-state]:not([data-entrance-state='locked']) .r08-entrance-label,
 [data-entrance-state]:is(:hover,:focus-visible) .r08-entrance-label { display: block; }
 @media (max-width: 760px) and (orientation: portrait) {
-  .world-canvas-r08-scroll { bottom: 154px; }
-  .world-canvas-r08-plane { width: max(100%, calc((100dvh - 230px) * 1.7778)); }
+  .world-canvas-r08-scroll { bottom: var(--base); }
+  .world-canvas-r08-plane { height: calc(100dvh - var(--base) - 24px); width: max(100%, calc((100dvh - var(--roof) - var(--base) - 24px) * 1.7778)); }
 }
 
 /* Experimental 2.5D keyboard navigation, mounted only on explicit opt-in. */
