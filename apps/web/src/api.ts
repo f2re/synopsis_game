@@ -287,6 +287,36 @@ export interface BlitzAnswerResponse {
   session: BlitzSession;
 }
 
+export interface CourseStage {
+  activeId: string | null;
+  id: string;
+  number: number;
+  title: string;
+  minimum: number;
+  total: number;
+  best: number | null;
+  done: boolean;
+  missing: string[];
+  answered: number | null;
+  lastId: string | null;
+}
+export interface CourseReview {
+  question: string;
+  selected: string;
+  expected: string;
+  correct: boolean;
+  explanation: string;
+  sources: Array<{ sourceId: string; locator?: string }>;
+}
+export interface CourseSession {
+  id: string;
+  stageId: string;
+  answered: number;
+  total: number;
+  passed: boolean;
+  task: ShiftTask | null;
+  review: CourseReview[];
+}
 export interface LevelOneReview {
   instanceId: string;
   definitionId: string;
@@ -462,6 +492,16 @@ export const api = {
     return view;
   },
   async blitzLobby(signal?: AbortSignal): Promise<BlitzLobby> { return request('/api/blitz-practice', { signal }, true); },
+  async course(signal?: AbortSignal): Promise<CourseStage[]> { return request('/api/course', { signal }, true); },
+  async courseRun(id: string, signal?: AbortSignal): Promise<CourseSession> {
+    return request(`/api/course/${encodeURIComponent(id)}`, { signal }, true);
+  },
+  async startCourse(id: string, requestId: string, signal?: AbortSignal): Promise<CourseSession> {
+    return request(`/api/course/${encodeURIComponent(id)}/start`, { method: 'POST', body: JSON.stringify({ requestId }), signal }, true);
+  },
+  async courseAnswer(id: string, instanceId: string, answer: unknown, signal?: AbortSignal): Promise<CourseSession> {
+    return request(`/api/course/${encodeURIComponent(id)}/answer`, { method: 'POST', body: JSON.stringify({ instanceId, answer }), signal }, true);
+  },
   async levelOneLobby(signal?: AbortSignal): Promise<LevelOneLobby> {
     const lobby = await request<LevelOneLobby>('/api/level-one', { signal }, true);
     const session = lobby?.session;

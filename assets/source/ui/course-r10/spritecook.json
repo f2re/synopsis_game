@@ -1,0 +1,54 @@
+{
+  "project": "26063",
+  "provider": "SpriteCook",
+  "icons": [
+    {
+      "name": "post",
+      "asset_id": "d2b79cab-2ca7-4e19-996a-499e978da1b7",
+      "title": "26063 REWARD-R01 · Жетон кодового поста — 48px",
+      "width": 48,
+      "height": 48,
+      "sha256": "9e268812f3a8258fb7ec43b53bd5677d26a8c03e1b098533199edb9ace10c99a"
+    },
+    {
+      "name": "thermometer",
+      "asset_id": "dd01d6ff-454b-46a9-a36c-b733e373eb1b",
+      "title": "26063 REWARD-R01 · Термометр — эмалированный значок 48px",
+      "width": 48,
+      "height": 48,
+      "sha256": "c32fa82bdfbe493a8ad635d5d108488b5d645f7e24773661f6e8737014bd2842"
+    },
+    {
+      "name": "barometer",
+      "asset_id": "027a4c6a-28bc-407d-8175-2b20a3b27986",
+      "title": "26063 REWARD-R01 · Барометр — анероид 48px",
+      "width": 48,
+      "height": 48,
+      "sha256": "a562e8b43260f12aa58f0fb5db767673006ed359f6c33e4429586d0e2b30e2c2"
+    },
+    {
+      "name": "wind",
+      "asset_id": "844b5d67-380b-441f-8caf-b1e17df2bd63",
+      "title": "REWARD-R01 · Флюгер Вильда · r2 · 48px",
+      "width": 48,
+      "height": 48,
+      "sha256": "6500b3ab29153daa6f7e946bb2a39615216e2a8b75edc6a1afef49cf94fb6750"
+    },
+    {
+      "name": "lamp",
+      "asset_id": "a1f9be6b-81b6-452f-913f-c29feec1f78c",
+      "title": "26063 REWARD-R01 · Лампа дежурного — 48px",
+      "width": 48,
+      "height": 48,
+      "sha256": "84409eec1438c849c149b1c63a8173c0c395cb08f7c381b9a44138f004bb2ffa"
+    },
+    {
+      "name": "certificate",
+      "asset_id": "8c213673-f6d8-4b5d-a24d-3a4aae41d8d3",
+      "title": "26063 REWARD-R01 · Свидетельство наблюдателя — 48px",
+      "width": 48,
+      "height": 48,
+      "sha256": "d3dadec139306273f5911dfe42dc81c15f7c130d839e3b2167c7e4e6c392eebe"
+    }
+  ]
+}

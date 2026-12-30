@@ -100,10 +100,9 @@ export function AvatarOptionGrid({ avatar, selectedId, category, query, equipped
   );
 }
 
-export function AvatarAppearance({ avatar, onSelect, showFace, onShowFace }: { avatar: AvatarProfile; onSelect: (slot: keyof AvatarProfile, id: string) => void; showFace: boolean; onShowFace: () => void }) {
+export function AvatarAppearance({ avatar, onSelect, showFace, onShowFace, onSuggest }: { avatar: AvatarProfile; onSelect: (slot: keyof AvatarProfile, id: string) => void; showFace: boolean; onShowFace: () => void; onSuggest: () => void }) {
   return (
     <div className="inventory-appearance">
-      {avatar.headwear !== 'headwear.none' && <button type="button" className="inventory-button inventory-headwear-toggle" aria-pressed={showFace} onClick={onShowFace}>Скрыть головной убор в примерочной</button>}
       {([['skinTone', 'Тон кожи'], ['hairColor', 'Цвет волос'], ['hair', 'Причёска']] as const).map(([slot, label]) => (
         <section className={`inventory-appearance-section inventory-appearance-section--${slot}`} key={slot} aria-labelledby={`appearance-${slot}`}>
           <div className="inventory-appearance-section__heading">
@@ -121,6 +120,12 @@ export function AvatarAppearance({ avatar, onSelect, showFace, onShowFace }: { a
           </div>
         </section>
       ))}
+      <div className="inventory-appearance-tools">
+        <button type="button" className="inventory-button inventory-suggest" onClick={onSuggest}>Случайная внешность</button>
+        {avatar.headwear !== 'headwear.none' && <button type="button" className="inventory-button inventory-headwear-toggle" aria-pressed={showFace} onClick={onShowFace}>
+          {showFace ? 'Вернуть головной убор' : 'Скрыть головной убор'}
+        </button>}
+      </div>
     </div>
   );
 }

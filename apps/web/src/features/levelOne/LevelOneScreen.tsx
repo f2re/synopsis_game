@@ -18,6 +18,7 @@ interface Props {
   onOpenCharacter: () => void;
   onStartPractice: () => void;
   onOpenRewards?: () => void;
+  onOpenCourse?: () => void;
 }
 interface CheckedTask { task: ShiftTask; review: LevelOneReview }
 type PendingAnswer = { sessionId: string; task: ShiftTask; answer: { value: number } | { choiceIndex: number } };
@@ -32,7 +33,7 @@ function Sources({ sources }: { sources: LevelOneReview['sources'] }) {
   return <details className="level-one-sources"><summary>Источник и правило</summary>{sources.map(source => <div className="shift-source" key={`${source.sourceId}:${source.locator}`}><strong>{source.title}</strong><span>{source.locator}</span></div>)}</details>;
 }
 
-export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice, onOpenRewards }: Props) {
+export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice, onOpenRewards, onOpenCourse }: Props) {
   const [lobby, setLobby] = useState<LevelOneLobby | null>(null);
   const [session, setSession] = useState<LevelOneSession | null>(null);
   const [draft, setDraft] = useState<LevelOneDraft>({ numeric: '', choiceIndex: null });
@@ -262,12 +263,15 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
               <div><span className="level-one-eyebrow">Уровень 1 · КН-01</span><h1 ref={heading} tabIndex={-1}>{lobby.title}</h1></div>
             </div>
             <ul className="level-one-rules">
-              <li><PixelIcon name="telegram" size={36} alt="" /><span><strong>{lobby.total} заданий без таймера</strong>Сначала выберите ответы, затем введите числа.</span></li>
-              <li><PixelIcon name="library" size={36} alt="" /><span><strong>Разбор ответов</strong>Объяснение можно открыть и до проверки.</span></li>
-              <li><PixelIcon name="trophy" size={36} alt="" /><span><strong>Награда за прохождение</strong>Карандаш синоптика выдаётся один раз.</span></li>
+              <li><PixelIcon name="telegram" size={32} alt="" /><span><strong>{lobby.total} заданий без таймера</strong>Сначала выберите ответы, затем введите числа.</span></li>
+              <li><PixelIcon name="library" size={32} alt="" /><span><strong>Разбор ответов</strong>Объяснение можно открыть и до проверки.</span></li>
+              <li><PixelIcon name="trophy" size={32} alt="" /><span><strong>Награда за прохождение</strong>Карандаш синоптика выдаётся один раз.</span></li>
             </ul>
             <button type="button" className="shift-primary" onClick={() => void start()} disabled={Boolean(busy)}>{busy === 'starting' ? 'Получаем бланк…' : 'Начать первый уровень'}</button>
-            <button type="button" className="level-one-text-button" onClick={onOpenCharacter} disabled={Boolean(busy)}>Настроить персонажа</button>
+            <div className="level-one-actions">
+              <button type="button" className="level-one-text-button" onClick={onOpenCharacter} disabled={Boolean(busy)}>Настроить персонажа</button>
+              {onOpenCourse && <button type="button" className="secondary-button" onClick={onOpenCourse} disabled={Boolean(busy)}>Карта курса</button>}
+            </div>
             <p className="level-one-small">Образ можно выбрать позже. Ответы сохраняются после проверки.</p>
           </section>}
           {task && progress && !complete && <section className="level-one-card level-one-task" data-instance-id={task.instanceId}>
@@ -311,7 +315,7 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
             </form>}
             {!checked && <div className="level-one-help">
               <button type="button" className="level-one-text-button" onClick={() => void openReference()} disabled={Boolean(busy || uncertain || session?.reference)}>
-                <PixelIcon name="manuals" size={24} alt="" />{busy === 'reference' ? 'Открываем объяснение…' : session?.reference ? 'Объяснение открыто' : 'Открыть объяснение'}
+                <PixelIcon name="manuals" size={32} alt="" />{busy === 'reference' ? 'Открываем объяснение…' : session?.reference ? 'Объяснение открыто' : 'Открыть объяснение'}
               </button>
               {!session?.reference && <p>В объяснении может быть ответ. Помощь учитывается отдельно.</p>}
             </div>}
@@ -332,7 +336,7 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
           </section>}
           {complete && session && <section className="level-one-card level-one-result">
             <div className="level-one-banner">
-              <PixelIcon name="trophy-star" size={56} alt="" />
+              <PixelIcon name="trophy-star" size={64} alt="" />
               <div><span className="level-one-eyebrow">Результат сохранён</span><h1 ref={heading} tabIndex={-1}>Первый уровень завершён</h1></div>
             </div>
             <dl className="level-one-stats">
@@ -345,6 +349,7 @@ export function LevelOneScreen({ user, onExit, onOpenCharacter, onStartPractice,
             <p>{needsReview ? 'Перед повторным прохождением посмотрите разбор ошибок ниже.' : session.assistedTasks > 0 ? 'Попробуйте пройти бланк ещё раз самостоятельно.' : 'Все ответы верны и даны самостоятельно.'}</p>
             <div className="level-one-actions">
               <button type="button" className="shift-primary" onClick={onStartPractice} disabled={Boolean(busy)}>Открыть учебную смену</button>
+              {onOpenCourse && <button type="button" className="secondary-button" onClick={onOpenCourse} disabled={Boolean(busy)}>Карта курса</button>}
               <button type="button" className="secondary-button" onClick={() => void start()} disabled={Boolean(busy)}>{busy === 'starting' ? 'Получаем бланк…' : 'Пройти уровень ещё раз'}</button>
               <button type="button" className="level-one-text-button" onClick={onOpenCharacter} disabled={Boolean(busy)}>Настроить персонажа</button>
             </div>

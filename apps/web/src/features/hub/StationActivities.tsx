@@ -32,6 +32,7 @@ interface ActivityProps {
   shortcut: ReactNode;
   sessionPending: boolean;
   onClose: () => void;
+  onCourse: () => void;
   onShift: () => void;
   onBlitz: () => void;
   onLibrary: () => void;
@@ -39,7 +40,7 @@ interface ActivityProps {
 }
 
 /** The building and the dock offer the same training path. */
-export function StationActivities({ atPost, shortcut, overview, signedIn, sessionPending, onClose, onShift, onBlitz, onLibrary, onArchive }: ActivityProps) {
+export function StationActivities({ atPost, shortcut, overview, signedIn, sessionPending, onClose, onCourse, onShift, onBlitz, onLibrary, onArchive }: ActivityProps) {
   const shift = overview?.active;
   const round = overview?.blitz;
   const timed = round && round.remainingMs > 0;
@@ -63,6 +64,11 @@ export function StationActivities({ atPost, shortcut, overview, signedIn, sessio
         <PixelIcon name="trend" size={40} alt="" />
         <span><strong>Блиц-практика · 90 с</strong><small>{blitzDetail}</small></span>
         <b>{timed ? 'Вернуться' : round ? 'Итоги' : 'К блицу'} ›</b>
+      </button>
+      <button type="button" className="hub-route-card hub-course" disabled={sessionPending} onClick={onCourse}>
+        <img src="/assets/course-r10/post.png" width="48" height="48" alt="" />
+        <span><strong>Карта курса КН-01</strong><small>Пять учебных смен и итоговая тренировка</small></span>
+        <b>К карте ›</b>
       </button>
       {!atPost && <div className="hub-reference-links">
         <button type="button" className="hub-route-card" onClick={onLibrary}>

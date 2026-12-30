@@ -63,5 +63,6 @@ function StaticAvatarCanvas({ composite, hairstyleThumbnail }: { composite: Avat
     role="img" aria-label="Неподвижная примерка одежды" data-avatar-renderer="editor-static"
     data-avatar-direction={composite.direction} data-avatar-frame="0" data-avatar-key={composite.key}
     style={{ width: bounds.width * 2, height: bounds.height * 2,
+      transformOrigin: `${footX * 2}px ${footY * 2}px`,
       left: `calc(50% - ${footX * 2}px)`, top: `calc(var(--fitting-rug-y) - ${footY * 2}px)` }} />;
 }

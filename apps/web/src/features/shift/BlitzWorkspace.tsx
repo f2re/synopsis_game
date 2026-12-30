@@ -249,7 +249,7 @@ export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspace
           </div>
         </>
         : <div className="shift-heading">
-          <PixelIcon name="trend" size={36} alt="" />
+          <PixelIcon name="trend" size={32} alt="" />
           <div className="shift-heading__text"><span className="shift-kicker">{GAME_MARK} · КН-01</span><strong>Блиц-практика</strong></div>
         </div>}
       <button type="button" className="shift-exit" onClick={exit} title={active ? 'Отсчёт продолжится после выхода' : undefined}>На станцию</button>

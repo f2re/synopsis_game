@@ -1,3 +1,5 @@
+@import './workrooms-desktop.css' (min-width: 1024px) and (min-height: 560px) and (forced-colors: none);
+
 /* Учебные окна живут внутри комнаты. Схемы сохраняют собственную геометрию. */
 .workroom-screen {
   --workroom-desk-width: 820px;

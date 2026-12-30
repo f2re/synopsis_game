@@ -201,3 +201,78 @@
   .station-room-art { border-color: CanvasText; }
   .station-room-art__rain { display: none; }
 }
+
+.telegraph-details { display: none; }
+@media (min-width: 1024px) and (min-height: 560px) and (forced-colors: none) {
+  /* Keep the board, window, glass mask and drawing on the same physical pixel.
+     The lamp lives at the left edge. Reserve cropping for the shelving. */
+  @supports (width: round(up, 1px, 1px)) {
+    .workroom-backdrop.station-room-art--scene .station-room-art__plane {
+      --unit: round(up, max(100vw / 512, 100dvh / 288), var(--device-dot, 1px));
+      width: calc(512 * var(--unit));
+      height: calc(288 * var(--unit));
+      top: round(nearest, (100dvh - 288 * var(--unit)) * .36, var(--unit));
+      left: 0;
+      transform: none;
+    }
+  }
+  @media (resolution: 1.25dppx) { .workroom-backdrop { --device-dot: .8px; } }
+  @media (resolution: 1.5dppx) { .workroom-backdrop { --device-dot: calc(2px / 3); } }
+  @media (resolution: 1.75dppx) { .workroom-backdrop { --device-dot: calc(4px / 7); } }
+  @media (resolution: 2dppx) { .workroom-backdrop { --device-dot: .5px; } }
+
+  .workroom-backdrop.station-room-art .station-room-art__interior { filter: saturate(1.08) contrast(1.04); }
+  .workroom-backdrop.station-room-art[data-light=night] .station-room-art__window {
+    filter: brightness(.60) contrast(1.14) saturate(1.9) hue-rotate(11deg);
+  }
+  .workroom-backdrop .station-room-art__plane::before,
+  .workroom-backdrop .station-room-art__plane::after,
+  .workroom-backdrop .telegraph-details {
+    position: absolute;
+    display: block;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .workroom-backdrop[data-room=telegraph] { --bulb: 10% 57%; --pool: 16% 72%; --glass: 39% 34%; }
+  .workroom-backdrop[data-room=synoptic] { --bulb: 68% 62%; --pool: 36% 70%; --glass: 24% 30%; }
+  .workroom-backdrop[data-room=reading] { --bulb: 69% 57%; --pool: 53% 70%; --glass: 70% 31%; }
+  .workroom-backdrop .station-room-art__plane::before {
+    content: '';
+    z-index: 1;
+    background: radial-gradient(ellipse 25% 28% at var(--glass), #fff4cd40, transparent),
+      linear-gradient(113deg, transparent 25%, #e1fbff16 25% 28%, transparent 28% 29%, #e1fbff12 29% 30%, transparent 30%);
+    mask: var(--room-glass-mask) center / 100% 100% no-repeat;
+  }
+  .workroom-backdrop:is([data-light=night], [data-light=twilight]) .station-room-art__plane::before {
+    background: radial-gradient(ellipse 28% 21% at var(--glass), #6a98f242, transparent);
+  }
+  .workroom-backdrop[data-room=telegraph]:is([data-light=night], [data-light=twilight]) .station-room-art__plane::before {
+    background: radial-gradient(ellipse 6% 7% at 53% 42%, #ffac494a, transparent),
+      radial-gradient(ellipse 21% 16% at 36% 48%, #6299f946, transparent);
+  }
+  .workroom-backdrop .station-room-art__plane::after {
+    content: '';
+    z-index: 3;
+    background: radial-gradient(ellipse 8% 14% at var(--bulb), #fff3a978, #ffb04138 42%, transparent),
+      radial-gradient(ellipse 24% 22% at var(--pool), #ffb4423b, transparent),
+      radial-gradient(ellipse 76% 73% at 35% 44%, transparent 50%, #090f239c);
+  }
+  .workroom-backdrop .telegraph-details { z-index: 4; }
+  .workroom-backdrop:is([data-light=day], [data-light=white_nights]) .telegraph-shore { opacity: 0; }
+  .workroom-backdrop .telegraph-steam { opacity: 0; }
+  .workroom-backdrop[data-paused=false] .telegraph-steam path {
+    animation: telegraph-steam 3.4s steps(12, end) infinite;
+  }
+  .workroom-backdrop[data-paused=false] .telegraph-steam { opacity: 1; }
+  .workroom-backdrop[data-paused=false] .telegraph-steam path + path { animation-delay: -1.7s; }
+  @keyframes telegraph-steam {
+    from { opacity: 0; transform: translateY(2px); }
+    30% { opacity: .36; }
+    to { opacity: 0; transform: translateY(-10px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .workroom-backdrop[data-paused=false] .telegraph-steam { display: none; }
+  }
+}

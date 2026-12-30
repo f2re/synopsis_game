@@ -3,6 +3,7 @@ export const SCREEN_TITLES: Record<string, string> = {
   '/': 'Станция', '/campus': 'Станция', '/library': 'Библиотека', '/archive': 'Читальный зал',
   '/help': 'Помощь', '/settings': 'Настройки', '/codebook': 'Справочник КН-01',
   '/shift': 'Учебная смена', '/blitz': 'Блиц-практика', '/profile/avatar': 'Персонаж и инвентарь',
+  '/course': 'Карта курса КН-01',
   '/level-one': 'Первый уровень',
   '/rewards': 'Награды',
   '/exit': 'Выход из игры', '/admin': 'Управление группами', '/arena-tv': 'Большой экран',
@@ -14,7 +15,7 @@ export function screenSurface(path: string): 'home' | 'campus' | 'library' | 'he
   if (path === '/profile/avatar' || path === '/library' || path === '/codebook' || path === '/archive' || path === '/rewards') return 'library';
   if (path === '/help') return 'help';
   if (path === '/settings') return 'settings';
-  if (path === '/shift' || path === '/blitz' || path === '/level-one') return 'study';
+  if (path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/course') return 'study';
   return 'silent';
 }
 

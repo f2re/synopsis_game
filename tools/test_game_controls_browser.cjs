@@ -682,6 +682,42 @@ async function checkInventory({page, base, viewport, report, capture, token}) {
   const tabs = page.getByRole('tablist', { name: 'Раздел персонажа' });
   await tabs.getByRole('tab', { name: /^Инвентарь/ }).focus();
   await page.keyboard.press('End'); assert.equal(await page.getByRole('tab', { name: 'Внешность', exact: true }).getAttribute('aria-selected'), 'true');
+  if (viewport.width >= 1024) {
+    const button = name => page.getByRole('button', { name, exact: true });
+    const body = page.locator('canvas[data-avatar-renderer="editor-static"]');
+    const preview = () => body.getAttribute('data-avatar-key');
+    const original = await preview();
+    for (const [label, direction] of [['Слева', 'left'], ['Сзади', 'up'], ['Справа', 'right'], ['Спереди', 'down']]) {
+      await button(label).click();
+      assert.equal(await body.getAttribute('data-avatar-direction'), direction);
+      const scale = await body.evaluate(node => node.getBoundingClientRect().width / node.width);
+      assert.ok(Number.isInteger(scale) && scale >= 2, 'Desktop preview uses integer texel scaling');
+    }
+    await button('Спереди').press('ArrowLeft');
+    assert.equal(await body.getAttribute('data-avatar-direction'), 'left');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await preview(), original);
+    for (const label of ['В центре', 'После смены', 'В архиве', 'На площадке']) {
+      await button(label).click();
+      assert.equal(await button(label).getAttribute('aria-pressed'), 'true');
+    }
+    const fitted = await preview();
+    await button('Скрыть головной убор').click();
+    const uncovered = await preview();
+    assert.notEqual(uncovered, fitted);
+    await button('Вернуть головной убор').click();
+    assert.equal(await preview(), fitted);
+    await button('Случайная внешность').click();
+    const suggested = await preview();
+    assert.notEqual(suggested, uncovered);
+    await button('Сравнить с профилем').press('Enter');
+    assert.equal(await preview(), original);
+    await button('Вернуть примерку').press('Enter');
+    assert.equal(await preview(), suggested);
+    await button('Отменить изменения').click();
+    assert.equal(await preview(), original);
+    report.cases.push({ name: `all-fitting-${viewport.width}`, angles: 4, outfits: 4, previewComparison: true, headwearToggle: true });
+  }
   const appearance = page.locator('.inventory-appearance-option');
   for (let i = 0; i < await appearance.count(); i++) { await appearance.nth(i).click(); assert.equal(await appearance.nth(i).getAttribute('aria-pressed'), 'true'); }
   await capture(page, `all-inventory-appearance-${viewport.width}`);
@@ -691,7 +727,37 @@ async function checkInventory({page, base, viewport, report, capture, token}) {
   await categories.first().click();
   await exerciseScrollbar(page, page.locator('.inventory-item-scroll'), report, `all-inventory-catalog-scroll-${viewport.width}`);
   const items = page.locator('.inventory-item');
-  if (viewport.width === 1366) for (let i = 0; i < await items.count(); i++) { await items.nth(i).click(); assert.equal(await items.nth(i).getAttribute('aria-pressed'), 'true'); }
+  if (viewport.width === 1366) {
+    const slots = page.locator('.inventory-slot');
+    for (let i = 0; i < await slots.count(); i++) {
+      await slots.nth(i).click();
+      assert.ok(await page.locator('.inventory-item[aria-pressed="true"]').count());
+    }
+    await categories.first().click();
+    const wear = page.locator('.inventory-detail__actions .inventory-button--primary');
+    const remove = page.locator('.inventory-detail__actions button').filter({ hasText: /^(Снять|Убрать из рук|Оставить на станции)$/ });
+    let locked = 0, worn = 0, removed = 0;
+    for (let i = 0; i < await items.count(); i++) {
+      const item = items.nth(i);
+      await item.click();
+      assert.equal(await item.getAttribute('aria-pressed'), 'true');
+      if (await item.getAttribute('data-reward-locked') === 'true') {
+        assert.ok(await wear.isDisabled());
+        locked++;
+        continue;
+      }
+      if (await wear.isEnabled()) await wear.click();
+      assert.match(await item.getAttribute('class'), /is-equipped/);
+      worn++;
+      if (await remove.count()) {
+        await remove.click();
+        assert.doesNotMatch(await item.getAttribute('class'), /is-equipped/);
+        removed++;
+      }
+    }
+    assert.ok(worn && removed);
+    report.cases.push({ name: 'all-inventory-equipment', slots: await slots.count(), worn, locked, removed });
+  }
   await page.getByLabel('Найти предмет', { exact: true }).fill('неттакогопредмета');
   await page.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click();
   await page.getByRole('checkbox', { name: 'На персонаже', exact: true }).check();

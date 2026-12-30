@@ -24,7 +24,7 @@ assert.ok(worldChunks.length > 0, 'Identify the actual Phaser chunk from built r
 const output = path.resolve(process.env.STATION_SCREEN_EVIDENCE || 'artifacts/cozy-screens-r01');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'station-screen-test-'));
 const fixture = JSON.parse(fs.readFileSync('config/test-roster.example.json', 'utf8')).groups[0];
-const supportedPhases = ['library', 'station', 'station-r09', 'r08', 'public', 'portraits', 'game', 'level-one', 'rewards', 'admin', 'audio'];
+const supportedPhases = ['library', 'station', 'station-r09', 'r08', 'public', 'portraits', 'game', 'level-one', 'course', 'rewards', 'admin', 'audio'];
 const phases = new Set((process.env.STATION_SCREEN_PHASES || supportedPhases.join(',')).split(','));
 // A clean installation has no student accounts. Run it on its own store.
 const firstVisit = phases.size === 1 && phases.has('first-visit');
@@ -318,6 +318,7 @@ async function waitForCampus(page) {
   if (phases.has('portraits')) await require('./test_saved_portrait_browser.cjs').runSavedPortraitChecks({ base, browser, report, capture, waitForCampus, fixture });
   if (phases.has('game')) await require('./test_game_controls_browser.cjs').runGameControlChecks({ base, browser, report, capture, fixture });
   if (phases.has('level-one')) await require('./test_level_one_browser.cjs').runLevelOneChecks({ base, browser, report, capture, fixture });
+  if (phases.has('course')) await require('./test_course_browser.cjs').runCourseChecks({ base, browser, report, capture, fixture });
   if (phases.has('admin')) await require('./test_admin_screens_browser.cjs').runAdminScreenChecks({ base, browser, report, capture, adminCode: '26063review' });
   // Firefox exercises the same production screens, input and portrait flows above.
   // Native CDP visibility/audio observation is available only in Chromium.

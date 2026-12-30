@@ -45,7 +45,7 @@ const weather = load('scenes/hub/r01Environment.ts');
 const manifestFile = root + 'assets/hub/r09-manifest.json';
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 const nightKeys = new Map(manifest.assets.filter(asset => asset.role === 'night-light').map(asset => [asset.dayKey, asset.key]));
-const lighting = load('scenes/hub/r09Light.ts', { phaser });
+const lighting = load('scenes/hub/r09Light.ts', { phaser, './r09SceneModel': sceneModel, './r09Horizon': load('scenes/hub/r09Horizon.ts') });
 const { HubR09Layer } = load('scenes/hub/HubR09Layer.ts', {
   phaser, '../../assets/hub/r09-manifest.json': manifest, '../../bridge/WorldBridge': { worldBridge: bridge },
   '../../runtime/uiPreferences': preferences, './HubVegetationWindLayer': windLayer,
@@ -71,6 +71,25 @@ for (const plane of ['sky', 'architecture-ground', 'foreground-occluder', 'water
 assert.ok(paint('architecture-ground', 115, 220, 'night')[0] > paint('architecture-ground', 149, 220, 'night')[0] + 30);
 assert.deepEqual(paint('sky', 351, 62, 'day', false, [21, 72, 142]), [21, 72, 142], 'Aerial keeps its silhouette');
 assert.ok(paint('sky', 312, 62, 'golden_hour', false, [192, 232, 255])[1] > paint('sky', 312, 62, 'golden_hour', true, [192, 232, 255])[1]);
+
+// The ridge traverses both native plates. Compare displayed channels after
+// the two Phaser tints, allowing one rounding step at their shared edge.
+for (const phase of ['day', 'dawn', 'twilight', 'golden_hour', 'night', 'white_nights']) {
+  for (const wet of [false, true]) {
+    const sky = wet ? sceneModel.R09_RAIN_TINTS.sky : 0xffffff;
+    const ground = phase === 'night' ? (wet ? sceneModel.R09_RAIN_TINTS.scenery : 0xffffff)
+      : sceneModel.r09PhaseStyle(phase, wet).scenery;
+    for (const [x, y] of [[393, 57], [403, 61], [424, 57], [430, 47], [449, 61]]) {
+      const display = (plane, tint) => paint(plane, x, y, phase, wet, [128, 178, 212])
+        .map((value, c) => Math.round(value * ((tint >> (16 - c * 8)) & 255) / 255));
+      const top = display('sky', sky), base = display('architecture-ground', ground);
+      assert.ok(top.every((value, c) => Math.abs(value - base[c]) <= 1),
+        `Mismatched ridge at ${x},${y} in ${phase}, wet=${wet}`);
+    }
+  }
+}
+const faces = Array.from({ length: 40 }, (_, n) => paint('architecture-ground', 408 + n, 56, 'day').join(','));
+assert.ok(new Set(faces).size >= 8, 'Rock faces retain sun, shadow and atmospheric depth');
 
 function makeScene() {
   const objects = [], masks = [], filters = [], registry = new Map([['world.pixelRatio', 1], ['ui.world_visible', true]]);

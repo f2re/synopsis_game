@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { drawBay, drawRidge } from './r09Horizon';
+import { r09PhaseStyle, R09_RAIN_TINTS } from './r09SceneModel';
 import type { DayPhase } from '../../bridge/WorldBridge';
 
 /** Lighting in terrace coordinates. The colour pass only touches the four
@@ -43,6 +45,22 @@ function shoreHeight(x: number) {
   return 95.5 + Math.floor((x - 444) / 13);
 }
 
+function drawTown(p: Uint8ClampedArray, i: number, x: number, y: number, night: boolean, artificial: number) {
+  for (const [sx, w, h] of SHORE) {
+    if (x < sx || x >= sx + w || y < shoreHeight(x) - h) continue;
+    const facade = x < sx + w * 0.65;
+    p[i] = night ? 31 : facade ? 97 : 146;
+    p[i + 1] = night ? 55 : facade ? 141 : 166;
+    p[i + 2] = night ? 88 : facade ? 171 : 189;
+    if (x % 1 === 0 && y % 1 === 0 && (3 * x + 7 * y) % 5 < 2 && y > shoreHeight(x) - h + 1) {
+      p[i] += artificial * 196;
+      p[i + 1] += artificial * 124;
+      p[i + 2] += artificial * 35;
+    }
+    break;
+  }
+}
+
 // Backlit cloud banks, in native pixels. The four octaves bend outlines,
 // never pixel positions or the camera. No random seed changes between frames.
 function field(x: number, y: number) {
@@ -85,7 +103,7 @@ function skyPixel(
     p[i + 2] = night ? 113 : 176;
     return;
   }
-  const farLand = (y > 54 || (x >= 388 && y > 48)) && (night ? p[i + 1] < 86 : p[i + 1] < 169);
+  const farLand = x < 141 && y > 54 && (night ? p[i + 1] < 86 : p[i + 1] < 169);
   if (farLand) {
     const lit = night ? 0 : wash * 30;
     p[i] = mix(p[i], night ? 68 : amber ? 222 : 180, 0.47) + lit;
@@ -150,6 +168,17 @@ export function lightStationPlane(
   // Only merge low-amplitude colour noise within a material. The original
   // contrast of masonry edges, railings, signage and silhouettes is retained.
   const src = plane === 'architecture-ground' ? p.slice() : undefined;
+  // The distant landscape straddles two authored plates with different
+  // Phaser tints. Match their final colour at the cut, including in rain.
+  const style = r09PhaseStyle(phase, wet);
+  const grade = night ? (wet ? R09_RAIN_TINTS.scenery : 0xffffff) : style.scenery;
+  const sky = wet ? R09_RAIN_TINTS.sky : 0xffffff;
+  const water = night ? (wet ? R09_RAIN_TINTS.water : 0xffffff) : style.water;
+  const tint = plane === 'sky' ? sky : plane === 'water' ? water : grade;
+  // Avoid clipping bright snow when the sky material darkens for rain.
+  const gain = (shift: number) => Math.min((grade >> shift) & 255, (sky >> shift) & 255) / ((tint >> shift) & 255);
+  const match = [gain(16), gain(8), gain(0)] as const;
+  const hasRidge = plane === 'sky' || plane === 'architecture-ground';
   const stride = 4 * width;
   for (let row = 0; row < height; row++) {
     const y = row / density + oy;
@@ -157,6 +186,18 @@ export function lightStationPlane(
       const i = row * stride + col * 4;
       if (!p[i + 3]) continue;
       const x = col / density + ox;
+      if (y >= 75.5 && y < 87 && x >= 293.5 && x < 349 && (plane === 'water' || plane === 'architecture-ground')) {
+        drawBay(p, i, x, y, night, amber, wet, match, field);
+        continue;
+      }
+      if (hasRidge && y >= 31 && y < 112) {
+        // The near plate carries the twilight tint, the sky has none.
+        const skyLand = plane === 'sky';
+        if (drawRidge(p, i, x, y, phase, wet, match, field, skyLand)) {
+          if (x >= 445 && x < 495 && y >= 87 && y < shoreHeight(x)) drawTown(p, i, x, y, night, artificial);
+          continue;
+        }
+      }
       if (plane === 'sky') {
         skyPixel(p, i, x, y, night, amber, late, wet);
         continue;
@@ -171,6 +212,12 @@ export function lightStationPlane(
         g += glint * streak * (night ? 16 : amber ? 68 : 37);
         b -= glint * (amber ? 66 : 4);
         if (x >= 444 && x < 491 && y > shoreHeight(x)) {
+          const distance = y - shoreHeight(x);
+          const fade = clamp(Math.min(x - 444, 491 - x) / 5);
+          const mirage = fade * clamp(1 - distance / 11) * (0.44 + streak * 0.29);
+          r = mix(r, night ? 25 : amber ? 182 : 112, mirage);
+          g = mix(g, night ? 48 : amber ? 147 : 161, mirage);
+          b = mix(b, night ? 84 : amber ? 166 : 182, mirage);
           for (const [sx, w] of SHORE) {
             if (sx % 3 === 1 || Math.abs(x - sx - w * 0.5 - Math.sin(row * 3 + sx) * 1.4) > 0.7 || row % 4 === 1)
               continue;
@@ -241,21 +288,6 @@ export function lightStationPlane(
         r = mix(r, night ? 80 : amber ? 243 : 188, air) + key * 41;
         g = mix(g, night ? 116 : amber ? 168 : 216, air) + key * 18;
         b = mix(b, night ? 167 : amber ? 162 : 220, air) + key * 3;
-        if (x >= 445 && x < 495 && y >= 87 && y < shoreHeight(x)) {
-          for (const [sx, w, h] of SHORE) {
-            if (x < sx || x >= sx + w || y < shoreHeight(x) - h) continue;
-            const facade = x < sx + w * 0.65;
-            r = night ? 31 : facade ? 121 : 157;
-            g = night ? 55 : facade ? 155 : 181;
-            b = night ? 88 : facade ? 176 : 189;
-            if (x % 1 === 0 && y % 1 === 0 && (3 * x + 7 * y) % 5 < 2 && y > shoreHeight(x) - h + 1) {
-              r += artificial * 196;
-              g += artificial * 124;
-              b += artificial * 35;
-            }
-            break;
-          }
-        }
         // Late light skims the paving. The shaded side opens towards the
         // centre of the square. Retain some coloured bounce inside shadows.
         if (y > 188) {

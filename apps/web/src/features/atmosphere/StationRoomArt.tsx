@@ -60,7 +60,32 @@ export function StationRoomArt({ rain, reducedMotion, className = '', presentati
           </div>
         )}
         <img className="station-room-art__interior" src={`${art.root}/room-front.png`} alt="" width={512} height={288} draggable={false} />
+        {room === 'telegraph' && presentation === 'scene' && <TelegraphDetails />}
       </div>
     </div>
   );
+}
+
+/** Decorative marks share the artist's 512×288 plane. No text or task data
+ * appears on the distant tape or the receiver. Only the steam moves. */
+function TelegraphDetails() {
+  return <svg className="telegraph-details" viewBox="0 0 512 288" shapeRendering="crispEdges" aria-hidden="true">
+    <g className="telegraph-shore" fill="#ffd085">
+      <path d="M256 120h1v4h-1z M259 120h1v4h-1z M273 118h2v6h-2z M280 118h1v6h-1z M276 109h1v2h-1z" />
+      <path d="M224 133h1v1h-1z M231 132h2v1h-2z M237 129h1v1h-1z M213 135h1v1h-1z" />
+      <path opacity=".56" d="M214 138h2v1h-2z M211 140h2v1h-2z M223 136h1v1h-1z M228 136h3v1h-3z" />
+    </g>
+    <path fill="#e8f2ff" opacity=".55" d="M178 140h10v1h-10z M185 139h6v1h-6z M162 135h7v1h-7z M205 136h5v1h-5z" />
+    <path fill="#ffde90" d="M140 176v-5h1v-2h1v-1h2v-1h6v1h2v1h1v2h1v5h-1v-1h-2v-1h-8v1h-2v1z" />
+    <path fill="#734d39" d="M141 172h1v1h-1z M143 170h1v1h-1z M146 168h1v2h-1z M149 169h1v1h-1z M152 172h1v1h-1z M147 175v-2h1v-2h1v2h-1v2z" />
+    <path fill="#ffaf42" d="M129 183h4v1h-4z M131 185h2v1h-2z" />
+    <path fill="#fff2bf" d="M153 185h2v1h-2z M145 186h2v1h-2z M135 186h2v1h-2z M165 185h11v1h-11z M166 187h1v4h-1z" />
+    <g fill="#815331" opacity=".68">
+      <path d="M76 182l9-3h3l-10 4z M90 178l4-1h2l-5 2z M79 185l7-2h2l-8 3z M90 182l6-2h2l-7 3z" />
+    </g>
+    <g className="telegraph-steam" fill="#fff6db">
+      <path d="M168 181v-3h1v-2h1v-2h-1v-1h-1v-2h1v-2h1v2h-1v1h1v1h1v3h-1v2h-1v3z" />
+      <path d="M173 181v-2h1v-2h-1v-3h1v2h1v3h-1v2z" />
+    </g>
+  </svg>;
 }

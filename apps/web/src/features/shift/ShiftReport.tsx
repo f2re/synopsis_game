@@ -55,7 +55,7 @@ export function ShiftReport({ progress, assisted, entries, reward, onExit, onCon
     <WorkroomBackdrop room="reading" interlude={completed} />
     <section className="shift-report">
       <header className="shift-report__header">
-        <PixelIcon name={completed ? 'trophy' : 'kn01'} size={48} alt="" />
+        <PixelIcon name={completed ? 'trophy' : 'kn01'} size={64} alt="" />
         <div><span>{GAME_MARK} · Дежурная смена КН-01</span>
           <h1 tabIndex={-1} id="shift-debrief-title">{completed ? SHIFT_DEBRIEF.title : 'Смена сдаётся досрочно'}</h1>
         </div>

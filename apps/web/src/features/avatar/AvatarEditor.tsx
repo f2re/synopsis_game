@@ -42,6 +42,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   const [selectedId, setSelectedId] = useState(user.avatar.heldItem !== 'held.none' ? user.avatar.heldItem : user.avatar.top);
   const [direction, setDirection] = useState<AvatarDirection>('down');
   const [showFace, setShowFace] = useState(false);
+  const [compare, setCompare] = useState(false);
   const [rigRevision, setRigRevision] = useState<string>();
   const [notice, setNotice] = useState<Notice>(null);
   const [saving, setSaving] = useState(false);
@@ -69,6 +70,8 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   const visibleEquipment = equipmentOwner === user.id ? equipment : null;
   const busy = saving || selectingBadge;
   const draftNeedsRewards = Boolean(pendingDraft && EQUIPMENT_SLOTS.some(slot => OPTIONS[slot.id].some(item => item.rewardId && item.id === mergeAvatarDraft(pendingDraft, savedAvatar)[slot.id])));
+  const hideHeadwear = section === 'appearance' && showFace && avatar.headwear !== 'headwear.none';
+  const previewAvatar = compare ? savedAvatar : hideHeadwear ? { ...avatar, headwear: 'headwear.none' } : avatar;
   const saveRequired = dirty || !portraitSaved || portraitOutdated;
 
   useEffect(() => {
@@ -88,7 +91,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
     setQuery(''); setEquippedOnly(false);
     setCategory('all'); setSection(initialSection ?? (isSavedAvatarPortrait(user.avatarPortrait) ? 'inventory' : 'appearance'));
     setConfirmExit(false);
-    setSaving(false); setDirection('down'); setShowFace(false);
+    setSaving(false); setDirection('down'); setShowFace(false); setCompare(false);
     const draft = readAvatarDraft(avatarDraftStorage(), user.id);
     setPendingDraft(draft && !sameAvatar(mergeAvatarDraft(draft, user.avatar), user.avatar) ? draft : null);
     setDraftOwner(user.id); setDraftStored(false);
@@ -201,12 +204,39 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
     setSection(next);
   }
 
+  function tryOutfit(next: AvatarProfile) {
+    setAvatar(next);
+    setDirection('down');
+    setShowFace(false);
+    setCompare(false);
+    setSelectedId(next.heldItem !== 'held.none' ? next.heldItem : next.top);
+    setNotice(null);
+    playClick();
+  }
+
+  function suggestLook() {
+    // Only appearance changes. No reward, clothing or tool can be granted here.
+    const next = { ...avatar };
+    for (const slot of ['hair', 'hairColor', 'skinTone'] as const) {
+      const choices = OPTIONS[slot].filter(option => option.id !== avatar[slot]);
+      next[slot] = choices[Math.floor(Math.random() * choices.length)].id;
+    }
+    setAvatar(next);
+    setCompare(false);
+    setShowFace(true);
+    setDirection('down');
+    setNotice(null);
+    playClick();
+  }
+
   function updateOption(slot: keyof AvatarProfile, value: string) {
     const option = OPTIONS[slot].find(item => item.id === value);
     if (option?.rewardId && rewards.data?.catalog.find(reward => reward.id === option.rewardId)?.status !== 'earned') return;
+    setCompare(false);
     setAvatar((current) => ({ ...current, [slot]: value }));
     if (slot === 'skinTone' || slot === 'hairColor' || slot === 'hair') {
       setShowFace(true);
+      setDirection('down');
     } else if (slot === 'backpack' && value !== 'backpack.none') {
       setDirection('up');
     } else if (slot === 'headwear' || slot === 'badge' || slot === 'companion' || slot === 'heldItem') {
@@ -270,7 +300,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
         restored[slot.id] = slot.empty ?? savedAvatar[slot.id]; removed = true;
       }
     }
-    setAvatar(restored); setPendingDraft(null);
+    tryOutfit(restored); setPendingDraft(null);
     setNotice({ kind: 'info', text: removed ? 'Примерка восстановлена. Неполученные награды оставлены в коллекции.' : 'Примерка восстановлена. Сохраните образ, чтобы применить её в профиле.' });
   }
 
@@ -285,7 +315,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
     pending.timer = window.setTimeout(() => pending.abort.abort(), 8_000);
     avatarSave.current = pending;
     if (destination === 'stay') saveFooter.current?.focus();
-    setSaving(true); setNotice(null);
+    setCompare(false); setSaving(true); setNotice(null);
     try {
       const updated = await api.updateAvatar(requestedAvatar, pending.abort.signal);
       if (requestId !== avatarRequest.current || accountId.current !== owner) return;
@@ -295,10 +325,11 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
       }
       clearAvatarDraft(avatarDraftStorage(), owner);
       setAvatar({ ...updated.avatar }); setSavedAvatar({ ...updated.avatar });
+      setShowFace(false);
       setSavedPortrait(updated.avatarPortrait);
       onSaved(updated);
       if (destination === 'stay') void loadEquipment();
-      setNotice({ kind: 'success', text: 'Портрет, одежда и цвета сохранены. Этот портрет виден на станции и появится в новых сменах и блицах.' });
+      setNotice({ kind: 'success', text: 'Новый портрет виден на станции и появится в новых сменах и блицах.' });
       completeDestination(destination);
     } catch (reason) {
       if (requestId !== avatarRequest.current || accountId.current !== owner) return;
@@ -328,7 +359,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
           <div className="inventory-header-actions">{onOpenRewards && <button type="button" className="inventory-button inventory-rewards-link" disabled={busy} onClick={() => requestLeave('rewards')}>Награды {rewards.data && <span>{rewards.data.earnedCount} / {rewards.data.total}</span>}</button>}<button type="button" className="inventory-button" disabled={busy} onClick={() => requestLeave('back')}>← {backLabel}</button></div>
         </header>
 
-        {onContinueToLevel && <p className="inventory-entry-context">Выберите готовый комплект или настройте внешность. Сохраните образ и продолжайте к уровню. Уже начатый уровень сохранит прежний портрет.</p>}
+        {onContinueToLevel && <p className="inventory-entry-context">В начатом уровне останется прежний портрет. В новом появится ваш образ.</p>}
 
         {pendingDraft && <section className="inventory-draft-recovery" aria-labelledby="inventory-draft-title">
           <div><h2 id="inventory-draft-title">Осталась незавершённая примерка</h2><p>Она сохранена в этой вкладке. Восстановите её или оставьте образ из профиля.</p>
@@ -343,19 +374,24 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
 
         <fieldset className="inventory-workspace" disabled={busy || Boolean(pendingDraft)} aria-label="Настройка персонажа">
           <aside className="inventory-observer" aria-label="Ваш персонаж">
-            <div className="inventory-observer__heading"><span className="inventory-eyebrow">Дежурный синоптик</span><strong>{user.displayName}</strong></div>
             <section className="inventory-fitting" aria-labelledby="inventory-fitting-title">
-              <h2 id="inventory-fitting-title" className="inventory-fitting__label">Примерочная</h2>
+              <div className="inventory-fitting__tools">
+                <h2 id="inventory-fitting-title" className="inventory-fitting__label">Примерочная</h2>
+                <button type="button" className="inventory-button inventory-compare" disabled={!dirty}
+                  aria-pressed={compare} onClick={() => { setCompare(!compare); playClick(); }}>
+                  {compare ? 'Вернуть примерку' : 'Сравнить с профилем'}
+                </button>
+              </div>
               <div className="inventory-fitting__stage" tabIndex={0} role="group" aria-label="Примерка одежды. Стрелки влево и вправо — поворот."
                 onKeyDown={handlePreviewKeys} data-outfit-state={dirty ? 'draft' : 'saved'}>
-                <AvatarPreview avatar={section === 'appearance' && showFace ? { ...avatar, headwear: 'headwear.none' } : avatar} direction={direction} onRigLoaded={setRigRevision} />
-                <span className="inventory-fitting__state" role="status">{dirty ? 'Несохранённая примерка' : 'Сохранённый образ'}</span>
+                <AvatarPreview avatar={previewAvatar} direction={direction} onRigLoaded={setRigRevision} />
+                <span className="inventory-fitting__state" role="status">{compare ? 'Образ в профиле' : hideHeadwear ? 'Головной убор скрыт только здесь' : dirty ? 'Примерка' : 'Сохранённый образ'}</span>
               </div>
             </section>
             <div className="inventory-preview-controls" onKeyDown={handlePreviewKeys}>
               <div className="inventory-directions" aria-label="Ракурс персонажа">{DIRECTIONS.map((value) => <button type="button" key={value} className="inventory-segment" aria-pressed={direction === value} onClick={() => setDirection(value)}>{DIRECTION_LABELS[value]}</button>)}</div>
             </div>
-            <p className="inventory-preview-hint">В фокусе примерочной: ← → поворот</p>
+            <p className="inventory-preview-hint">Поворот персонажа  ←  →</p>
           </aside>
 
           <section className="inventory-main">
@@ -378,16 +414,18 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
               </>}
             </div>
             <div role="tabpanel" id="appearance-panel" aria-labelledby="appearance-tab" hidden={section !== 'appearance'}>
-              {section === 'appearance' && <AvatarAppearance avatar={avatar} onSelect={updateOption} showFace={showFace} onShowFace={() => setShowFace((current) => !current)} />}
+              {section === 'appearance' && <AvatarAppearance avatar={avatar} onSelect={updateOption} showFace={showFace} onShowFace={() => { setCompare(false); setShowFace((current) => !current); }} onSuggest={suggestLook} />}
             </div>
-            {section !== 'badges' && <section className="inventory-presets" aria-labelledby="inventory-presets-title"><h2 id="inventory-presets-title">Готовые комплекты</h2><div>{STYLE_PRESETS.map((preset) => <button key={preset.id} type="button" className="inventory-preset" onClick={() => { setAvatar((current) => ({ ...current, ...preset.avatar })); setNotice({ kind: 'info', text: `Примеряем комплект «${preset.name}». Сохраните его, чтобы оставить в профиле.` }); playClick(); }}><img src={preset.image} alt="" width={40} height={40} /><span>{preset.name}</span></button>)}</div></section>}
+            {section !== 'badges' && <section className="inventory-presets" aria-labelledby="inventory-presets-title"><h2 id="inventory-presets-title">Готовые комплекты</h2><div>{STYLE_PRESETS.map((preset) => <button key={preset.id} type="button" className="inventory-preset"
+                  aria-pressed={sameAvatar(avatar, { ...avatar, ...preset.avatar })}
+                  onClick={() => tryOutfit({ ...avatar, ...preset.avatar })}><img src={preset.image} alt="" width={40} height={40} /><span>{preset.name}</span></button>)}</div></section>}
           </section>
         </fieldset>
 
         <footer ref={saveFooter} className="inventory-footer" tabIndex={-1} aria-label="Сохранение персонажа">
           <div className="inventory-save-state"><strong>{saving ? 'Сохраняем…' : notice?.kind === 'error' ? 'Сохранение не подтверждено' : dirty ? 'Есть несохранённые изменения' : portraitOutdated ? 'Доступен обновлённый портрет' : portraitSaved ? 'Персонаж сохранён' : 'Портрет ещё не сохранён'}</strong>{notice ? <p className={`inventory-notice inventory-notice--${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p> : dirty && <span>{draftStored ? 'Сохраните образ, чтобы обновить портрет в профиле.' : 'Сохраните персонажа перед уходом: браузер не сохранил черновик.'}</span>}</div>
           <div className="inventory-footer__actions">
-            <button type="button" className="inventory-button" disabled={!dirty || busy || Boolean(pendingDraft)} onClick={() => { setAvatar({ ...savedAvatar }); setNotice({ kind: 'info', text: 'Возвращён сохранённый образ.' }); }}>Отменить изменения</button>
+            <button type="button" className="inventory-button" disabled={!dirty || busy || Boolean(pendingDraft)} onClick={() => { tryOutfit({ ...savedAvatar }); setNotice({ kind: 'info', text: 'Возвращён сохранённый образ.' }); }}>Отменить изменения</button>
             <button type="button" className={`inventory-button${onContinueToLevel ? '' : ' inventory-button--primary'}`} disabled={!saveRequired || busy || Boolean(pendingDraft)} onClick={() => void save()}>{saving ? 'Сохранение…' : !dirty && portraitOutdated ? 'Обновить портрет' : 'Сохранить персонажа'}</button>
             {onContinueToLevel && <button type="button" className="inventory-button inventory-button--primary inventory-continue" disabled={busy || Boolean(pendingDraft)} onClick={() => void save('level')}>{saving ? 'Сохранение…' : saveRequired ? 'Сохранить и продолжить' : continueLabel}</button>}
           </div>

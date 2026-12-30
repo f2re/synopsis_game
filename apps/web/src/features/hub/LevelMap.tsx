@@ -1,213 +1,223 @@
-import { useState } from 'react';
-import { PixelCard } from '../ui';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { api, type CourseStage, type CourseReview, type CourseSession, type ShiftTask, type SessionUser } from '../../api';
+import { SavedAvatarPortrait } from '../avatar/SavedAvatarPortrait';
+import { levelOneNumber, newStudyRequestId } from '../levelOne/levelOneModel';
+import { WorkroomBackdrop, taskWorkroom } from '../shift/WorkroomBackdrop';
+import './course.css';
 
-interface Milestone {
-  id: string;
-  code: string;
-  title: string;
-  desc: string;
-  status: 'completed' | 'active' | 'locked';
-  score?: number;
-  maxScore?: number;
+const emblems = ['post', 'thermometer', 'barometer', 'wind', 'lamp', 'certificate'];
+const rooms = ['Срок и индекс станции', 'Температура и точка росы', 'Давление и тенденция', 'Направление, скорость, облачность', 'Сводка со станции 26063', 'Итоговая тренировка'];
+
+function Badge({ stage }: { stage: CourseStage }) {
+  return <img width="48" height="48" alt="" src={'/assets/course-r10/' + emblems[stage.number - 1] + '.png'} />;
 }
 
-const LEVEL1_MILESTONES: Milestone[] = [
-  {
-    id: 'm1_sec0',
-    code: 'Раздел 0',
-    title: 'Опознавательные группы',
-    desc: 'AAXX (наземная станция), YYGGiw (срок наблюдения и ветер), IIiii (индекс 26063).',
-    status: 'completed',
-    score: 100,
-    maxScore: 100,
-  },
-  {
-    id: 'm2_wind',
-    code: 'Nddff',
-    title: 'Облачность и ветер',
-    desc: 'Баллы облачности (0–8), направление ветра в десятках градусов и скорость в м/с.',
-    status: 'completed',
-    score: 95,
-    maxScore: 100,
-  },
-  {
-    id: 'm3_temp',
-    code: '1snTTT',
-    title: 'Температура воздуха',
-    desc: 'Знак температуры sn (0 — плюс, 1 — минус) и десятые доли градуса Цельсия.',
-    status: 'active',
-    score: 0,
-    maxScore: 100,
-  },
-  {
-    id: 'm4_dew',
-    code: '2snTdTdTd',
-    title: 'Точка росы',
-    desc: 'Знак и температура точки росы, оценка дефицита насыщения водяного пара.',
-    status: 'locked',
-  },
-  {
-    id: 'm5_press_st',
-    code: '3PoPoPoPo',
-    title: 'Давление на станции',
-    desc: 'Атмосферное давление на уровне барометрической чаши в десятых долях гПа.',
-    status: 'locked',
-  },
-  {
-    id: 'm6_press_sea',
-    code: '4PPPP',
-    title: 'Давление на уровне моря',
-    desc: 'Барометрическое давление, приведенное к уровню моря по гипсометрической формуле.',
-    status: 'locked',
-  },
-  {
-    id: 'm7_tendency',
-    code: '5appp',
-    title: 'Барическая тенденция',
-    desc: 'Характеристика барической кривой за 3 часа (a) и величина изменения (ppp).',
-    status: 'locked',
-  },
-  {
-    id: 'm8_exam',
-    code: 'ЗАЧЁТ',
-    title: 'Итоговая контрольная смена',
-    desc: 'Комплексный приём и полный разбор телеграммы КН-01 в строгом режиме времени.',
-    status: 'locked',
-  },
-];
-
-interface LevelMapProps {
-  onClose: () => void;
-  onSelectMilestone?: (id: string) => void;
+function Explanation({ row }: { row: CourseReview }) {
+  return <div className="course-explanation">
+    <p>Ваш ответ <strong>{row.selected}</strong></p>
+    {!row.correct && <p>Верный ответ <strong>{row.expected}</strong></p>}
+    <p>{row.explanation}</p>
+    {row.sources.map(s => <small key={s.sourceId + s.locator}>КН-01 · {s.locator ?? s.sourceId}</small>)}
+  </div>;
 }
 
-export function LevelMap({ onClose, onSelectMilestone }: LevelMapProps) {
-  const [selectedId, setSelectedId] = useState<string>('m3_temp');
+function Question({ task, final, pending, onAnswer }: {
+  task: ShiftTask; final: boolean; pending: boolean; onAnswer: (value: unknown) => void;
+}) {
+  const { steps = [], stations = [], options = [], observations = [], encoded, group } = task.payload ?? {};
+  const { kind, unit } = task.response;
+  const [text, setText] = useState('');
+  const [order, setOrder] = useState(steps);
+  const [pick, setPick] = useState<string | number | null>(null);
+  const numeric = levelOneNumber(text);
+  const valid = kind === 'numeric' ? numeric !== null
+    : kind === 'sequence' ? order.length > 0 : pick !== null;
 
-  const activeMilestone = LEVEL1_MILESTONES.find((m) => m.status === 'active') || LEVEL1_MILESTONES[0];
+  function move(from: number, delta: number) {
+    const next = [...order];
+    next.splice(from + delta, 0, ...next.splice(from, 1));
+    setOrder(next);
+  }
 
-  return (
-    <main className="app-shell level-map-screen" aria-labelledby="map-title">
-      <div style={{ maxWidth: 740, margin: '32px auto' }}>
-        <PixelCard variant="dialog" cornerBrackets>
-          <div style={{ padding: '24px 28px' }}>
-            {/* Шапка карты */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              borderBottom: '1px solid var(--ui-border-subtle)',
-              paddingBottom: 14,
-              marginBottom: 20
-            }}>
-              <div>
-                <span style={{ fontSize: 11, color: 'var(--color-primary-cyan)', fontFamily: 'var(--font-pixel-ui)' }}>
-                  КАРТА УРОВНЯ 1 · СТАНЦИЯ 26063
-                </span>
-                <h1 id="map-title" style={{ margin: '4px 0 0', fontSize: 18, fontFamily: 'var(--font-pixel-display)' }}>
-                  Курс приземных синоптических наблюдений (КН-01)
-                </h1>
-              </div>
-              <button
-                type="button"
-                className="pixel-btn-secondary"
-                onClick={onClose}
-                style={{ padding: '6px 12px', fontSize: 12 }}
-              >
-                На станцию
+  return <form className="course-question" data-instance={task.instanceId} onSubmit={e => {
+    e.preventDefault();
+    if (pending || !valid) return;
+    onAnswer(kind === 'numeric' ? { value: numeric } : kind === 'sequence' ? { order: order.map(step => step.id) }
+      : kind === 'choice' ? { choiceIndex: pick } : { stationId: pick });
+  }}>
+    {encoded && task.definitionId !== 'tmpl_c1_station_26063' && <div className="course-tape"><span>{group}</span><b>{encoded}</b></div>}
+    <h2 id="course-question">{task.question.replace(/:$/, '')}</h2>
+    <fieldset disabled={pending} aria-labelledby="course-question">
+      {kind === 'numeric' && <label className="course-number">
+        <input aria-label="Числовой ответ" inputMode="decimal" maxLength={18} autoComplete="off" value={text}
+          placeholder="Число" onChange={e => setText(e.target.value)} />
+        {unit && <span>{unit}</span>}
+      </label>}
+      {kind === 'numeric' && !valid && text && <span role="status">Введите одно число. Дробную часть отделите запятой или точкой.</span>}
+      {kind === 'choice' && options.map(o => <label className="course-option" key={o.id}>
+        <input type="radio" name="choice" checked={pick === o.id} onChange={() => setPick(o.id)} />
+        {o.label}
+      </label>)}
+      {kind === 'findError' && stations.map(s => <label key={s.id} className="course-option">
+        <input type="radio" name="station" checked={pick === s.id} onChange={() => setPick(s.id)} />
+        <span>{s.name}</span>
+        {observations.filter(o => o.stationId === s.id).map(o =>
+          <strong key={o.field}>{o.field} {o.numericValue?.toLocaleString('ru-RU')} °C</strong>)}
+      </label>)}
+      {kind === 'sequence' && order.map((step, i) => <div key={step.id} className="course-order" data-step={step.id}>
+        <span>{i + 1}. {step.label}</span>
+        <button type="button" disabled={!i} aria-label={'Поднять ' + step.label} onClick={() => move(i, -1)}>↑</button>
+        <button type="button" disabled={i === steps.length - 1} aria-label={'Опустить ' + step.label} onClick={() => move(i, 1)}>↓</button>
+      </div>)}
+    </fieldset>
+    <button className="course-action" type="submit" disabled={!valid || pending}>{final ? 'Сдать ответ' : 'Проверить ответ'}</button>
+  </form>;
+}
+
+export function LevelMap({ onExit, user }: { onExit: () => void; user: SessionUser }) {
+  const [stages, setStages] = useState<CourseStage[]>([]);
+  const [run, setRun] = useState<CourseSession | null>(null);
+  const [feedback, setFeedback] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [fault, setFault] = useState('');
+  const request = useRef<AbortController | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const stage = stages.find(s => s.id === run?.stageId);
+  const done = stages.filter(s => s.done).length;
+  const last = run?.review.at(-1);
+  const score = run?.review.filter(r => r.correct).length ?? 0;
+  const mode = !run ? 'map' : feedback ? 'feedback' : run.task ? 'question' : 'summary';
+
+  async function transact(action: (signal: AbortSignal) => Promise<void>) {
+    if (request.current) return;
+    const ctrl = request.current = new AbortController();
+    setFault('');
+    setPending(true);
+    try { await action(ctrl.signal); }
+    catch (error) {
+      if (!ctrl.signal.aborted) setFault(error instanceof Error ? error.message : 'Не удалось загрузить курс.');
+    } finally {
+      if (request.current === ctrl) {
+        setPending(false);
+        request.current = null;
+      }
+    }
+  }
+
+  function showMap() {
+    void transact(async signal => {
+      const next = await api.course(signal);
+      if (signal.aborted) return;
+      setStages(next);
+      setRun(null);
+      setFeedback(false);
+    });
+  }
+  useEffect(() => {
+    showMap();
+    return () => { request.current?.abort(); request.current = null; };
+  }, []);
+
+  useLayoutEffect(() => {
+    panel.current?.querySelector('h1')?.focus({ preventScroll: true });
+    panel.current?.closest('.app-page-viewport')?.scrollTo(0, 0);
+  }, [mode, run?.answered, stages]);
+
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || e.defaultPrevented || pending) return;
+      e.preventDefault();
+      if (run) showMap();
+      else onExit();
+    }
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [run, pending, onExit]);
+
+  function open(item: CourseStage, review = false) {
+    void transact(async signal => {
+      const next = review && item.lastId ? await api.courseRun(item.lastId, signal)
+        : item.activeId ? await api.courseRun(item.activeId, signal)
+        : await api.startCourse(item.id, newStudyRequestId(), signal);
+      if (!signal.aborted) { setFeedback(false); setRun(next); }
+    });
+  }
+
+  function answer(value: unknown) {
+    if (!run?.task || !stage) return;
+    const id = run.task.instanceId;
+    void transact(async signal => {
+      const next = await api.courseAnswer(run.id, id, value, signal);
+      if (!signal.aborted) { setRun(next); setFeedback(!stage.minimum); }
+    });
+  }
+
+  return <main className="workroom-screen course-screen" data-course={mode}>
+    <WorkroomBackdrop room={mode === 'map' ? 'reading' : taskWorkroom(run?.task?.response.kind)} interlude={mode !== 'question'} />
+    <section className="course-panel" ref={panel} aria-busy={pending}>
+      <header className="course-top">
+        {stage ? <Badge stage={stage} /> : <SavedAvatarPortrait portrait={user.avatarPortrait} size={40} />}
+        <div>
+          <small>{stage && run ? (stage.minimum ? 'Итоговая тренировка' : 'Смена 0' + stage.number)
+            + ' · ' + (mode === 'question' ? run.answered + 1 : run.answered) + ' из ' + run.total : 'Станция 26063  /  ' + user.displayName}</small>
+          <h1 tabIndex={-1}>{stage?.title ?? 'Карта курса КН-01'}</h1>
+        </div>
+        <button type="button" disabled={pending && !!run} onClick={run ? showMap : onExit}>{run ? 'К карте' : 'На станцию'}</button>
+      </header>
+      {fault && <div role="alert">{fault} <button onClick={showMap}>Обновить карту</button></div>}
+      {!run && !!stages.length && <>
+        <div className="course-intro">
+          <span>{done === stages.length ? 'Курс пройден. Можно повторить любую смену.' : done ? 'Выберите открытую смену' : 'Начните со смены «Позывные эфира»'}</span>
+          <span>Пройдено {done} из {stages.length}</span>
+        </div>
+        <div className="course-grid">
+          {stages.map(s => {
+            const locked = !!s.missing.length;
+            const first = stages.find(x => x.id === s.missing[0])!;
+            const status = locked ? (s.missing.length > 1 ? 'Откроется через ' + s.missing.length + (s.missing.length === 5 ? ' смен' : ' смены') : 'После «' + first.title + '»')
+              : s.answered !== null ? 'Продолжить · ' + s.answered + ' из ' + s.total
+              : s.done ? 'Повторить · рекорд ' + s.best + '/' + s.total
+              : s.minimum ? 'Пройти · нужно ' + s.minimum + ' из ' + s.total : 'Начать · ' + s.total + (s.total === 4 ? ' задания' : ' заданий');
+            return <article key={s.id} data-stage={s.id} data-done={s.done}>
+              <button type="button" className="course-ticket" disabled={pending || locked} onClick={() => open(s)}>
+                <Badge stage={s} />
+                <span><small>{s.minimum ? 'Финал' : 'Смена 0' + s.number}</small><strong>{s.title}</strong></span>
+                <span>{rooms[s.number - 1]}</span>
+                <b>{status}</b>
               </button>
-            </div>
-
-            {/* Сетка этапов */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 20 }}>
-              {LEVEL1_MILESTONES.map((m) => {
-                const isActive = m.status === 'active';
-                const isCompleted = m.status === 'completed';
-                const isLocked = m.status === 'locked';
-
-                return (
-                  <div
-                    key={m.id}
-                    role="button"
-                    tabIndex={isLocked ? -1 : 0}
-                    onClick={() => { if (!isLocked && onSelectMilestone) onSelectMilestone(m.id); }}
-                    style={{
-                      background: isActive ? 'rgba(78, 205, 196, 0.12)' : isCompleted ? 'rgba(46, 204, 113, 0.08)' : 'rgba(0, 0, 0, 0.25)',
-                      border: isActive ? '2px solid var(--color-primary-cyan)' : isCompleted ? '1px solid var(--color-success, #2ecc71)' : '1px solid var(--ui-border-subtle)',
-                      borderRadius: 4,
-                      padding: '12px 14px',
-                      opacity: isLocked ? 0.6 : 1,
-                      cursor: isLocked ? 'not-allowed' : 'pointer',
-                      position: 'relative'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <span style={{
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        fontWeight: 'bold',
-                        color: isActive ? 'var(--color-primary-cyan)' : isCompleted ? 'var(--color-success, #2ecc71)' : 'var(--ui-text-muted)'
-                      }}>
-                        {m.code}
-                      </span>
-                      <span style={{ fontSize: 11, color: isCompleted ? 'var(--color-success, #2ecc71)' : isActive ? 'var(--color-accent-amber)' : 'var(--ui-text-muted)' }}>
-                        {isCompleted ? '✔ Сдано (100%)' : isActive ? '▶ Текущая цель' : '🔒 Закрыто'}
-                      </span>
-                    </div>
-
-                    <div style={{ fontSize: 13, fontWeight: 'bold', color: 'var(--ui-text-primary)', marginBottom: 4 }}>
-                      {m.title}
-                    </div>
-
-                    {/* Полная табличка только у активной текущей цели */}
-                    {isActive ? (
-                      <div style={{
-                        marginTop: 8,
-                        paddingTop: 8,
-                        borderTop: '1px dashed var(--color-primary-cyan)',
-                        fontSize: 11,
-                        color: 'var(--ui-text-secondary)',
-                        lineHeight: 1.45
-                      }}>
-                        <p style={{ margin: '0 0 6px' }}>{m.desc}</p>
-                        <div style={{
-                          background: 'rgba(78, 205, 196, 0.15)',
-                          color: 'var(--color-primary-cyan)',
-                          padding: '4px 8px',
-                          borderRadius: 2,
-                          fontWeight: 'bold',
-                          textAlign: 'center',
-                          fontSize: 10
-                        }}>
-                          НАЖМИТЕ ДЛЯ ПЕРЕХОДА К ДЕЖУРСТВУ
-                        </div>
-                      </div>
-                    ) : (
-                      <div style={{ fontSize: 10, color: 'var(--ui-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {isLocked ? 'Требуется завершить предыдущий этап' : m.desc}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Подвал с текущей статистикой */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingTop: 14,
-              borderTop: '1px solid var(--ui-border-subtle)',
-              fontSize: 12,
-              color: 'var(--ui-text-muted)'
-            }}>
-              <span>Пройдено этапов: 2 из 8</span>
-              <span>Текущий ранг: Младший наблюдатель станции</span>
-            </div>
-          </div>
-        </PixelCard>
-      </div>
-    </main>
-  );
+              {s.lastId && <button type="button" className="course-log" disabled={pending}
+                onClick={() => open(s, true)} aria-label={'Разбор · ' + s.title}>Разбор</button>}
+            </article>;
+          })}
+        </div>
+        <p className="course-caption">После каждой смены откроется разбор. Принятые ответы сохраняются в профиле.</p>
+      </>}
+      {!run && !stages.length && pending && <p role="status">Открываем журнал…</p>}
+      {run && stage && <div className="course-sheet">
+        <div className="course-ruler" aria-hidden="true">
+          {Array.from({ length: stage.total }, (_, i) => <i key={i} data-mark={i >= run.answered ? 'empty'
+            : !run.review.length ? 'sealed' : run.review[i].correct ? 'right' : 'wrong'} />)}
+        </div>
+        {mode === 'question' && run.task && <>
+          {!!stage.minimum && <p>Для зачёта нужно {stage.minimum} из {stage.total}. Ответы проверим в конце.</p>}
+          <Question key={run.task.instanceId} task={run.task} final={!!stage.minimum} pending={pending} onAnswer={answer} />
+        </>}
+        {feedback && last && <>
+          <h2>{last.correct ? 'Верно' : 'Разберём ошибку'}</h2>
+          <p>{last.question}</p>
+          <Explanation row={last} />
+          <button type="button" className="course-action" onClick={() => setFeedback(false)}>{run.task ? 'Дальше' : 'К итогам'}</button>
+        </>}
+        {mode === 'summary' && <div className="course-summary">
+          <h2>{!stage.minimum ? 'Смена завершена' : run.passed ? 'Курс пройден' : 'Попробуйте ещё раз'}</h2>
+          <p>Верно {score} из {run.total}. {stage.minimum ? 'Порог тренировки — ' + stage.minimum + '. Без выдачи квалификации.' : 'Выберите строку для разбора.'}</p>
+          <button type="button" disabled={pending} className="course-action" onClick={showMap}>Карта курса</button>
+          {run.review.map((row, i) => <details key={i}>
+            <summary><b>{i + 1}. {row.correct ? 'Верно' : 'Ошибка'}</b> · {row.question}</summary>
+            <Explanation row={row} />
+          </details>)}
+        </div>}
+      </div>}
+    </section>
+  </main>;
 }

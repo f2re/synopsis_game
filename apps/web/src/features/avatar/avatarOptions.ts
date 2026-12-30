@@ -130,4 +130,8 @@ export const STYLE_PRESETS: StylePreset[] = [
     id: 'preset.rest', name: 'После смены', image: wardrobeIcon('top.sweater'),
     avatar: { headwear: 'headwear.beanie', top: 'top.sweater', bottom: 'bottom.jeans', footwear: 'footwear.sneakers', backpack: 'backpack.city', heldItem: 'held.none', badge: 'badge.none', companion: 'companion.none' },
   },
+  {
+    id: 'preset.archive', name: 'В архиве', image: wardrobeIcon('top.shirt'),
+    avatar: { headwear: 'headwear.none', top: 'top.shirt', bottom: 'bottom.dark-trousers', footwear: 'footwear.shoes', backpack: 'backpack.none', heldItem: 'held.map-folder', badge: 'badge.none', companion: 'companion.none' },
+  },
 ];

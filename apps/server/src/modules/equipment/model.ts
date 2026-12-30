@@ -85,6 +85,7 @@ export interface TrainingShift {
 }
 
 export interface TrainingState {
+  courseRuns?: Record<string, import('../shift/course.js').CourseRun>;
   version: 1;
   users: Record<string, EquipmentUser>;
   shifts: Record<string, TrainingShift>;

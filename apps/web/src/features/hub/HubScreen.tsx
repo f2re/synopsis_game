@@ -24,6 +24,7 @@ interface HubScreenProps {
   onOpenReport: (id: string) => void;
   onStartShift: () => void;
   onStartBlitz: () => void;
+  onOpenCourse: () => void;
   onStartLevelOne: () => void;
   onOpenAvatar: () => void;
   onOpenRewards?: () => void;
@@ -50,7 +51,7 @@ const facilities: Record<string, { title: string; icon: string; description: str
   hall: { title: 'Турнирный зал', icon: 'trophy', description: 'Дуэли, турниры и рейтинговые матчи пока не доступны в этой версии.' },
 };
 
-export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
+export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenCourse, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
   const requestedRenderer = resolveHubRendererMode();
   const rendererMode = useMemo(() => requestedRenderer === 'three2d' && supportsWebGL2() ? 'three2d' : 'legacy2d', [requestedRenderer]);
   const SelectedWorldCanvas = rendererMode === 'three2d' ? ExperimentalWorldCanvas : WorldCanvas;
@@ -265,7 +266,7 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
       {(activeModal === 'route' || selectedFacility === 'codepost') && <StationActivities
         atPost={selectedFacility === 'codepost'} shortcut={shortcut} overview={view} signedIn={Boolean(user)}
         sessionPending={sessionPending} onClose={() => { setActiveModal(null); setSelectedFacility(null); }}
-        onShift={() => closeThen(onStartShift)}
+        onCourse={() => closeThen(onOpenCourse)} onShift={() => closeThen(onStartShift)}
         onBlitz={() => closeThen(onStartBlitz)} onLibrary={() => closeThen(onOpenLibrary)}
         onArchive={() => openScene('archive')} />}
 

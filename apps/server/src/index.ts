@@ -10,6 +10,7 @@ import {
   type CreateUserInput,
 } from './modules/identity/identityService.js';
 import type { UserStatus } from './modules/identity/model.js';
+import { CourseService } from './modules/shift/course.js';
 import { ShiftError, ShiftService } from './modules/shift/shiftService.js';
 import { requireLevelOnePlayer } from './modules/shift/levelOneAccess.js';
 import { EquipmentService } from './modules/equipment/equipmentService.js';
@@ -47,6 +48,8 @@ const version = process.env.SYNOPSIS_VERSION ?? (() => {
 const equipment = new EquipmentService({ storePath: EQUIPMENT_STORE });
 const shifts = new ShiftService({ contentRoot: CONTENT_ROOT, attemptLogPath: ATTEMPT_LOG_PATH, equipment, avatarAssetsRoot: AVATAR_ASSETS_ROOT });
 await shifts.init();
+const course = new CourseService(equipment.store);
+await course.init(CONTENT_ROOT);
 // Load earning evidence before migrating old avatar choices.
 const identity = new IdentityService({ storePath: STORE_PATH, securityProfile: SECURITY_PROFILE, avatarAssetsRoot: AVATAR_ASSETS_ROOT,
   ownsReward: (userId, rewardId) => equipment.ownsReward(userId, rewardId) });
@@ -202,6 +205,23 @@ const server = createServer(async (request, response) => {
       const user = identity.me(bearer(request));
       const body = await readJson(request);
       sendJson(response, 200, await equipment.setLoadout(user.id, body.badgeId, user.avatar));
+      return;
+    }
+
+    if (request.method === 'GET' && path === '/api/course') {
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
+      sendJson(response, 200, course.map(user.id));
+      return;
+    }
+    const courseMatch = path.match(/^\/api\/course\/([a-z0-9_-]+)(?:\/(start|answer))?$/);
+    if (courseMatch && (request.method === 'GET' && !courseMatch[2] || request.method === 'POST' && courseMatch[2])) {
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
+      const [, id, action] = courseMatch;
+      const body = action ? await readJson(request) : {};
+      const result = action === 'start' ? await course.start(user.id, id, body.requestId)
+        : action === 'answer' ? await course.answer(user.id, id, body.instanceId, body.answer)
+        : course.get(user.id, id);
+      sendJson(response, 200, result);
       return;
     }
 
