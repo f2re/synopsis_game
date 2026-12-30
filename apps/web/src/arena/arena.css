@@ -86,14 +86,21 @@
   border-top: 3px solid #6b9acc;
 }
 .ap-tournament .ap-play { inset: 28% 15% 14.5%; }
-.ap-tournament .ap-play::after {
-  content: '';
+.ap-ladder {
   position: absolute;
-  inset: 27% -21.5% 19% 100%;
-  background: url('/ui/icons/icon_trophy_gold.png') center / 72% auto no-repeat, radial-gradient(#795324,#132548 65%);
+  inset: 44% .4% 26% 85%;
+  display: grid;
+  justify-items: center;
+  align-content: space-evenly;
+  font-size: clamp(13px, min(1.12vw, 1.9dvh), 24px);
+  background: linear-gradient(#142c51, #06142d);
   border: 3px solid #dfb565;
   box-shadow: var(--pixel-bevel-out);
 }
+.ap-ladder img { width: min(3vw, 5dvh); }
+.ap-ladder div { display: grid; width: 100%; color: #b7cde1; }
+.ap-ladder [aria-current] { color: #ffe29b; background: #78482780; }
+.ap-ladder b { color: white; }
 .ap-question { color: #ffdf8d; font-size: 1.24em; padding: .38em; }
 .ap-brief, .ap-board {
   position: relative;
@@ -177,7 +184,7 @@
   .ap-stage .ap-score, .ap-stage .ap-play { position: relative; inset: auto; padding: 0; }
   .ap-stage .ap-play { flex: 1; }
   .ap-stage .ap-score { grid-template-columns: 1fr 24% 1fr; }
-  .ap-match-note, .ap-play::before, .ap-play::after { display: none; }
+  .ap-ladder, .ap-match-note, .ap-play::before, .ap-play::after { display: none; }
   .ap-team { font-size: 1em; }
   .ap-team strong, .ap-clock strong { font-size: 1.35em; }
   .ap-brief { padding: 20px; }
@@ -203,4 +210,20 @@
   .ap-actions, .ap-question { padding: 4px; }
   .ap-board { gap: 5px; padding: 5px; }
   .ap-board button { padding: 2px; min-height: 64px; }
+}
+
+/* Keep the clock, six observations and the submit button together on short phones. */
+@media (orientation: landscape) and (max-height: 420px) {
+  .ap-stage { font-size: 14px; }
+  .ap-stage::before, .ap-avatar, .ap-brief img { display: none; }
+  .ap-team { flex-direction: row; padding: 2px 6px; }
+  .ap-team > div { width: auto; }
+  .ap-stage .ap-score { grid-template-columns: 1fr 26% 1fr; }
+  .ap-clock, .ap-question, .ap-actions, .ap-board { padding: 3px; }
+  .ap-track i { height: 6px; }
+  .ap-brief { display: grid; grid-template-columns: 1fr; padding: 8px; }
+  .ap-board { grid-template-columns: repeat(3, minmax(0,1fr)); grid-template-rows: repeat(2, 1fr); gap: 5px; }
+  .ap-board button { padding: 2px; min-height: 64px; font-size: 14px; }
+  .ap-actions { grid-template-columns: 20% 1fr 27%; gap: 4px; }
+  .ap-actions div { grid-area: auto; }
 }

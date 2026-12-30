@@ -31,16 +31,33 @@ module.exports = async ({ base, browser, fixture, waitForCampus, report, capture
     for (const [label, mode] of [['Дуэль', 'duel'], ['Турнир', 'tournament']]) {
       await dock(label).press('Enter');
       await page.waitForURL(base + '/' + mode);
+      await page.setViewportSize({ width: 568, height: 320 });
       await page.locator('.ap-main:enabled').click();
       const first = page.locator('.ap-board button').first();
       await first.waitFor();
+      const checkRound = async () => {
+        await page.locator('.ap-board button:enabled').first().waitFor();
+        for (const selector of ['.ap-clock', '.ap-question', '.ap-board', '.ap-main']) {
+          const box = await page.locator(selector).boundingBox();
+          assert.ok(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height + 1,
+            mode + ' ' + selector + ' outside the viewport: ' + JSON.stringify(box));
+        }
+      };
+      await checkRound();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Продолжить раунд' }).click();
       await shot(mode);
       await first.press('Space');
       await page.locator('.ap-main').press('Enter');
       await page.locator('.ap-correct').waitFor();
       await page.reload();
       await page.locator('.ap-correct').waitFor();
+      await page.setViewportSize({ width: 640, height: 360 });
+      await page.getByRole('button', { name: 'Следующий раунд' }).click();
+      await checkRound();
       await page.getByRole('button', { name: 'На станцию', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'На станцию', exact: true }).click();
+      await page.setViewportSize({ width: 1366, height: 768 });
       await waitForCampus(page);
     }
     await dock('Инвентарь').click();
