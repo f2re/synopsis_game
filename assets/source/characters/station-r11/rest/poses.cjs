@@ -80,7 +80,7 @@ function drawPose(name, costume, action, beat) {
   switch (name) {
     case 'observer': {
       if (front) {
-        eye(13, 6, 'tsssst', 'skskss', 'ssstss', 'tssssu', '.ttst');
+        stamp(12, 6, 'utsssstu', 'tsksskst', 'utsssstu', '.tsttst ', '..tttu. ');
       } else {
         eye(14, 7, turn ? 'skss' : sky ? 'sssks' : down ? 'sstts' : 'ssks', down ? 'tsukp' : 'tsssp');
         eye(17, 9, 'tu');
@@ -95,6 +95,19 @@ function drawPose(name, costume, action, beat) {
       const shift = arm === 3 || arm === 4 ? 1 : 0;
       shoulder(16 + shift, 16 + drop, '..kkkkk', '.ufpppk', '.upppfk', '.ufffsk', '.uuuutk', '...kkk');
       shoulder(8, 18 + drop, 'ccdkd', 'clcccdkk', 'cccclcckss', 'dccccddktst', '.kddddkkku');
+      // Carry the log across the chest as the shoulders turn. The spine and
+      // both thumbs stay still when the route mirrors the frontal silhouette.
+      if (turn || front) {
+        shoulder(8, 16, '.cclcccccclccck ', '.cccdcccdccclck ', 'kcccdcccdccccck ',
+          'klcccdccdccclck ', 'kclcccdcdcccdck ', 'kdccccddcccdcdk ', '.kdddddccdddddk ', '..kkkccdcddkkk  ');
+        if (front) {
+          shoulder(8, 16, '.lcckkkkkkkkccl.', '.ccckpfppfpkccc.', 'kccckppppppkccck',
+            'klcckuffffukcclk', 'kclsstuuuutsslck', 'kdcdttkkkkttdcdk', '.kddkkcccckkddk.');
+        } else {
+          shoulder(14, 16, '.kkkkkk', 'kpfpppk', 'kppppfk', 'kufffuk', 'stuuuts', 'ttkkktk');
+          shoulder(8, 19, 'klcccld....kcck', 'kclccsst..utssk', 'kdcccdttkkttcdk', '.kddddkccckddk ');
+        }
+      }
       if (arm === 4) shoulder(16, 16, '....k', '...a', '..a', '.s');
       if (arm >= 5) {
         // Far sleeve arcs outward, palm flat over the brow.
@@ -139,10 +152,11 @@ function drawPose(name, costume, action, beat) {
         shoulder(21, 22, 'pk', 'pk', 'fk', 'uk');
         const wave = [
           [21, 18, 'lck', 'ccdk', 'kccuk', '.kcssk', '.kdstk', '..kkk'],
-          [21, 16, '.....ukk', '....kssk', 'lc.klst', 'ccclcdk', 'kcccdk', '.kddk', '..kk'],
-          [21, 13, '.......k', '......kskk', '......kssk', '.....klstk', '....klcdk',
+          [21, 16, '....ukk', '...kssk', 'lcklstk', 'ccclcdk', 'kcccdk', '.kddk', '..kk'],
+          [21, 13, '....kk', '...kssk', '...ksstk', '...klstk', '...klcdk',
             'lc.klcdk', 'ccclcdk', 'kcccdk', '.kddk', '..kk'],
-          [21, 12, '.......k', '......ksuk', '......kpsk', '......kssk', '.....klstk', '....klcdk',
+          // Bend the elbow so the palm clears the lantern behind the steps.
+          [21, 11, '...kk', '..kpsk', '..kssk', '..ksstk', '...kttk', '...klck', '...klcdk',
             'lc.klcdk', 'ccclcdk', 'kcccdk', '.kddk', '..kk'],
         ];
         shoulder(...wave[arm - 1]);

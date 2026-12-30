@@ -603,6 +603,7 @@ const people = new HubCharacterLayer(plaza, { profile: 'r09' });
 const byX = x => plaza.images.find(image => image.x === x && image.visible);
 const patrol = byX(121), archive = byX(285), pair = [byX(344), byX(357)];
 const patrolStops = [new Set(), new Set(), new Set()];
+const frontalTurns = [new Set(), new Set(), new Set()];
 const writing = new Set(), gestures = [new Set(), new Set()];
 let lastStep, lastState, stop = -1, wet = false, splashes = 0;
 for (let tick = 0; tick < 1360; tick++) {
@@ -617,6 +618,7 @@ for (let tick = 0; tick < 1360; tick++) {
   if (resting) {
     if (lastState !== patrol.key) stop++;
     patrolStops[stop].add(patrol.frame);
+    if (patrol.frame === (stop === 1 ? 24 : 10)) frontalTurns[stop].add(patrol.flipX);
     assert.equal(patrol.frame >= 12, stop === 1, 'Wait for the next stop before reacting to the change of weather');
     if ((stop === 0 && patrol.frame === 3) || (stop === 1 && patrol.frame === 18)) {
       wet = stop === 0;
@@ -635,6 +637,7 @@ for (let tick = 0; tick < 1360; tick++) {
   lastState = patrol.key;
 }
 assert.deepEqual(patrolStops.map(s => s.size), [12, 14, 12]);
+assert.deepEqual(frontalTurns.map(s => s.size), [2, 2, 2], 'Mirror the book only while it is held at the centre of the chest');
 assert.deepEqual(gestures.map(s => s.size), [8, 8]);
 assert.equal(writing.size, 20);
 assert.ok(splashes > 0);

@@ -8,12 +8,12 @@ const observer = [
   // Lower the logbook and scan the sky. Read the last observation before turning.
   [210], [160, 'ahead', 1, true], [190, 'sky', 2, true], [530, 'sky', 2],
   [180, 'ahead', 1], [140, 'nod'], [350, 'read', 3], [180, 'read', 4],
-  [140, 'nod'], [170], [120, 'turn'], [130, 'front'],
+  [180, 'nod'], [100, 'turn'], [180, 'front'], [100, 'turn'],
   // Keep the book close and shelter the eyes with a palm.
   [190], [130, 'nod', 5], [100, 'nod', 6], [100, 'ahead', 7],
   [160, 'ahead', 8, true], [490, 'sky', 9, true], [290, 'ahead', 8],
-  [130, 'ahead', 7], [110, 'nod', 6], [120, 'nod', 5], [190, 'nod'],
-  [240], [120, 'turn'], [130, 'front'],
+  [130, 'ahead', 7], [110, 'nod', 6], [120, 'nod', 5], [300, 'nod'],
+  [100, 'turn'], [180, 'front'], [100, 'turn'],
 ];
 
 const vera = [

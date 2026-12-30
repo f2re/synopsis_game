@@ -25,8 +25,9 @@ export function courtyardRoute(plan: Walk, timeMs: number) {
   const fraction = back ? 1 - progress / plan.travelMs : progress / plan.travelMs;
   const x = plan.from[0] + (plan.to[0] - plan.from[0]) * fraction;
   const y = plan.from[1] + (plan.to[1] - plan.from[1]) * fraction;
-  // Wait for the two planted boots and the front-facing glance before turning.
-  const turned = t >= leg - 110;
+  // Mirror halfway through the 180 ms frontal pose. The observer then has
+  // 100 ms in three-quarter view before the first step in the new direction.
+  const turned = t >= leg - (observer ? 190 : 110);
   return {
     x, y, facesLeft: (plan.from[0] > plan.to[0]) !== (back !== turned),
     action: t < moving ? 'walk' as const : 'idle' as const,
