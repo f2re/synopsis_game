@@ -22,6 +22,7 @@ function highlightMatch(text: string, query: string) {
 }
 
 const loginDestinations = {
+  '/duel': 'Синоптическая дуэль', '/tournament': 'Турнирный зал',
   '/level-one': 'Первый уровень',
   '/shift': 'Дежурная смена',
   '/blitz': 'Блиц-практика',

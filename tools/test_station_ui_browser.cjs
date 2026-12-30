@@ -3,11 +3,11 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-async function assertDefaultStationProfile(page) {
+async function assertClassicStationProfile(page) {
   const canonicalManifestPath = 'packages/world-engine/src/assets/hub/r09-manifest.json';
   const { review } = JSON.parse(fs.readFileSync(canonicalManifestPath, 'utf8'));
   assert.equal(typeof review.productionReady, 'boolean', 'Canonical station promotion is an explicit boolean');
-  assert.equal(new URL(page.url()).searchParams.has('stationArt'), false, 'Default station checks use an ordinary route without an artwork override');
+  assert.equal(new URL(page.url()).searchParams.has('stationArt'), false, 'Classic station checks use an ordinary route without an artwork override');
   const expectedStationArt = review.productionReady ? 'r09' : 'r01';
   const stationArt = await page.locator('.world-canvas-host > div[data-scene="hub"]').evaluate(node => node.dataset.station ? JSON.parse(node.dataset.station).stationArt : 'r01');
   assert.equal(stationArt, expectedStationArt, 'The ordinary route loads the profile selected by canonical productionReady');
@@ -55,7 +55,7 @@ async function checkDialog(page, viewport, report, capture, name) {
 }
 
 async function checkStationUI({ page, base, viewport, report, capture, waitForCampus }) {
-  const stationSelection = await assertDefaultStationProfile(page);
+  const stationSelection = await assertClassicStationProfile(page);
   const controls = await controlGeometry(page, '.hub-topbar button, .hub-dock button');
   assert.ok(controls.length >= 7, 'Inspect all visible main controls');
   for (const c of controls) {
@@ -176,12 +176,13 @@ async function checkWorldLoading({ base, browser, report, capture, waitForCampus
   await context.addInitScript(() => localStorage.setItem('synopsis_26063_settings', JSON.stringify({ soundEnabled: false, lowPower: true })));
   const page = await context.newPage();
   page.on('pageerror', error => report.errors.push({ scenario: 'world-load', message: error.message }));
+  await context.addInitScript(() => localStorage.setItem('station.classic', 'true'));
   // Probe the real selected scene first. This remains meaningful both during
   // R09 opt-in review and after promotion, without aborting an unused R01 PNG.
   const requested = new Set();
   page.on('request', request => requested.add(new URL(request.url()).pathname));
   await page.goto(base); await waitForCampus(page);
-  const stationSelection = await assertDefaultStationProfile(page);
+  const stationSelection = await assertClassicStationProfile(page);
   const profile = stationSelection.stationArt;
   const manifestPath = profile === 'r09' ? 'packages/world-engine/src/assets/hub/r09-manifest.json' : 'packages/world-engine/src/assets/hub/r01-approval.json';
   const { assets } = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));

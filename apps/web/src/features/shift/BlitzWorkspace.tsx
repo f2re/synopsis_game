@@ -40,6 +40,17 @@ function checkRound(round: BlitzSession) {
   }
 }
 
+// Display titles mirror the ordered training pack in apps/server/src/modules/shift/blitzRules.ts.
+// Future rule versions get numbered slots until their task titles are known.
+const practiceSteps = [
+  ['weather', 'Температура'],
+  ['weather', 'Точка росы'],
+  ['radar', 'Давление'],
+  ['trend', 'Тенденция'],
+  ['telegram', 'Порядок групп'],
+  ['chart', 'Схема станции'],
+] as const;
+
 export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspaceProps) {
   const [lobby, setLobby] = useState<BlitzLobby | null>(null);
   const [session, setSession] = useState<BlitzSession | null>(null);
@@ -224,6 +235,8 @@ export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspace
   const duration = session?.durationSeconds ?? lobby?.durationSeconds ?? 90;
   const time = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
 
+  const streak = session?.review.reduce((count, item) => item.correct ? count + 1 : 0, 0) ?? 0;
+
   function exit() {
     if (active) exitDialog.current?.showModal();
     else onExit();
@@ -237,19 +250,29 @@ export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspace
       }
     }}>
     <WorkroomBackdrop room={completed ? 'reading' : taskWorkroom(session?.task?.response.kind)} />
+    <div className="blitz-desk" aria-hidden="true">
+      <div className="blitz-window">
+        <span className="blitz-board">{active ? time : 'КН-01'}</span>
+        <span className="blitz-speech">{active ? session.review.length
+          ? session.review.at(-1)?.correct ? 'Верно!' : 'Дальше!'
+          : 'Начинаем!' : completed ? 'Разберём?' : 'В блиц?'}</span>
+      </div>
+    </div>
     <header className={`shift-topbar blitz-topbar${active ? ' is-active' : ''}`}>
       {active
         ? <>
           <div className={`blitz-timer ${remaining <= 15 ? 'blitz-timer--ending' : ''}`} role="timer" aria-label={timeLabel(remaining)}>
             <span aria-hidden="true">{time}</span>
+            <progress aria-hidden="true" value={remaining} max={duration} />
           </div>
           <div className="blitz-progress">
             <PixelProgressBar value={session.progress.answered} max={total} variant="gold" size="sm" stepText={`Задание ${session.progress.current} из ${total}`} />
             <span>Верно {session.progress.correct}</span>
+            <strong className="blitz-streak" title="Верных ответов подряд">Серия ×{streak}</strong>
           </div>
         </>
         : <div className="shift-heading">
-          <PixelIcon name="trend" size={36} alt="" />
+          <img src="/ui/icons/icon_mode_blitz_64.png" alt="" width="44" height="44" />
           <div className="shift-heading__text"><span className="shift-kicker">{GAME_MARK} · КН-01</span><strong>Блиц-практика</strong></div>
         </div>}
       <button type="button" className="shift-exit" onClick={exit} title={active ? 'Отсчёт продолжится после выхода' : undefined}>На станцию</button>
@@ -285,7 +308,7 @@ export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspace
           {active && session.task && <>
             {remaining === 0 && <p className="blitz-sync" role="status">Время вышло. Проверяем результат…</p>}
             <BlitzQuestion key={session.task.instanceId} task={session.task} disabled={busy || remaining === 0}
-              notice={notice} onSubmit={answer => void submit(session.task!.instanceId, answer)} />
+              notice={notice} previousCorrect={session.review.at(-1)?.correct} onSubmit={answer => void submit(session.task!.instanceId, answer)} />
           </>}
 
           {completed && <section className="blitz-card blitz-result" aria-labelledby="blitz-result-title">
@@ -315,15 +338,29 @@ export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspace
         {draft && <p className="shift-draft">Задания проходят методическую проверку.</p>}
       </section>
 
-      <aside className="blitz-profile" aria-label="Персонаж в блице">
-        <div className="blitz-profile__portrait"><SavedAvatarPortrait portrait={portrait} size={80} label={session ? 'Портрет на начало раунда' : 'Сохранённый портрет'} missingLabel={session ? 'Портрет не сохранён для этого раунда' : 'Сохраните портрет в гардеробе'} /></div>
-        <div className="blitz-profile__identity"><strong>{user.displayName}</strong></div>
-        <details key={session?.id} className="blitz-profile__details">
-          <summary>Комплект и время</summary>
-          <p>{isSavedAvatarPortrait(portrait) ? session ? 'Портрет и комплект на начало раунда.' : 'Ваш сохранённый портрет.' : session ? 'Портрет не сохранён для этого раунда.' : 'Сохраните портрет в гардеробе.'} Экипировка не даёт подсказок и дополнительных попыток.</p>
-          <p>Выход и перезагрузка не останавливают отсчёт. Вы можете вернуться к раунду до конца времени.</p>
-        </details>
-      </aside>
+      <div className="blitz-rail">
+        {active && <ol className="blitz-itinerary" aria-label="Задания блица">
+          {Array.from({ length: total }, (_, index) => {
+            const step = session.rulesVersion === 'blitz-practice-v1' ? practiceSteps[index] : undefined;
+            const review = session.review[index];
+            const currentStep = session.progress.current === index + 1;
+            return <li key={index} aria-current={currentStep ? 'step' : undefined} data-correct={review?.correct}>
+              <PixelIcon name={step?.[0] ?? 'doc'} size={32} alt="" />
+              <span><small>{currentStep ? 'Сейчас' : review ? review.correct ? 'Верно' : 'Ошибка' : 'Далее'}</small>
+                {step?.[1] ?? `Задание ${index + 1}`}</span>
+            </li>;
+          })}
+        </ol>}
+        <aside className="blitz-profile" aria-label="Персонаж в блице">
+          <div className="blitz-profile__portrait"><SavedAvatarPortrait portrait={portrait} size={80} label={session ? 'Портрет на начало раунда' : 'Сохранённый портрет'} missingLabel={session ? 'Портрет не сохранён для этого раунда' : 'Сохраните портрет в гардеробе'} /></div>
+          <div className="blitz-profile__identity"><strong>{user.displayName}</strong></div>
+          <details key={session?.id} className="blitz-profile__details">
+            <summary>Комплект и время</summary>
+            <p>{isSavedAvatarPortrait(portrait) ? session ? 'Портрет и комплект на начало раунда.' : 'Ваш сохранённый портрет.' : session ? 'Портрет не сохранён для этого раунда.' : 'Сохраните портрет в гардеробе.'} Экипировка не даёт подсказок и дополнительных попыток.</p>
+            <p>Выход и перезагрузка не останавливают отсчёт. Вы можете вернуться к раунду до конца времени.</p>
+          </details>
+        </aside>
+      </div>
     </div>
     {active && <dialog ref={exitDialog} className="blitz-confirm" aria-labelledby="blitz-exit-title" aria-describedby="blitz-exit-note">
       <h2 id="blitz-exit-title">Выйти из блица?</h2>
@@ -336,7 +373,7 @@ export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspace
   </main>;
 }
 
-function BlitzQuestion({ task, disabled, notice, onSubmit }: { task: ShiftTask; notice?: string; disabled: boolean; onSubmit: (answer: unknown) => void }) {
+function BlitzQuestion({ task, disabled, notice, previousCorrect, onSubmit }: { task: ShiftTask; notice?: string; previousCorrect?: boolean; disabled: boolean; onSubmit: (answer: unknown) => void }) {
   const [numeric, setNumeric] = useState('');
   const [choiceIndex, setChoiceIndex] = useState<number | null>(null);
   const [steps, setSteps] = useState<TaskStep[]>(task.payload?.steps ?? []);
@@ -364,7 +401,9 @@ function BlitzQuestion({ task, disabled, notice, onSubmit }: { task: ShiftTask; 
   }
 
   return <article className="shift-card blitz-question" data-kind={kind}>
-    {notice && <p className="blitz-notice" role="status">{notice}</p>}
+    {notice && <p className="blitz-notice" data-error={previousCorrect === false} role="status">{notice}</p>}
+    <div className="blitz-instrument"><PixelIcon name={kind === 'stationPlot' ? 'chart' : kind === 'sequence' ? 'telegram' : 'kn01'} size={32} alt="" />
+      {kind === 'stationPlot' ? 'Приземная станция' : 'КН-01 · Сводка'}</div>
     <h1 id="blitz-question" tabIndex={-1}>{task.question}</h1>
     {task.payload?.encoded && <div className="kn01-code" aria-label={`Кодовая группа ${task.payload.encoded}`}>{task.payload.encoded}</div>}
     {task.payload?.group && <div className="kn01-group">Группа <code>{task.payload.group}</code></div>}

@@ -28,7 +28,7 @@ const supportedPhases = ['library', 'station', 'station-r09', 'r08', 'public', '
 const phases = new Set((process.env.STATION_SCREEN_PHASES || supportedPhases.join(',')).split(','));
 // A clean installation has no student accounts. Run it on its own store.
 const firstVisit = phases.size === 1 && phases.has('first-visit');
-for (const phase of phases) assert.ok(firstVisit || supportedPhases.includes(phase), `Unknown test phase ${phase}`);
+for (const phase of phases) assert.ok(firstVisit || phase === 'six' || supportedPhases.includes(phase), `Unknown test phase ${phase}`);
 const report = { phases: [...phases], status: 'RUNNING', engine: browserName, browser: '', productionAssets: true, realServer: true, cases: [], errors: [], screenshots: [] };
 fs.mkdirSync(output, { recursive: true });
 let apiProcess, webServer, browser, nativeChrome;
@@ -204,12 +204,15 @@ async function waitForCampus(page) {
   browser.newContext = async options => { const context = await createContext(options); context.setDefaultTimeout(20_000); return context; };
   // Independent fresh accounts let the new earning flow fail early without
   // depending on the long legacy portrait/game fixtures that follow.
+  if (phases.has('six')) await require('./test_six_screens.cjs')({ base, browser, fixture, waitForCampus, report, capture });
   if (firstVisit) await require('./test_first_visit_browser.cjs').runFirstVisit({ base, browser, report, capture, waitForCampus, adminCode: '26063review' });
   if (phases.has('rewards')) await require('./test_rewards_browser.cjs').runRewardChecks({ base, browser, report, capture });
   if (phases.has('library')) await require('./test_library_scene.cjs').runLibrarySceneChecks({ base, browser, report, capture, output });
   for (const viewport of (phases.has('station') ? [{ width: 1366, height: 768 }, { width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 844, height: 390 }] : [])) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     await context.addInitScript(() => {
+      // Exercise the classic R01/R09 scene and its projected entrances.
+      localStorage.setItem('station.classic', 'true');
       if (!localStorage.getItem('synopsis_26063_settings')) localStorage.setItem('synopsis_26063_settings', JSON.stringify({ weather: 'rain', soundEnabled: false }));
     });
     const page = await context.newPage();

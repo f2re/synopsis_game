@@ -1,3 +1,4 @@
+import { SunsetStation } from '../scenes/hub/SunsetStation';
 import Phaser from 'phaser';
 import { ArchiveScene } from '../scenes/archive/ArchiveScene';
 import { HubScene } from '../scenes/hub/HubScene';
@@ -13,7 +14,7 @@ export { WORLD_LOGICAL_HEIGHT, WORLD_LOGICAL_WIDTH } from './fitLogicalViewport'
 export interface CreateWorldGameOptions {
   parent: string | HTMLElement;
   transparent?: boolean;
-  stationArt?: 'r08';
+  stationArt?: 'r08' | 'sunset';
 }
 
 export function createWorldGame(options: CreateWorldGameOptions): Phaser.Game {
@@ -40,7 +41,7 @@ export function createWorldGame(options: CreateWorldGameOptions): Phaser.Game {
     },
     onTarget: () => {},
     onVisitArchive: () => {},
-  }) : HubScene;
+  }) : options.stationArt === 'sunset' ? SunsetStation : HubScene;
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -51,7 +52,7 @@ export function createWorldGame(options: CreateWorldGameOptions): Phaser.Game {
     transparent: options.transparent ?? false,
     backgroundColor: '#08152f',
     // R08 entrances use DOM controls, while the panorama owns wheel and swipe gestures.
-    input: options.stationArt === 'r08' ? { mouse: { preventDefaultWheel: false }, touch: { capture: false } } : undefined,
+    input: options.stationArt ? { mouse: { preventDefaultWheel: false }, touch: { capture: false } } : undefined,
     // worldAudio owns the shared context; these scenes do not use Phaser sound.
     audio: { noAudio: true },
     fps: { target: 60, limit: 60 },

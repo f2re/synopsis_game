@@ -351,6 +351,10 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
                 <AvatarPreview avatar={section === 'appearance' && showFace ? { ...avatar, headwear: 'headwear.none' } : avatar} direction={direction} onRigLoaded={setRigRevision} />
                 <span className="inventory-fitting__state" role="status">{dirty ? 'Несохранённая примерка' : 'Сохранённый образ'}</span>
               </div>
+                <div className="inventory-slots" role="group" aria-label={dirty ? 'В примерке' : 'Сохранённые вещи'}>{EQUIPMENT_SLOTS.map((slot) => {
+                  const item = OPTIONS[slot.id].find((entry) => entry.id === avatar[slot.id]);
+                  return <button key={slot.id} type="button" className={`inventory-slot ${item && item.id !== slot.empty ? 'has-item' : ''}`} aria-label={`${slot.label}: ${item?.name ?? 'Пусто'}. Выбрать предмет`} onClick={() => focusSlot(slot.id)}><span className="inventory-slot__art">{item?.image ? <img src={item.image} alt="" width={48} height={48} /> : item?.iconLabel ? <span className="inventory-art-token" aria-hidden="true">{item.iconLabel}</span> : <span aria-hidden="true">—</span>}</span><span>{slot.label}</span></button>;
+                })}</div>
             </section>
             <div className="inventory-preview-controls" onKeyDown={handlePreviewKeys}>
               <div className="inventory-directions" aria-label="Ракурс персонажа">{DIRECTIONS.map((value) => <button type="button" key={value} className="inventory-segment" aria-pressed={direction === value} onClick={() => setDirection(value)}>{DIRECTION_LABELS[value]}</button>)}</div>
@@ -359,6 +363,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
           </aside>
 
           <section className="inventory-main">
+            <div className="inventory-rack"><img src={wardrobeIcon('held.tablet')} width={44} height={44} alt="" />Снаряжение синоптика</div>
             <div className="inventory-tabs" role="tablist" aria-label="Раздел персонажа" onKeyDown={handleSectionKeys}>
               <button id="inventory-tab" type="button" role="tab" tabIndex={section === 'inventory' ? 0 : -1} aria-selected={section === 'inventory'} aria-controls="inventory-panel" className={`inventory-tab ${section === 'inventory' ? 'is-active' : ''}`} onClick={() => setSection('inventory')}>Инвентарь <span>{INVENTORY_ITEMS.length}</span></button>
               <button id="badges-tab" type="button" role="tab" tabIndex={section === 'badges' ? 0 : -1} aria-selected={section === 'badges'} aria-controls="badges-panel" className={`inventory-tab ${section === 'badges' ? 'is-active' : ''}`} onClick={() => setSection('badges')}>Знаки отличия</button>
@@ -369,11 +374,6 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
             </div>
             <div role="tabpanel" id="inventory-panel" aria-labelledby="inventory-tab" hidden={section !== 'inventory'}>
               {section === 'inventory' && <>
-                <h2 className="inventory-subtitle">{dirty ? 'В примерке' : 'Сохранённые вещи'}</h2>
-                <div className="inventory-slots">{EQUIPMENT_SLOTS.map((slot) => {
-                  const item = OPTIONS[slot.id].find((entry) => entry.id === avatar[slot.id]);
-                  return <button key={slot.id} type="button" className={`inventory-slot ${item && item.id !== slot.empty ? 'has-item' : ''}`} aria-label={`${slot.label}: ${item?.name ?? 'Пусто'}. Выбрать предмет`} onClick={() => focusSlot(slot.id)}><span className="inventory-slot__art">{item?.image ? <img src={item.image} alt="" width={48} height={48} /> : item?.iconLabel ? <span className="inventory-art-token" aria-hidden="true">{item.iconLabel}</span> : <span aria-hidden="true">—</span>}</span><span>{slot.label}</span></button>;
-                })}</div>
                 <AvatarOptionGrid avatar={avatar} selectedId={selectedId} category={category} query={query} equippedOnly={equippedOnly} tools={visibleEquipment?.tools} rewards={rewards.data} rewardsLoading={rewards.loading} rewardsError={rewards.error} onReloadRewards={rewards.reload} onOpenRewards={onOpenRewards ? () => requestLeave('rewards') : undefined} onSelect={selectItem} onCategoryChange={setCategory} onQueryChange={setQuery} onEquippedOnlyChange={setEquippedOnly} onEquip={updateOption} />
               </>}
             </div>

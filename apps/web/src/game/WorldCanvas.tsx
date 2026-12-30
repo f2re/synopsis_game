@@ -16,10 +16,11 @@ import { PixelScrollArea } from '../features/ui/PixelScrollArea';
 type StationView = { mode: 'overview' | 'detail'; canPanLeft: boolean; canPanRight: boolean };
 
 /** The world receives aggregate presence; the account portrait belongs to React. */
-export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
+export function WorldCanvas({ stationPresence, entrances }: { stationPresence: number; entrances?: React.ReactNode }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stationViewport = useRef<HTMLDivElement>(null);
   const [showR08] = useState(() => new URLSearchParams(window.location.search).get('stationArt') === 'r08');
+  const sunset = Boolean(entrances);
   const hoveredBuilding = useRef<string | null>(null);
   const [targets, setTargets] = useState<WorldInteractionTarget[]>([]);
   const [stationView, setStationView] = useState<StationView | null>(null);
@@ -29,6 +30,15 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
   const applyWeatherRef = useRef<(() => void) | null>(null);
   const publishPresenceRef = useRef<((online: number) => void) | null>(null);
   weatherRef.current = weather;
+
+  useEffect(() => {
+    const viewport = stationViewport.current;
+    if (!sunset || !viewport) return;
+    const centre = () => { viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2; };
+    const observer = new ResizeObserver(centre);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [sunset]);
 
   function publishBuildingFocus() {
     const active = document.activeElement;
@@ -59,7 +69,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
     let activeScene = 'hub';
     let disposed = false;
     worldAudio.setMuted(!preferences.soundEnabled || !isAudioUnlocked() || document.hidden);
-    const game = createWorldGame({ parent: host, stationArt: showR08 ? 'r08' : undefined });
+    const game = createWorldGame({ parent: host, stationArt: showR08 ? 'r08' : sunset ? 'sunset' : undefined });
     publishPresenceRef.current = (online) => {
       game.registry.set('server:station_presence', online);
       worldBridge.emit('server:station_presence', online);
@@ -267,7 +277,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       game.destroy(true);
       if (game.isRunning && !game.loop.running) game.loop.wake();
     };
-  }, [showR08]);
+  }, [showR08, sunset]);
 
   useEffect(() => {
     publishPresenceRef.current?.(stationPresence);
@@ -342,7 +352,9 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
   );
   return (
     <div className="world-canvas-host" role="group" aria-label="Территория станции. Tab — выбор здания; Enter или пробел — открыть описание." onPointerLeave={clearBuildingHover}>
-      {showR08 ? <PixelScrollArea orientation="horizontal" label="Панорама станции" className="world-canvas-r08-scroll" viewportRef={stationViewport}>
+      {sunset ? <PixelScrollArea orientation="horizontal" label="Площадь станции" className="sunset-scroll" viewportRef={stationViewport}>
+        <div className="sunset-plane">{view}{entrances}</div>
+      </PixelScrollArea> : showR08 ? <PixelScrollArea orientation="horizontal" label="Панорама станции" className="world-canvas-r08-scroll" viewportRef={stationViewport}>
         <div className="world-canvas-r08-plane">{view}</div>
       </PixelScrollArea> : view}
     </div>

@@ -1,0 +1,206 @@
+.ap-scroll {
+  width: 100%;
+  height: 100dvh;
+  background: #030c20;
+}
+.ap-stage {
+  --art: url('/scenes/duel.webp');
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 190dvh);
+  min-height: max(100dvh, 650px);
+  margin: auto;
+  background: var(--art) center / 100% 100% no-repeat;
+  color: #ecf7ff;
+  font: clamp(15px, 1.28vw, 22px)/1.35 var(--font-pixel-ui);
+  text-align: center;
+}
+.ap-tournament { --art: url('/scenes/tournament.webp'); }
+.ap-score {
+  position: absolute;
+  inset: 0 0 80%;
+  display: grid;
+  grid-template-columns: 1fr 18% 1fr;
+  align-items: center;
+  padding: 0 4%;
+  background: linear-gradient(#050e21, #112346 85%, #07152c);
+  border-bottom: 3px solid #5387b2;
+  box-shadow: 0 6px 20px #0009;
+}
+.ap-tournament .ap-score { inset: 15% 15% 72%; padding: 0; }
+.ap-team, .ap-clock, .ap-question, .ap-actions, .ap-stage button {
+  border: 2px solid #5477a6;
+  border-radius: 8px;
+  background: linear-gradient(#142c51, #06142d);
+  box-shadow: var(--pixel-bevel-out), 0 3px 0 #030714;
+}
+.ap-team {
+  --color: #67d9ff;
+  display: flex;
+  align-items: center;
+  gap: 4%;
+  padding: 6px 4%;
+  color: white;
+  font-size: 1.25em;
+  text-align: left;
+  background: linear-gradient(120deg,#092046, #0a4390);
+  border-color: var(--color);
+}
+.ap-team > div { flex: 1; }
+.ap-avatar {
+  width: clamp(42px, 4vw, 88px);
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: url('/scenes/duel.webp') 4.45% 3.6% / 2120% auto;
+}
+.ap-bot {
+  --color: #ff8b8a;
+  flex-direction: row-reverse;
+  background: linear-gradient(240deg,#2f1632, #972235);
+  text-align: right;
+}
+.ap-bot .ap-avatar { background-position: 95.45% 3.6%; }
+.ap-team strong { font-size: 1.6em; }
+.ap-track { display: flex; gap: 4px; margin: 4px 0; }
+.ap-track i { flex: 1; height: 10px; border: 1px solid #8eb2d8; background: #030e26; transform: skewX(-13deg); }
+.ap-track .hit { background: var(--color); box-shadow: 0 0 8px var(--color); }
+.ap-track .miss { background: repeating-linear-gradient(135deg,#c7cdde 0 2px,#374c6a 2px 6px); }
+.ap-clock { display: grid; color: #ffe19a; padding: 5px 1px; }
+.ap-clock strong { font-size: 1.6em; line-height: 1.1; }
+.ap-hurry { color: #ff8170; }
+.ap-play {
+  position: absolute;
+  inset: 44.5% 13.5% 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: #091c38;
+  border: 3px solid #86b4db;
+  box-shadow: 0 0 0 4px #060b19, 0 0 25px #000;
+}
+.ap-duel .ap-play::before {
+  content: '';
+  position: absolute;
+  inset: 57% -19% -3px;
+  z-index: -1;
+  background: linear-gradient(#0e2949,#060f20);
+  border-top: 3px solid #6b9acc;
+}
+.ap-tournament .ap-play { inset: 28% 15% 14.5%; }
+.ap-tournament .ap-play::after {
+  content: '';
+  position: absolute;
+  inset: 27% -21.5% 19% 100%;
+  background: url('/ui/icons/icon_trophy_gold.png') center / 72% auto no-repeat, radial-gradient(#795324,#132548 65%);
+  border: 3px solid #dfb565;
+  box-shadow: var(--pixel-bevel-out);
+}
+.ap-question { color: #ffdf8d; font-size: 1.24em; padding: .38em; }
+.ap-brief, .ap-board {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  padding: 8px;
+}
+.ap-brief::before, .ap-board::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  background: linear-gradient(#07153228,#07153238), url('/scenes/tournament.webp') 50% 41% / 278% 326%;
+  filter: blur(3.8px);
+}
+.ap-brief::before { filter: blur(3px) brightness(.38); }
+.ap-match-note {
+  position: absolute;
+  inset: 44.7% 2.8% 41.6% 82.5%;
+  display: grid;
+  place-content: center;
+  background: linear-gradient(#602136,#290f27);
+  border: 2px solid #ff8585;
+  border-radius: 7px;
+  box-shadow: var(--pixel-bevel-out);
+}
+.ap-duel .ap-play { inset-inline: 17.5%; }
+.ap-duel .ap-play::before { inset-inline: -27.5%; }
+.ap-brief { grid-template-columns: auto minmax(0, 34em); align-items: center; text-align: left; gap: 20px; }
+.ap-brief p { margin: .4em 0; }
+.ap-brief strong { color: #ffe29b; font-size: 1.3em; }
+.ap-board { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; }
+.ap-stage button {
+  color: inherit;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px;
+  cursor: pointer;
+  line-height: 1.25;
+}
+.ap-board button {
+  display: grid;
+  place-self: center;
+  align-content: center;
+  width: min(100%, 14em);
+  background: linear-gradient(#102d51e8,#061633dd);
+  text-shadow: 0 1px 3px #000;
+}
+.ap-board button:nth-child(3n + 1) { justify-self: end; }
+.ap-board button:nth-child(3n) { justify-self: start; }
+.ap-board button b { color: #9de6ff; }
+.ap-stage button[aria-pressed=true] { border-color: #ffd577; box-shadow: inset 0 0 18px #eeaa3266, 0 0 6px #ffb342; }
+.ap-board button:disabled { opacity: 1; cursor: default; }
+.ap-board .ap-correct:disabled { border-color: #8affc3; background: #00563d; }
+.ap-board .ap-wrong:disabled { border-color: #ff907b; background: #662334; }
+.ap-actions {
+  display: grid;
+  grid-template-columns: 19% 1fr 29%;
+  align-items: center;
+  gap: 8px;
+  padding: .65em;
+}
+.ap-actions b { color: #ffde89; }
+.ap-stage .ap-main {
+  background: linear-gradient(#ffe998,#ffb642);
+  border-color: #fff2ba;
+  font-size: 1.08em;
+  color: #0a1a34;
+  padding: .55em 4px;
+}
+.ap-stage button:enabled:hover { border-color: #ffd878; filter: brightness(1.23); }
+.ap-stage button:enabled:active { box-shadow: var(--pixel-bevel-in); }
+.ap-stage button:focus-visible { outline: 3px solid #fff9ca; outline-offset: 1px; }
+@media (max-width: 1000px), (max-aspect-ratio: 5/4), (max-height: 595px) {
+  .ap-stage { display: flex; flex-direction: column; width: 100%; min-height: 100dvh; background: #08152c; }
+  .ap-stage::before { content: ''; background: var(--art) center 26% / cover; height: clamp(92px, 19dvh, 200px); }
+  .ap-tournament::before { background-position: center top; height: min(8vw, 120px); }
+  .ap-stage .ap-score, .ap-stage .ap-play { position: relative; inset: auto; padding: 0; }
+  .ap-stage .ap-play { flex: 1; }
+  .ap-stage .ap-score { grid-template-columns: 1fr 24% 1fr; }
+  .ap-match-note, .ap-play::before, .ap-play::after { display: none; }
+  .ap-team { font-size: 1em; }
+  .ap-team strong, .ap-clock strong { font-size: 1.35em; }
+  .ap-brief { padding: 20px; }
+  .ap-board button { min-height: 74px; }
+}
+@media (max-width: 650px) {
+  .ap-stage { font-size: 15px; }
+  .ap-duel::before { background-size: auto 435%; background-position: center 26%; }
+  .ap-tournament::before { height: 78px; background-size: auto 745%; }
+  .ap-stage .ap-score { grid-template-columns: 1fr 29% 1fr; }
+  .ap-team > div { width: 100%; }
+  .ap-team { flex-direction: column; text-align: center; }
+  .ap-avatar { display: none; }
+  .ap-question { font-size: 1.1em; }
+  .ap-brief { display: flex; flex-direction: column; text-align: center; }
+  .ap-board { grid-template-columns: repeat(2, minmax(0,1fr)); grid-template-rows: repeat(3, 1fr); gap: 5px; padding: 6px; }
+  .ap-board button { min-height: min(12dvh, 112px); padding: 3px; overflow-wrap: anywhere; }
+  .ap-actions { grid-template-columns: 37% 1fr; }
+  .ap-actions div { grid-area: 1 / 1 / 2 / 3; }
+}
+@media (max-height: 595px) and (min-width: 651px) {
+  .ap-stage::before { display: none; }
+  .ap-actions, .ap-question { padding: 4px; }
+  .ap-board { gap: 5px; padding: 5px; }
+  .ap-board button { padding: 2px; min-height: 64px; }
+}

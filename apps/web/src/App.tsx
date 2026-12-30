@@ -15,6 +15,7 @@ import { Settings } from './features/settings/Settings';
 import { AtmosphereProvider } from './features/atmosphere/AtmosphereProvider';
 import { R08_STATION_PATH, SCREEN_TITLES, pageReturnPath, returnLabel, screenSurface } from './appNavigation';
 
+const Arena = lazy(() => import('./arena/Arena').then(module => ({ default: module.Arena })));
 const HubScreen = lazy(() => import('./features/hub/HubScreen').then((module) => ({ default: module.HubScreen })));
 const AvatarEditor = lazy(() => import('./features/avatar/AvatarEditor').then((module) => ({ default: module.AvatarEditor })));
 const LibraryScreen = lazy(() => import('./features/library/LibraryScreen').then((module) => ({ default: module.LibraryScreen })));
@@ -25,7 +26,7 @@ const SeamlessShiftFlow = lazy(() => import('./features/shift/SeamlessShiftFlow'
 const LevelOneScreen = lazy(() => import('./features/levelOne/LevelOneScreen').then((module) => ({ default: module.LevelOneScreen })));
 const RewardsScreen = lazy(() => import('./features/rewards/RewardsScreen').then((module) => ({ default: module.RewardsScreen })));
 
-type StudyDestination = '/shift' | '/blitz' | '/level-one';
+type StudyDestination = '/duel' | '/tournament' | '/shift' | '/blitz' | '/level-one';
 
 function closeGuestPage() {
   // A protected deep link can itself name another protected destination.
@@ -119,7 +120,7 @@ export function App() {
   }, [path]);
 
   useEffect(() => {
-    const guestPage = !booting && !user && ['/profile/avatar', '/rewards', '/level-one', '/shift', '/blitz'].includes(path);
+    const guestPage = !booting && !user && ['/duel', '/tournament', '/profile/avatar', '/rewards', '/level-one', '/shift', '/blitz'].includes(path);
     if (!guestPage && !['/archive', '/help', '/library', '/settings', '/rewards'].includes(path)) return;
     function onEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
@@ -218,9 +219,13 @@ export function App() {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : user?.roles.includes('admin')
       ? <AdminScreen currentUser={user} onBack={() => navigate('/')} />
       : <AdminLoginScreen currentUser={user} onLogin={(adminUser) => { setUser(adminUser); navigate('/admin', true); }} onBack={() => navigate('/')} />;
-  } else if (path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/rewards') {
+  } else if (path === '/duel' || path === '/tournament' || path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/rewards') {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : !user
       ? <LoginScreen intent={path} onOpenAdmin={openAdmin} onLogin={(profile) => { setUser(profile); setSessionNotice(''); }} onClose={closeGuestPage} sessionNotice={sessionNotice} />
+      : path === '/duel' || path === '/tournament'
+        ? user.roles.includes('display')
+          ? <main className="station-page"><button className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button></main>
+          : <Arena key={user.id + path} mode={path === '/duel' ? 'duel' : 'tournament'} onExit={returnFromPage} />
       : path === '/profile/avatar'
         ? <AvatarEditor key={user.id} user={user} onSaved={acceptUpdatedProfile}
             onBack={returnFromPage}
@@ -240,6 +245,7 @@ export function App() {
               onRecord={id => navigate('/shift?result=' + encodeURIComponent(id), true)}
               onOpenBlitz={startBlitz} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;
   } else if (path === '/' || path === '/campus') screen = <HubScreen
+    onDuel={() => openStudy('/duel')} onTournament={() => openStudy('/tournament')}
     user={user} onOpenReport={id => navigate('/shift?result=' + encodeURIComponent(id))} onLoginClick={openLogin} onLogout={requestExit}
     onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne}
     onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={openAdmin}
@@ -253,7 +259,7 @@ export function App() {
   />;
   else screen = <main className="station-page station-exit"><section className="station-exit__card"><h1>Такой страницы пока нет</h1><p>Вернитесь на станцию: там доступны занятия, библиотека и помощь.</p><button type="button" className="station-back" onClick={() => navigate('/', true)}>На станцию</button></section></main>;
 
-  const focusKey = ['/shift', '/blitz', '/level-one', '/profile/avatar', '/rewards', '/admin'].includes(path) ? `${path}:${booting}:${user?.id ?? 'guest'}` : path;
+  const focusKey = ['/duel', '/tournament', '/shift', '/blitz', '/level-one', '/profile/avatar', '/rewards', '/admin'].includes(path) ? `${path}:${booting}:${user?.id ?? 'guest'}` : path;
   const stationWorld = path === '/' || path === '/campus';
   const routeContent = <><RouteHeadingFocus key={focusKey} />{screen}</>;
   return <AtmosphereProvider surface={exiting ? 'silent' : screenSurface(path)}>

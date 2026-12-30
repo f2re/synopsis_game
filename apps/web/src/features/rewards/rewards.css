@@ -97,3 +97,178 @@ html[data-reduced-motion="true"] .rewards-screen *, html[data-low-power="true"] 
   .rewards-filter[aria-pressed="true"] { border-color: Highlight; color: Highlight; }
   .reward-card__art { forced-color-adjust: none; }
 }
+
+/* Only the illustrated career path is cropped from the concept. Both the
+   progress bar and the medal rail come from the authenticated catalogue. */
+.rewards-screen {
+  padding: clamp(8px, 1vw, 16px);
+  background: #07152c url('/assets/ui/equipment/wardrobe-room.png') center / cover fixed;
+  color: #ecf6ff;
+  font: 16px/1.4 var(--font-pixel-ui);
+}
+.rewards-screen .rewards-cabinet {
+  width: 100%;
+  max-width: 2000px;
+  margin: auto;
+  height: calc(100dvh - 2 * clamp(8px, 1vw, 16px));
+  min-height: 650px;
+  border: 1px solid #5878a9;
+  background: linear-gradient(160deg, #122955ee, #081933f5);
+  box-shadow: 0 5px 14px #020919;
+}
+.rewards-screen .rewards-header {
+  grid-template-columns: minmax(0,1fr) minmax(200px,1fr) auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 10px 18px;
+  background: #081937ee;
+  border-bottom: 1px solid #456691;
+}
+.rewards-screen .rewards-heading { grid-area: 1 / 2; justify-content: center; }
+.rewards-screen .rewards-heading h1 { font-size: 24px; }
+.rewards-screen .rewards-heading p { white-space: nowrap; }
+.rewards-mastery { grid-area: 2 / 2 / 3 / 4; width: 100%; height: 14px; accent-color: #ffbe58; }
+.rewards-screen .rewards-filters { grid-area: 2 / 1; }
+.rewards-screen :is(.rewards-filter, .rewards-button, .rewards-medal) {
+  border: 1px solid #537fb6;
+  border-radius: 6px;
+  color: #ebf6ff;
+  background: linear-gradient(#18396a, #0a1c37);
+  box-shadow: inset 0 2px #a0cfff26, 0 2px #060e1f;
+}
+.rewards-screen .rewards-filter[aria-pressed=true] {
+  background: linear-gradient(#ffdc80,#ffb53f);
+  color: #141f37;
+  border-color: #ffea9f;
+}
+.rewards-screen :is(.rewards-button,.rewards-filter,.rewards-medal):hover:not(:disabled) {
+  border-color: #fff0aa;
+  filter: brightness(1.15);
+}
+.rewards-screen .rewards-grid {
+  grid-template-columns: repeat(auto-fill,minmax(min(242px,100%),1fr));
+  padding: 14px;
+  gap: 12px;
+}
+.rewards-screen .reward-card {
+  background: linear-gradient(165deg,#1b3e69,#0a1c37);
+  border-radius: 8px;
+  border: 1px solid #456896;
+  padding: 12px;
+}
+.rewards-screen .reward-card__art { background: radial-gradient(#5c8bc1,#193b69); border: 1px solid #638bb9; border-radius: 8px; }
+.rewards-screen .reward-card--earned, .rewards-screen .reward-card--earned .reward-card__art, .rewards-screen .rewards-medal[data-status=earned] {
+  background: radial-gradient(#504231,#132849);
+  border-color: #ffcc69;
+  box-shadow: inset 0 0 18px #ffbf4120, 0 0 12px #ffc26666;
+}
+.rewards-screen .reward-card:focus, .rewards-screen .rewards-medal:focus-visible { outline: 3px solid #ffe48b; outline-offset: 2px; }
+.rewards-screen .reward-card__progress progress::-webkit-progress-value { background: #ffc557; }
+.rewards-screen .reward-card__progress progress::-moz-progress-bar { background: #ffc557; }
+.rewards-screen .reward-card__condition { border-color: #42628b; }
+.rewards-journey {
+  flex: none;
+  height: min(14vw,22dvh);
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  background: linear-gradient(#10254a,#294781 48%,#0a172c);
+  border-block: 1px solid #6e83a3;
+}
+.rewards-landscape {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 1672/244;
+  isolation: isolate;
+}
+/* Follow the rising hillside below the lettering in the supplied artwork.
+   Labels above the cut line are rendered from the user's seven open tasks. */
+.rewards-landscape::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/scenes/progress.webp') center 73.4% / 100% 385.66%;
+  clip-path: polygon(0 69%,14% 69%,14% 64%,30% 64%,30% 56%,45% 56%,45% 50%,58% 50%,58% 45%,71% 45%,71% 39%,86% 39%,86% 26%,100% 26%,100% 100%,0 100%);
+}
+.rewards-landscape h2 { position: absolute; top: 5%; left: 2%; font: 20px/1.4 var(--font-pixel-ui); margin: 0; color: #ffdc83; }
+.rewards-milestone {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  width: 13.8%;
+  background: #091c37;
+  border: 1px solid #6796cd;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.rewards-milestone strong { color: #ffdc83; }
+.rewards-milestone[data-status=earned] { border-color: #ffd780; box-shadow: 0 0 12px #ffb41c80; }
+.rewards-milestone:nth-of-type(1) { left: 0; bottom: 31%; }
+.rewards-milestone:nth-of-type(2) { left: 14.3%; bottom: 36%; }
+.rewards-milestone:nth-of-type(3) { left: 28.6%; bottom: 44%; }
+.rewards-milestone:nth-of-type(4) { left: 42.9%; bottom: 50%; }
+.rewards-milestone:nth-of-type(5) { left: 57.2%; bottom: 55%; }
+.rewards-milestone:nth-of-type(6) { left: 71.5%; bottom: 61%; }
+.rewards-milestone:nth-of-type(7) { left: 85.8%; bottom: 74%; }
+@media (max-width: 1210px), (max-height: 750px) {
+  .rewards-journey { display: none; }
+}
+.rewards-trail { display: flex; gap: 6px; padding: 10px; justify-content: center; }
+.rewards-screen .rewards-medal {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  cursor: pointer;
+  padding: 4px 2px;
+  min-height: 44px;
+  flex: 1 1 0;
+  min-width: 44px;
+  max-width: 164px;
+  font: 13px/1.35 var(--font-pixel-ui);
+}
+.rewards-screen .rewards-medal:active { transform: translateY(2px); }
+.rewards-medal :is(img,svg) { width: 44px; height: 44px; image-rendering: pixelated; }
+.rewards-screen .rewards-medal:not([data-status=earned]) { background: linear-gradient(#325683,#132d4f); }
+.rewards-medal:not([data-status=earned]) :is(img,svg) { filter: brightness(0); opacity: .8; }
+.rewards-screen .rewards-footer { padding: 8px 16px; background: #081937; border-color: #3f5d87; }
+@media (max-width: 1350px), (max-height: 860px) {
+  .rewards-medal span { display: none; }
+}
+@media (max-width: 980px) {
+  .rewards-screen .rewards-header { grid-template-columns: minmax(0,1fr) auto; gap: 6px 12px; padding: 10px; }
+  .rewards-screen .rewards-heading { grid-area: 2 / 1 / 3 / 3; justify-content: space-between; }
+  .rewards-screen .rewards-filters { grid-area: 4 / 1 / 5 / 3; }
+  .rewards-mastery { grid-area: 3 / 1 / 4 / 3; }
+  .rewards-trail { flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+  .rewards-trail { display: none; }
+  .rewards-journey { display: block; position: relative; height: 65px; }
+  .rewards-landscape { height: 188px; position: absolute; bottom: 0; left: 0; }
+  .rewards-milestone, .rewards-landscape h2 { display: none; }
+  .rewards-screen .rewards-header { grid-template-columns: minmax(0,1fr) minmax(44%,auto); }
+  .rewards-screen .rewards-filter { padding: 5px; }
+}
+@media (max-height: 540px) {
+  .rewards-screen .rewards-cabinet { min-height: 350px; }
+  .rewards-screen .rewards-header { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 6px; }
+  .rewards-screen .rewards-header__account, .rewards-journey, .rewards-trail, .rewards-mastery { display: none; }
+  .rewards-screen .rewards-filters { flex: 1 1 270px; }
+}
+
+/* Put the condition and the playable action above the object's story. */
+.rewards-screen .reward-card__description { margin: 12px 0 0; }
+.rewards-screen .reward-card__condition { margin-top: 0; }
+@media (min-width: 701px) {
+  .rewards-screen .reward-card__top { margin: 0; }
+  .rewards-screen .reward-card__art { width: 64px; height: 64px; flex-basis: 64px; }
+  .rewards-screen .reward-card__art :is(img,svg) { width: 60px; height: 60px; }
+  .rewards-screen .reward-card h2 { font-size: 18px; margin: 6px 0; }
+  .rewards-screen .reward-card__condition { padding-top: 5px; }
+  .rewards-screen .reward-card__action, .rewards-screen .reward-card__progress { margin-top: 6px; }
+}
