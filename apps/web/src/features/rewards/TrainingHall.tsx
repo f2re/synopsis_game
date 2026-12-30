@@ -8,6 +8,7 @@ interface TrainingHallProps {
   user: SessionUser | null;
   onLogin: () => void;
   onStartShift: () => void;
+  onMode: (mode: '/duel' | '/cup') => void;
   onStartBlitz: () => void;
   onOpenCourse: () => void;
   onClose: () => void;
@@ -113,6 +114,10 @@ export function TrainingHall(props: TrainingHallProps) {
   const { user, onLogin, onClose } = props;
   const display = user?.roles.includes('display');
   return <section className="training-hall" aria-label="Личное соревнование">
+    {!display && <div className="hall-modes">
+      <button type="button" onClick={() => props.onMode('/duel')}><strong>Синоптическая дуэль</strong><span>Два игрока · три раунда</span></button>
+      <button type="button" onClick={() => props.onMode('/cup')}><strong>Кубок группы</strong><span>Четыре игрока · два полуфинала и финал</span></button>
+    </div>}
     {user && !display ? <HallBoard key={user.id} {...props} user={user} /> : <>
       <div className="hall-stage">
         <h3>Моя лучшая смена</h3>
@@ -126,6 +131,5 @@ export function TrainingHall(props: TrainingHallProps) {
         {!display && <button type="button" onClick={onLogin} className="hall-primary">Войти в учебную группу</button>}
       </div>
     </>}
-    <p className="hall-limit">В зале доступна личная тренировка. Сетевые дуэли и турниры ещё не открыты.</p>
   </section>;
 }

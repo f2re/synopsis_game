@@ -14,11 +14,12 @@ export type ReadingDesk = keyof typeof decks;
 
 interface Props {
   desk: ReadingDesk;
+  onFronts: () => void;
   onArticle: (title: string, id: string) => void;
   onClose: () => void;
 }
 
-export function StationStudyDesk({ desk, onArticle, onClose }: Props) {
+export function StationStudyDesk({ desk, onFronts, onArticle, onClose }: Props) {
   const deck = decks[desk];
   const [queue, setQueue] = useState<readonly string[]>(deck.articles);
   const [revealed, setRevealed] = useState(false);
@@ -40,6 +41,7 @@ export function StationStudyDesk({ desk, onArticle, onClose }: Props) {
       <strong>{deck.name}</strong>
       <span>Разобрано {count} из {deck.articles.length}</span>
       <div aria-hidden="true">{deck.articles.map((id, i) => <i key={id} data-complete={i < count} />)}</div>
+      {desk === 'cartography' && <button className="hub-action hub-action--primary" type="button" onClick={onFronts}>Фронты на карте</button>}
     </div>
     <div className="study-desk__card">
       <h3 tabIndex={-1} ref={heading} aria-live="polite">{card?.title ?? (queue.length ? 'Материал недоступен' : 'Все карточки разобраны')}</h3>

@@ -13,6 +13,7 @@ import './BlitzWorkspace.css';
 interface BlitzWorkspaceProps {
   user: SessionUser;
   onExit: () => void;
+  onOpenFronts: () => void;
   onStartPractice: () => void;
 }
 type RoundNotice = { text: string; correct?: boolean };
@@ -67,7 +68,7 @@ function checkRound(round: BlitzSession) {
   }
 }
 
-export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspaceProps) {
+export function BlitzWorkspace({ user, onExit, onOpenFronts, onStartPractice }: BlitzWorkspaceProps) {
   const [lobby, setLobby] = useState<BlitzLobby | null>(null);
   const [session, setSession] = useState<BlitzSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -322,6 +323,7 @@ export function BlitzWorkspace({ user, onExit, onStartPractice }: BlitzWorkspace
               <p>Первый уровень учитывается отдельно.</p>
               <button type="button" className="shift-primary" onClick={onStartPractice}>К учебной смене</button>
             </div>}
+            <button type="button" className="secondary-button" disabled={busy} onClick={onOpenFronts}>Фронты на карте · без таймера</button>
           </section>}
 
           {active && session.task && <>

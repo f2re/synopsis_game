@@ -102,6 +102,12 @@ async function checkDesks({ page, base, report, waitForCampus }) {
     await closed();
     await key('Space');
     await opened();
+    const mapShortcut = async () => {
+      if (desk !== 'cartography') return;
+      await key('Tab');
+      await focused(button('Фронты на карте'), 'cartography exercise');
+    };
+    await mapShortcut();
     // Repeat moves the first term behind the others, without earning progress.
     for (const [index, done, again] of [[0, 0, true], [1, 0], [2, 1], [0, 2]]) {
       await reveal(deck[index], done);
@@ -124,6 +130,7 @@ async function checkDesks({ page, base, report, waitForCampus }) {
     for (const [index, article] of deck.entries()) {
       await sign.press('Enter');
       await opened();
+      if (index) await mapShortcut();
       for (let n = 0; n < index; n++) {
         await reveal(deck[n], n);
         await key('Space');

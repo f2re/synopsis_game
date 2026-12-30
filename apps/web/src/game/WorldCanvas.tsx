@@ -17,8 +17,8 @@ type StationView = { mode: 'overview' | 'detail'; canPanLeft: boolean; canPanRig
 
 /** The world receives aggregate presence; the account portrait belongs to React. */
 const entranceAction: Record<string, string> = {
-  codepost: 'Выбрать занятие КН-01', hall: 'Сравнить смены и разобрать ошибки', archive: 'Библиотека и читальный зал',
-  lab: 'Карточки высотного анализа', radar: 'Карточки облаков и осадков', cartography: 'Карточки синоптической карты',
+  codepost: 'Выбрать занятие КН-01', hall: 'Дуэль, кубок группы и разбор смен', archive: 'Библиотека и читальный зал',
+  lab: 'Карточки высотного анализа', radar: 'Карточки облаков и осадков', cartography: 'Фронты на карте и карточки',
 };
 
 export function WorldCanvas({ stationPresence }: { stationPresence: number }) {

@@ -1,10 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { assertPublicTaskSafe, createTaskInstance, validateTaskAnswer, type TaskDefinition, type PublicTaskInstance } from '@synopsis/content-engine';
+import type { TaskDefinition, PublicTaskInstance } from '@synopsis/content-engine';
+import { buildPracticeTask, loadPracticePack, reviewPracticeTask, type Answer } from './practicePack.js';
 import type { TrainingState } from '../equipment/model.js';
 import type { TrainingStore } from '../equipment/trainingStore.js';
-import { LEVEL_ONE_MAX_START_KEYS, LEVEL_ONE_PACK, LEVEL_ONE_REQUEST_ID } from './levelOneRules.js';
+import { LEVEL_ONE_MAX_START_KEYS, LEVEL_ONE_REQUEST_ID } from './levelOneRules.js';
 import { ShiftError } from './shiftService.js';
 
 // A practice route only. Do not infer mastery, rewards or a licence from these runs.
@@ -28,8 +27,6 @@ interface Plan {
   task_slots: unknown[];
   pass_threshold_accuracy?: number;
 }
-interface Answer { value?: number; choiceIndex?: number; stationId?: string; order?: number[] }
-interface Option { id: number; label: string }
 export interface CourseRun {
   id: string;
   revision: string;
@@ -41,57 +38,12 @@ export interface CourseRun {
   correct: number;
 }
 
-function invalid(): never {
-  throw new ShiftError(400, 'Проверьте формат ответа.', 'invalid_course_answer');
+function taskAt(run: CourseRun, stage: Stage, index: number) {
+  return buildPracticeTask(stage.tasks[index], run.seed + index, run.id + ':' + (index + 1));
 }
 
 function adjudicate(run: CourseRun, stage: Stage, index: number, raw: unknown) {
-  const { definition, publicTask, validationContext } = taskAt(run, stage, index);
-  if (!raw || Array.isArray(raw) || typeof raw !== 'object' || Object.keys(raw).length !== 1) invalid();
-  const { value, choiceIndex, stationId, order } = raw as Answer;
-  const payload = publicTask.payload!;
-  const unit = publicTask.response.unit ? ' ' + publicTask.response.unit : '';
-  let selected: string;
-  switch (publicTask.response.kind) {
-    case 'numeric':
-      if (typeof value !== 'number' || !Number.isFinite(value)) invalid();
-      selected = String(value).replace('.', ',') + unit;
-      break;
-    case 'choice': {
-      const option = (payload.options as Option[]).find(x => x.id === choiceIndex);
-      if (!option) invalid();
-      selected = option.label;
-      break;
-    }
-    case 'sequence': {
-      const steps = payload.steps as Option[];
-      if (!Array.isArray(order) || order.length !== steps.length || new Set(order).size !== steps.length) invalid();
-      selected = order.map(id => steps.find(x => x.id === id)?.label ?? invalid()).join(' → ');
-      break;
-    }
-    case 'findError': {
-      const station = (payload.stations as { id: string; name: string }[]).find(x => x.id === stationId);
-      if (!station) invalid();
-      selected = station.name;
-      break;
-    }
-    default: invalid();
-  }
-  const { correct, correctAnswer } = validateTaskAnswer(definition, validationContext, raw);
-  const expected = Array.isArray(correctAnswer) ? correctAnswer.join(' → ')
-    : typeof correctAnswer === 'number' ? String(correctAnswer).replace('.', ',') + unit : String(correctAnswer);
-  return { question: publicTask.question, selected, correct, expected, explanation: definition.explanation,
-    sources: definition.sources!.map(({ source_id, locator }) => ({ sourceId: source_id, locator })) };
-}
-
-function taskAt(run: CourseRun, stage: Stage, index: number) {
-  const definition = stage.tasks[index];
-  const built = createTaskInstance(definition, {
-    seed: run.seed + index, instanceId: run.id + ':' + (index + 1), contentPack: LEVEL_ONE_PACK,
-  });
-  const task = built.publicTask;
-  assertPublicTaskSafe(task);
-  return { definition, ...built };
+  return reviewPracticeTask(taskAt(run, stage, index), raw);
 }
 
 function session(run: CourseRun, stage: Stage) {
@@ -111,14 +63,7 @@ export class CourseService {
   constructor(private readonly store: TrainingStore) {}
 
   async init(root: string) {
-    const read = async (file: string) => JSON.parse(await readFile(join(root, file), 'utf8'));
-    const [plan, pack, bank, wording] = await Promise.all([
-      read('levels/kn01_level1.json'), read('packs/kn01_level1.json'), read('tasks/kn01_level1_templates.json'),
-      read('course/kn01_practice.ru.json'),
-    ]);
-    if (pack.id + '@' + pack.version !== LEVEL_ONE_PACK || pack.status !== 'approved' || pack.level_id !== plan.level_id
-      || !pack.review?.publication_allowed || pack.review.independent_verification !== 'passed'
-      || pack.review.methodical !== 'passed' || pack.review.source_check !== 'passed') throw Error('Пакет курса не утверждён');
+    const { plan, pack, definitionOf } = await loadPracticePack(root);
     this.stages.clear();
     for (const item of plan.shifts as Plan[]) {
       const final = item.id === 'shift_exam';
@@ -130,31 +75,7 @@ export class CourseService {
         || !requires.every(id => this.stages.has(id)) || (final && item.pass_threshold_accuracy !== 0.85)) {
         throw Error('Неверный план смены ' + item.id);
       }
-      const tasks = ids.map(id => {
-        const task = bank.tasks.find((t: TaskDefinition) => t.id === id);
-        if (!pack.tasks.includes(id) || !task?.review?.publication_allowed || !task.review.method_reviewed
-          || !task.review.source_checked || !task.sources?.length || task.method_profile !== pack.method_profile) {
-          throw Error('Задание не проверено ' + id);
-        }
-        // Only practice copy may change. Keep all ids, validation data, numeric values and answer indices.
-        const patch = wording[id];
-        if (!patch) return task as TaskDefinition;
-        const copy = structuredClone(task);
-        if (patch.question) {
-          copy.question = patch.question;
-          if (copy.payload.prompt) copy.payload.prompt = patch.question;
-        }
-        if (patch.explanation) copy.explanation = patch.explanation;
-        if (patch.locator) copy.sources[0].locator = patch.locator;
-        if (patch.options) {
-          if (patch.options.length !== copy.payload.options.length) throw Error('Число вариантов ' + id);
-          copy.payload.options = patch.options;
-        }
-        if (patch.stationNames) {
-          copy.payload.stations.forEach((s: { name: string }, i: number) => { s.name = patch.stationNames[i]; });
-        }
-        return copy as TaskDefinition;
-      });
+      const tasks = ids.map(definitionOf);
       this.stages.set(item.id, { id: item.id, number: item.number, requires, tasks,
         title: item.title.split(': ').at(-1)!, minimum: Math.ceil(tasks.length * (item.pass_threshold_accuracy ?? 0)) });
     }

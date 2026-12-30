@@ -26,7 +26,10 @@ const LevelMap = lazy(() => import('./features/hub/LevelMap').then(module => ({ 
 const LevelOneScreen = lazy(() => import('./features/levelOne/LevelOneScreen').then((module) => ({ default: module.LevelOneScreen })));
 const RewardsScreen = lazy(() => import('./features/rewards/RewardsScreen').then((module) => ({ default: module.RewardsScreen })));
 
-type StudyDestination = '/shift' | '/blitz' | '/level-one' | '/course';
+const ArenaScreen = lazy(() => import('./features/arena/ArenaScreen').then(module => ({ default: module.ArenaScreen })));
+const FrontPracticeScreen = lazy(() => import('./features/map/FrontPracticeScreen').then(module => ({ default: module.FrontPracticeScreen })));
+
+type StudyDestination = '/fronts' | '/cup' | '/duel' | '/shift' | '/blitz' | '/level-one' | '/course';
 
 function closeGuestPage() {
   // A protected deep link can itself name another protected destination.
@@ -120,7 +123,7 @@ export function App() {
   }, [path]);
 
   useEffect(() => {
-    const guestPage = !booting && !user && ['/profile/avatar', '/rewards', '/level-one', '/course', '/shift', '/blitz'].includes(path);
+    const guestPage = !booting && !user && ['/profile/avatar', '/rewards', '/level-one', '/course', '/shift', '/blitz', '/duel', '/cup', '/fronts'].includes(path);
     if (!guestPage && !['/archive', '/help', '/library', '/settings', '/rewards'].includes(path)) return;
     function onEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
@@ -220,9 +223,9 @@ export function App() {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : user?.roles.includes('admin')
       ? <AdminScreen currentUser={user} onBack={() => navigate('/')} />
       : <AdminLoginScreen currentUser={user} onLogin={(adminUser) => { setUser(adminUser); navigate('/admin', true); }} onBack={() => navigate('/')} />;
-  } else if (!booting && user?.roles.includes('display') && ['/', '/campus', '/profile/avatar', '/shift', '/blitz', '/level-one', '/course', '/rewards'].includes(path)) {
+  } else if (!booting && user?.roles.includes('display') && ['/', '/campus', '/profile/avatar', '/fronts', '/duel', '/cup', '/shift', '/blitz', '/level-one', '/course', '/rewards'].includes(path)) {
     screen = <main className="station-page"><PixelCard variant="dialog"><h1>Профиль большого экрана</h1><p>Для занятий нужен учебный профиль. Этот сеанс предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button><button type="button" className="station-back" onClick={requestExit}>Выйти из профиля</button></PixelCard></main>;
-  } else if (path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/course' || path === '/rewards') {
+  } else if (path === '/fronts' || path === '/duel' || path === '/cup' || path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/course' || path === '/rewards') {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : !user
       ? <LoginScreen intent={path} onOpenAdmin={openAdmin} onLogin={(profile) => { setUser(profile); setSessionNotice(''); }} onClose={closeGuestPage} sessionNotice={sessionNotice} />
       : path === '/profile/avatar'
@@ -234,15 +237,18 @@ export function App() {
             initialSection={section === 'badges' || section === 'appearance' || section === 'inventory' ? section : undefined} />
         : path === '/rewards'
           ? <RewardsScreen key={user.id} user={user} onBack={returnFromPage} backLabel={returnLabel(backTarget)} onNavigate={navigate} />
-        : path === '/course' ? <LevelMap key={user.id} user={user} onExit={() => navigate('/')} />
+        : path === '/duel' || path === '/cup'
+          ? <ArenaScreen key={user.id} user={user} mode={path === '/cup' ? 'cup' : 'duel'} onBack={returnFromPage} />
+        : path === '/fronts' ? <FrontPracticeScreen key={user.id} onBack={returnFromPage} />
+        : path === '/course' ? <LevelMap key={user.id} user={user} fromRewards={backTarget === '/rewards'} onExit={backTarget === '/rewards' ? returnFromPage : () => navigate('/')} />
         : path === '/level-one' ? <LevelOneScreen key={user.id} onOpenCourse={openCourse} user={user} onExit={returnFromPage} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={openRewards} />
         : path === '/blitz'
-          ? <BlitzWorkspace key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} />
+          ? <BlitzWorkspace onOpenFronts={() => openStudy('/fronts')} key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} />
           : <SeamlessShiftFlow key={user.id} resultId={query.get('result')} onExit={returnFromPage}
               onRecord={id => navigate('/shift?result=' + encodeURIComponent(id), true)}
               onOpenBlitz={startBlitz} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;
   } else if (path === '/' || path === '/campus') screen = <HubScreen
-    user={user} onOpenReport={id => navigate('/shift?result=' + encodeURIComponent(id))} onLoginClick={openLogin} onLogout={requestExit}
+    user={user} onMode={openStudy} onOpenReport={id => navigate('/shift?result=' + encodeURIComponent(id))} onLoginClick={openLogin} onLogout={requestExit}
     onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne} onOpenCourse={openCourse}
     onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={openAdmin}
     onOpenLibrary={() => navigate('/library')} onReadArticle={(title, id) => navigate('/library?q=' + encodeURIComponent(title) + '&read=' + encodeURIComponent(id))} onVisitArchive={() => {
@@ -255,7 +261,7 @@ export function App() {
   />;
   else screen = <main className="station-page station-exit"><section className="station-exit__card"><h1>Такой страницы пока нет</h1><p>Вернитесь на станцию: там доступны занятия, библиотека и помощь.</p><button type="button" className="station-back" onClick={() => navigate('/', true)}>На станцию</button></section></main>;
 
-  const focusKey = ['/shift', '/blitz', '/level-one', '/course', '/profile/avatar', '/rewards', '/admin'].includes(path) ? `${path}:${booting}:${user?.id ?? 'guest'}` : path;
+  const focusKey = ['/duel', '/cup', '/fronts', '/shift', '/blitz', '/level-one', '/course', '/profile/avatar', '/rewards', '/admin'].includes(path) ? `${path}:${booting}:${user?.id ?? 'guest'}` : path;
   const stationWorld = path === '/' || path === '/campus';
   const routeContent = <><RouteHeadingFocus key={focusKey} />{screen}</>;
   return <AtmosphereProvider surface={exiting ? 'silent' : screenSurface(path)}>

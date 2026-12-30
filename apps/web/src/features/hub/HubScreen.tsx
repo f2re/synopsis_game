@@ -26,6 +26,7 @@ interface HubScreenProps {
   onOpenSetCode: () => void;
   onOpenReport: (id: string) => void;
   onStartShift: () => void;
+  onMode: (path: '/fronts' | '/duel' | '/cup') => void;
   onStartBlitz: () => void;
   onOpenCourse: () => void;
   onStartLevelOne: () => void;
@@ -54,7 +55,7 @@ const facilities: Record<string, { title: string; icon: string; description: str
   lab: { title: 'Аэрологический павильон', icon: 'weather', action: 'lab', description: 'Самопроверка' },
 };
 
-export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenCourse, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onReadArticle, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
+export function HubScreen({ user, onMode, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenCourse, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onReadArticle, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
   const requestedRenderer = resolveHubRendererMode();
   const rendererMode = useMemo(() => requestedRenderer === 'three2d' && supportsWebGL2() ? 'three2d' : 'legacy2d', [requestedRenderer]);
   const SelectedWorldCanvas = rendererMode === 'three2d' ? ExperimentalWorldCanvas : WorldCanvas;
@@ -256,9 +257,9 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
         sessionPending={sessionPending}
       />
 
-      {selectedFacility === 'hall' && <HubDialog title="Турнирный зал" subtitle="Личная тренировка" icon="trophy" onClose={() => setSelectedFacility(null)}>
+      {selectedFacility === 'hall' && <HubDialog title="Турнирный зал" subtitle="Соревнования группы" icon="trophy" onClose={() => setSelectedFacility(null)}>
         <Suspense fallback={<p role="status">Открываем зал…</p>}>
-          <TrainingHall user={user} onClose={() => setSelectedFacility(null)}
+          <TrainingHall user={user} onMode={mode => closeThen(() => onMode(mode))} onClose={() => setSelectedFacility(null)}
             onLogin={() => onLoginClick()} onStartShift={() => closeThen(onStartShift)}
             onStartBlitz={() => closeThen(onStartBlitz)} onOpenCourse={() => closeThen(onOpenCourse)} />
         </Suspense>
@@ -267,7 +268,7 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
       {desk && facility && <HubDialog title={facility.title} subtitle="Самопроверка · без оценки"
         icon={facility.icon} onClose={() => setSelectedFacility(null)}>
         <Suspense fallback={<p role="status">Открываем карточки…</p>}>
-          <StationStudyDesk key={desk} desk={desk} onClose={() => setSelectedFacility(null)}
+          <StationStudyDesk key={desk} onFronts={() => closeThen(() => onMode('/fronts'))} desk={desk} onClose={() => setSelectedFacility(null)}
             onArticle={(title, id) => closeThen(() => onReadArticle(title, id))} />
         </Suspense>
       </HubDialog>}
@@ -290,6 +291,7 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
         atPost={selectedFacility === 'codepost'} shortcut={shortcut} overview={view} signedIn={Boolean(user)}
         sessionPending={sessionPending} onClose={() => { setActiveModal(null); setSelectedFacility(null); }}
         onCourse={() => closeThen(onOpenCourse)} onShift={() => closeThen(onStartShift)}
+        onFronts={() => closeThen(() => onMode('/fronts'))}
         onBlitz={() => closeThen(onStartBlitz)} onLibrary={() => closeThen(onOpenLibrary)}
         onArchive={() => openScene('archive')} />}
 

@@ -1,3 +1,5 @@
+import { ArenaService } from './modules/arena/arenaService.js';
+import { FrontPractice } from './modules/shift/frontPractice.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -46,6 +48,9 @@ const version = process.env.SYNOPSIS_VERSION ?? (() => {
 })();
 
 const equipment = new EquipmentService({ storePath: EQUIPMENT_STORE });
+const arena = new ArenaService({ storePath: resolve(dirname(STORE_PATH), 'arena.json'), contentRoot: CONTENT_ROOT });
+await arena.init();
+const fronts = new FrontPractice();
 const shifts = new ShiftService({ contentRoot: CONTENT_ROOT, attemptLogPath: ATTEMPT_LOG_PATH, equipment, avatarAssetsRoot: AVATAR_ASSETS_ROOT });
 await shifts.init();
 const course = new CourseService(equipment.store);
@@ -208,6 +213,16 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (path === '/api/arena' && (request.method === 'GET' || request.method === 'POST')) {
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
+      sendJson(response, 200, await arena.handle(user, request.method === 'POST' ? await readJson(request) : undefined));
+      return;
+    }
+    if (path === '/api/fronts' && (request.method === 'GET' || request.method === 'POST')) {
+      const user = requireLevelOnePlayer(identity.me(bearer(request)));
+      sendJson(response, 200, fronts.handle(user.id, request.method === 'POST' ? await readJson(request) : undefined));
+      return;
+    }
     if (request.method === 'GET' && path === '/api/course') {
       const user = requireLevelOnePlayer(identity.me(bearer(request)));
       sendJson(response, 200, course.map(user.id));

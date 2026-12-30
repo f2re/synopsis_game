@@ -74,7 +74,7 @@ function Question({ task, final, pending, onAnswer }: {
   </form>;
 }
 
-export function LevelMap({ onExit, user }: { onExit: () => void; user: SessionUser }) {
+export function LevelMap({ onExit, user, fromRewards = false }: { onExit: () => void; user: SessionUser; fromRewards?: boolean }) {
   const [stages, setStages] = useState<CourseStage[]>([]);
   const [run, setRun] = useState<CourseSession | null>(null);
   const [feedback, setFeedback] = useState(false);
@@ -104,17 +104,32 @@ export function LevelMap({ onExit, user }: { onExit: () => void; user: SessionUs
     }
   }
 
-  function showMap() {
+  async function loadStage(item: CourseStage, review: boolean, signal: AbortSignal) {
+    const next = review && item.lastId ? await api.courseRun(item.lastId, signal)
+      : item.activeId ? await api.courseRun(item.activeId, signal)
+      : await api.startCourse(item.id, newStudyRequestId(), signal);
+    if (!signal.aborted) { setFeedback(false); setRun(next); }
+  }
+
+  function loadMap(requested?: string | null) {
     void transact(async signal => {
       const next = await api.course(signal);
       if (signal.aborted) return;
       setStages(next);
       setRun(null);
       setFeedback(false);
+      // A deep link alone cannot start practice. Check the latest permissions,
+      // then consume this in-app choice, so refresh never creates a second run.
+      const choice = next.find(item => item.id === requested && !item.missing.length);
+      if (choice && !history.state?.openedCourseStage) {
+        history.replaceState({ ...history.state, openedCourseStage: choice.id }, '');
+        await loadStage(choice, false, signal);
+      }
     });
   }
+  function showMap() { loadMap(); }
   useEffect(() => {
-    showMap();
+    loadMap(fromRewards ? new URLSearchParams(window.location.search).get('stage') : null);
     return () => { request.current?.abort(); request.current = null; };
   }, []);
 
@@ -135,12 +150,7 @@ export function LevelMap({ onExit, user }: { onExit: () => void; user: SessionUs
   }, [run, pending, onExit]);
 
   function open(item: CourseStage, review = false) {
-    void transact(async signal => {
-      const next = review && item.lastId ? await api.courseRun(item.lastId, signal)
-        : item.activeId ? await api.courseRun(item.activeId, signal)
-        : await api.startCourse(item.id, newStudyRequestId(), signal);
-      if (!signal.aborted) { setFeedback(false); setRun(next); }
-    });
+    void transact(signal => loadStage(item, review, signal));
   }
 
   function answer(value: unknown) {
@@ -162,7 +172,7 @@ export function LevelMap({ onExit, user }: { onExit: () => void; user: SessionUs
             + ' · ' + (mode === 'question' ? run.answered + 1 : run.answered) + ' из ' + run.total : 'Станция 26063  /  ' + user.displayName}</small>
           <h1 tabIndex={-1}>{stage?.title ?? 'Карта курса КН-01'}</h1>
         </div>
-        <button type="button" disabled={pending && !!run} onClick={run ? showMap : onExit}>{run ? 'К карте' : 'На станцию'}</button>
+        <button type="button" disabled={pending && !!run} onClick={run ? showMap : onExit}>{run ? 'К карте' : fromRewards ? 'К наградам' : 'На станцию'}</button>
       </header>
       {fault && <div role="alert">{fault} <button onClick={showMap}>Обновить карту</button></div>}
       {!run && !!stages.length && <>

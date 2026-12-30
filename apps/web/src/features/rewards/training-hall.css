@@ -95,3 +95,19 @@
   .hall-tape { grid-template-columns: repeat(5,minmax(44px,1fr)); }
   .hall-actions { align-items: stretch; flex-direction: column; }
 }
+
+.hall-modes {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px,100%),1fr));
+  gap: 10px; padding: 4px 16px 16px;
+}
+.training-hall .hall-modes button {
+  display: grid; gap: 3px; padding: 10px;
+  color: #d8ebff; background: linear-gradient(120deg, #214f91, #0a2047 83%);
+  border: 2px solid #6199e5; box-shadow: inset 0 2px #ceedff2e, 0 3px #020919;
+}
+.training-hall .hall-modes button + button {
+  color: #ffeaca; background: linear-gradient(120deg, #74323d, #361930 83%); border-color: #d58469;
+}
+.training-hall .hall-modes button:hover { border-color: #ffe2a1; filter: brightness(1.25); }
+.training-hall .hall-modes strong { font-size: 21px; color: white; }
+.training-hall .hall-modes span { font-size: 15px; }

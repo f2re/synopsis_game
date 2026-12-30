@@ -34,13 +34,14 @@ interface ActivityProps {
   onClose: () => void;
   onCourse: () => void;
   onShift: () => void;
+  onFronts: () => void;
   onBlitz: () => void;
   onLibrary: () => void;
   onArchive: () => void;
 }
 
 /** The building and the dock offer the same training path. */
-export function StationActivities({ atPost, shortcut, overview, signedIn, sessionPending, onClose, onCourse, onShift, onBlitz, onLibrary, onArchive }: ActivityProps) {
+export function StationActivities({ atPost, shortcut, overview, signedIn, sessionPending, onClose, onCourse, onShift, onFronts, onBlitz, onLibrary, onArchive }: ActivityProps) {
   const shift = overview?.active;
   const round = overview?.blitz;
   const timed = round && round.remainingMs > 0;
@@ -70,6 +71,11 @@ export function StationActivities({ atPost, shortcut, overview, signedIn, sessio
         <span><strong>Карта курса КН-01</strong><small>Пять учебных смен и итоговая тренировка</small></span>
         <b>К карте ›</b>
       </button>
+      {!atPost && <button type="button" className="hub-route-card hub-fronts" disabled={sessionPending} onClick={onFronts}>
+        <PixelIcon name="map" size={40} alt="" />
+        <span><strong>Фронты на карте</strong><small>Четыре задания на чтение знаков</small></span>
+        <b>К карте ›</b>
+      </button>}
       {!atPost && <div className="hub-reference-links">
         <button type="button" className="hub-route-card" onClick={onLibrary}>
           <PixelIcon name="library" size={40} alt="" /><span><strong>Библиотека понятий</strong><small>Поиск и закладки</small></span>

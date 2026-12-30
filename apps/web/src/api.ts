@@ -394,6 +394,10 @@ export function setSessionToken(token: string | null): void {
     storageUnavailable = false;
   } catch { storageUnavailable = true; }
 }
+export function authenticatedRequest<T>(path: string, init: RequestInit = {}) {
+  return request<T>(path, init, true);
+}
+
 async function request<T>(path: string, init: RequestInit = {}, authenticated = false): Promise<T> {
   const headers = new Headers(init.headers);
   let requestToken: string | null = null;

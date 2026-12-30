@@ -35,9 +35,9 @@ export function StationNavDock({
         </svg>
         <span><strong>Блиц</strong><small>{blitzHint}</small></span>
       </button>
-      <button type="button" className="hub-dock__button hub-dock__hall" onClick={onHall} aria-haspopup="dialog" aria-label="Турнирный зал · Мой рекорд">
+      <button type="button" className="hub-dock__button hub-dock__hall" onClick={onHall} aria-haspopup="dialog" aria-label="Турнирный зал · Дуэль, кубок и мой рекорд">
         <PixelIcon name="trophy-gold" size={32} alt="" />
-        <span><strong>Мой рекорд</strong><small>Зал турниров</small></span>
+        <span><strong>Турнир</strong><small>Дуэль · Кубок</small></span>
       </button>
       <button type="button" className="hub-dock__button hub-dock__route" onClick={onOpenActivities} aria-haspopup="dialog">
         <PixelIcon name="cartography" size={32} alt="" />

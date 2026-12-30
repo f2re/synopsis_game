@@ -98,102 +98,277 @@ html[data-reduced-motion="true"] .rewards-screen *, html[data-low-power="true"] 
   .reward-card__art { forced-color-adjust: none; }
 }
 
-.rewards-goal { display: none; }
-@media (min-width: 1100px) and (min-height: 620px) and (forced-colors: none) {
-  .rewards-screen {
-    --path-border: #547db7;
-    --path-glint: #ffe4a7;
-    --path-pane: linear-gradient(145deg,#173c70f5,#0a1c3bfa 55%,#07152dfc);
-    --path-rim: 0 0 0 3px #050e24, 0 4px 0 3px #020b1d, inset 0 2px #caedff44;
-    display: grid; align-items: end; grid-template-columns: minmax(436px, 1fr) minmax(0, 1.38fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: clamp(20px, 2vw, 40px); padding: 20px clamp(20px, 2vw, 40px);
-  }
-  .rewards-screen .rewards-room-caption { display: none; }
-  .rewards-screen .rewards-cabinet, .career-track {
-    border: 2px solid var(--path-border); background: var(--path-pane); box-shadow: var(--path-rim);
-    width: 100%; box-sizing: border-box; grid-column: 2;
-  }
-  .rewards-screen .rewards-cabinet { grid-row: 1 / 3; }
-  .career-track { padding: 18px 20px; grid-column: 1; grid-row: 2; }
-  .career-track h2 { margin: 0; font: 26px/1.3 var(--font-pixel-ui); color: #f2faff; }
-  .career-track p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; color: #c8defc; }
-  .career-track__steps {
-    position: relative; display: flex; align-items: center; margin: 14px -20px;
-    padding: 36px 20px 30px; border-block: 2px solid #446896; isolation: isolate;
-  }
-  .career-track__steps::before {
-    content: ""; position: absolute; inset: 0; z-index: -1; image-rendering: pixelated;
-    background: linear-gradient(#17377322, #10204e66 55%, #061638aa),
-      url(/hub/r09/sky.png) 75% 50% / 1024px auto repeat-x, #19345a;
-  }
-  .career-track__link {
-    position: relative; flex: 1; height: 4px; background: #81a9c9; box-shadow: 0 0 0 2px #0a2247;
-  }
-  .career-track__link[data-reached=true] { background: #73f1da; }
-  .career-track__link::after {
-    content: ""; position: absolute; width: 8px; height: 8px; top: -2px; left: calc(50% - 4px);
-    background: #eafaff; clip-path: polygon(0 0,50% 0,50% 25%,75% 25%,75% 50%,100% 50%,100% 75%,75% 75%,75% 100%,0 100%,35% 50%);
-  }
-  .rewards-screen .rewards-button, .rewards-screen .rewards-filter {
-    background: linear-gradient(#204476,#122950); border-color: #507db1; color: #eef6ff;
-  }
-  .career-track__steps .rewards-button { padding: 2px; position: relative; width: 56px; height: 56px; box-shadow: 0 0 0 2px #0a1835, 0 5px #0a1835; }
-  .career-track__steps button span {
-    position: absolute; right: -2px; bottom: -8px; background: #0b1931; height: 20px; min-width: 20px;
-    border: 1px solid #6e90c4; font-size: 14px; line-height: 20px;
-  }
-  .career-track__steps img { image-rendering: pixelated; display: block; margin: auto; }
-  .career-track__steps button[data-locked=true] img { opacity: .65; }
-  .career-track__steps button[data-complete=true] span { color: #8bf5d8; border-color: #4abeba; }
-  .career-track__steps button[aria-pressed=true] { box-shadow: 0 0 0 2px #10223d, 0 0 0 4px #e7fbff, 0 0 20px #80ebff; border-color: #74d5ff; }
-  .career-track__detail { margin-bottom: 14px; }
-  .career-track__detail strong { font: 18px/1.35 var(--font-pixel-ui); color: #fff; }
-  .rewards-screen .rewards-filter[aria-pressed=true] {
-    color: white; background: linear-gradient(#235997,#18467d); border-color: #83caff; box-shadow: inset 0 -3px #71cdff;
-  }
-  .rewards-screen .rewards-goal .rewards-button {
-    color: #1b2843; background: linear-gradient(#ffe99f,#ffc660 65%,#eca156); border-color: #ffdb84;
-  }
-  .career-track > .rewards-button { width: 100%; font-size: 17px; }
-  .rewards-screen :is(.rewards-button, .rewards-filter):hover:enabled { border-color: #ffdc8a; background: #29568a; color: white; }
-  .rewards-screen .rewards-header { grid-template-columns: 1fr auto; gap: 10px; padding: 14px 18px; }
-  .rewards-screen .rewards-intro { display: none; }
-  .rewards-screen .rewards-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 274px), 1fr)); gap: 12px; padding-inline: 16px; }
-  .rewards-screen .reward-card { background: linear-gradient(#153464, #0d2042); border-color: #355780; }
-  .rewards-screen .reward-card__art { background: #344f79; border-color: var(--path-border); }
-  .rewards-screen .reward-card__condition { border-color: #34517a; }
-  .rewards-screen .reward-card--earned { border-color: #487a97; background: linear-gradient(#173c60,#102547); box-shadow: 0 3px #071b23; }
-  .rewards-screen .reward-card--earned .reward-card__state { color: #83ebcf; }
-  .rewards-screen .reward-card[data-goal=true] { border-color: #efbf64; box-shadow: inset 0 0 18px #f2c75c16; }
-  .rewards-screen .reward-card--earned .reward-card__art { background: #22496e; border-color: #5a91b9; box-shadow: inset 0 0 16px #13304a; }
-  .rewards-screen .reward-card--earned .reward-card__art :is(img,svg) { filter: none; }
-  .rewards-screen .rewards-footer { background: #0c2145; border-color: var(--path-border); padding: 10px 16px; }
-  .rewards-screen .reward-card__condition > span { color: #9fc9ed; }
-  .rewards-screen .reward-card__progress progress::-webkit-progress-value { background: #4fb7f5; }
-  .rewards-screen .reward-card__progress progress::-moz-progress-bar { background: #4fb7f5; }
+/* Desktop. The route and collectible shelf read different server records. */
+.rewards-screen[data-career=true] {
+  --edge: clamp(12px, 1.25vw, 32px);
+  --header: 64px;
+  --panels: clamp(144px, 18vh, 192px);
+  --rise: 16px;
+  --unit: 2px;
+  --sheet: max(144px, 16vh);
+  --tape: clamp(88px,11vh,112px);
+  --path-border: #547db7;
+  --path-glint: #ffe4a7;
+  --path-pane: linear-gradient(140deg, #193c6cf7, #0b1d3ef7 66%, #061631f7);
+  --path-rim: 0 0 0 2px #071530, 0 4px #050f24, inset 0 2px #caedff33;
+  display: grid; height: 100dvh; overflow: hidden; padding: 10px var(--edge) 12px;
+  grid-template-columns: 1fr 1.32fr 1fr;
+  grid-template-rows: var(--header) var(--panels) minmax(0,1fr) var(--tape) var(--sheet);
+  gap: 10px 14px; background: #122c56; color: #f0f6ff;
 }
-@media (min-width: 1100px) and (min-height: 700px) and (forced-colors: none) {
-  .rewards-goal {
-    display: block; grid-row: 1; grid-column: 1; align-self: start; padding: 18px 20px;
-    border: 2px solid #ddb566; box-shadow: var(--path-rim); isolation: isolate; position: relative;
-  }
-  .rewards-goal::before {
-    content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; image-rendering: pixelated;
-    background:
-      linear-gradient(90deg, #07162dfc 0%, #071737f2 25%, #091630b3 55%, #08153511 80%),
-      radial-gradient(ellipse 23% 40% at 84% 72%, #fbaa5844, transparent),
-      url(/hub/r09/night-architecture-ground.png) left 0 / 1024px auto no-repeat,
-      url(/hub/r09/night-sky.png) left top / 1024px auto no-repeat, #18346a;
-  }
-  .rewards-goal > div { max-width: 330px; }
-  .rewards-goal p { margin: 0; font-size: 15px; color: #c9defc; }
-  .rewards-goal strong { display: block; color: var(--path-glint); font: 24px/1.3 var(--font-pixel-ui); text-shadow: 0 2px #0b1c3b; }
-  .rewards-goal__progress { display: flex; align-items: center; gap: 12px; margin: 10px 0 14px; max-width: 230px; }
-  .rewards-goal progress { flex: 1; width: 0; height: 12px; background: #040f26; border: 1px solid #5277b1; }
-  .rewards-goal progress::-webkit-progress-bar { background: #040f26; }
-  .rewards-goal progress::-webkit-progress-value { background: #ffc352; }
-  .rewards-goal progress::-moz-progress-bar { background: #ffc352; }
-  .rewards-screen .reward-card:focus-within { border-color: #ffe58c; }
-  .reward-card h2:focus-visible { outline: 2px solid #ffe58c; outline-offset: 2px; }
+.rewards-panorama {
+  z-index: -1; position: absolute; inset: 0; image-rendering: pixelated;
+  /* Runtime R09 composition in world pixels, offset under the upper panels. */
+  --skyline: calc(var(--header) + var(--panels) - 2.5vw);
+  --scale: .1953125vw;
+  background:
+    linear-gradient(#07183b 0, #1f497d 8%, transparent var(--skyline)),
+    radial-gradient(ellipse 34% 16% at 62% calc(var(--skyline) + 8vw), #ffca76a6, #fc76734a 55%, transparent),
+    linear-gradient(transparent var(--skyline), #f592832e calc(var(--skyline) + 7vw), transparent calc(var(--skyline) + 15vw)),
+    linear-gradient(0deg, #031432 4%, #0a173abd 30%, transparent 53%),
+    url(/hub/r09/night-architecture-ground.png) left top calc(var(--skyline) + 10 * var(--scale)) / 100% auto no-repeat,
+    url(/hub/r09/night-water.png) left calc(305 * var(--scale)) top calc(var(--skyline) + 75 * var(--scale)) / calc(207 * var(--scale)) auto no-repeat,
+    url(/hub/r09/night-sky.png) left top var(--skyline) / 100% auto no-repeat, #14386d;
+}
+.rewards-screen[data-career=true] :is(.rewards-intro,.rewards-room-caption,.rewards-footer > span) { display: none; }
+.rewards-screen[data-career=true] .rewards-cabinet, .career-track { display: contents; }
+.rewards-screen[data-career=true] :is(.rewards-header,.rewards-tape,.career-track__summary,.career-track__detail,.career-track__notice,.rewards-goal) {
+  border: 2px solid var(--path-border); background: var(--path-pane); box-shadow: var(--path-rim);
+}
+.rewards-screen[data-career=true] :is(.rewards-button, .rewards-filter) {
+  color: #eef6ff; background: linear-gradient(#1e4476,#10284c); border-color: var(--path-border);
+  font-size: 16px; line-height: 20px; padding: 6px 12px;
+}
+.rewards-screen[data-career=true] .rewards-filter[aria-pressed=true] {
+  background: linear-gradient(#285da2,#19447e); border-color: #83caff; box-shadow: inset 0 -2px #71cdff;
+}
+.rewards-screen[data-career=true] .rewards-button:is(.career-track > button, .rewards-goal button) {
+  background: linear-gradient(#ffeaa4,#ffca67 66%,#f3ae4f); color: #142643;
+  border-color: #ffd581; box-shadow: inset 0 -2px #c8833d, inset 0 2px #fff6cb, 0 2px #06122a;
+}
+.rewards-screen[data-career=true] :is(.rewards-button,.rewards-filter):hover:enabled {
+  background: #29568a; color: #fff; border-color: #ffe59b;
+}
+.rewards-screen[data-career=true] .rewards-header {
+  grid-area: 1 / 1 / 2 / -1; grid-template-columns: minmax(120px,1fr) auto auto auto auto;
+  gap: 12px; align-items: center; padding: 6px 14px;
+}
+.rewards-screen[data-career=true] .rewards-header > button { grid-column: 5; grid-row: 1; }
+.rewards-screen[data-career=true] .rewards-header__account > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rewards-screen[data-career=true] .rewards-header__account small { color: #bdcff1; font-size: 16px; }
+.rewards-screen[data-career=true] .rewards-heading {
+  grid-column: 2; grid-row: 1; align-items: center; border-inline: 2px solid #39587d;
+  padding-inline: clamp(12px, 1.5vw, 28px);
+}
+.rewards-screen[data-career=true] .rewards-heading h1 { font-size: 32px; }
+.rewards-screen[data-career=true] .rewards-heading p { color: #d4e4fc; font-size: 16px; }
+.rewards-screen[data-career=true] .rewards-heading strong { font-size: 16px; }
+.rewards-screen[data-career=true] .rewards-filters { grid-column: 3; grid-row: 1; }
+.rewards-screen[data-career=true] .rewards-filter { flex: auto; }
+.rewards-screen[data-career=true] .rewards-header .rewards-inventory { grid-column: 4; }
+.career-track__notice { grid-area: 2 / 1 / 3 / 3; padding: 12px 20px; }
+.career-track__summary, .career-track__detail, .rewards-goal {
+  display: flex; flex-direction: column; justify-content: center;
+  position: relative; padding: 8px clamp(14px,1.4vw,26px);
+}
+.career-track p, .rewards-goal p { margin: 0; line-height: 20px; color: #c5dafa; }
+.career-track__summary { grid-area: 2 / 1; isolation: isolate; }
+.career-track__summary::before, .rewards-goal::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; image-rendering: pixelated;
+  background: linear-gradient(90deg,#071733fa,#0b2152c9 46%,#10244718),
+    linear-gradient(0deg,#f4946144,#dc437c24),
+    url(/hub/r09/sky.png) 84% center / 1024px auto no-repeat, #163869;
+}
+.career-track h2 { margin: 4px 0; font: 32px/1.2 var(--font-pixel-ui); color: white; text-shadow: 0 2px #102045; }
+.career-track__summary strong { color: var(--path-glint); }
+.career-track__meter { display: flex; gap: 4px; max-width: 240px; margin-top: 10px; }
+.career-track__meter span { flex: 1; height: 10px; border: 1px solid #78a2d6; background: #112346; box-shadow: 0 2px #08132b; }
+.career-track__meter span[data-complete=true] { background: #69ebd6; border-color: #bdfff8; }
+.career-track__detail { grid-area: 2 / 2; padding: 8px 16px 58px 104px; }
+.career-track__detail img {
+  position: absolute; left: 16px; top: calc(50% - 62px); image-rendering: pixelated;
+  filter: drop-shadow(0 0 8px #71c9ff5c);
+}
+.career-track__detail strong, .rewards-goal strong { color: var(--path-glint); display: block; font: 16px/22px var(--font-pixel-ui); }
+.career-track__detail p { margin-top: 4px; }
+.career-track > button { grid-area: 2 / 2; position: relative; align-self: end; margin: 0 clamp(14px,1.4vw,26px) 12px; }
+.rewards-screen[data-career=true] .rewards-goal { isolation: isolate; grid-area: 2 / 3; border-color: #e3ba6b; }
+.rewards-goal::before {
+  background: linear-gradient(90deg,#081733fc,#091a3ecc 60%,#0c204833),
+    url(/hub/r09/night-architecture-ground.png) left 20px / 1024px auto no-repeat,
+    url(/hub/r09/night-sky.png) left top / 1024px auto no-repeat, #132e5f;
+}
+.rewards-goal__progress { display: flex; align-items: center; gap: 12px; margin: 2px 0 6px; max-width: 240px; }
+.rewards-goal progress { flex: 1; width: 0; height: 12px; background: #040f26; border: 1px solid #5277b1; }
+.rewards-goal progress::-webkit-progress-bar { background: #040f26; }
+.rewards-goal progress::-webkit-progress-value { background: #ffc352; }
+.rewards-goal progress::-moz-progress-bar { background: #ffc352; }
+
+/* A continuous walk. Each post rises one flight, every idle frame is 32 × 48. */
+.career-track__steps {
+  grid-area: 3 / 1 / 4 / -1; position: relative; display: flex; align-items: end;
+  padding: 0 0 18px; margin-inline: calc(-1 * var(--edge)); overflow: hidden;
+}
+.career-track__post { position: relative; bottom: calc(var(--index) * var(--rise)); flex: 1; min-width: 0; }
+.career-track__post button {
+  cursor: pointer; display: flex; align-items: center; flex-direction: column; width: 100%;
+  background: none; border: none; padding: 4px 4px 0; color: #f2f6ff; font-size: 16px;
+}
+.career-track__post button:focus { outline: none; }
+.career-track__sign {
+  display: flex; align-items: center; text-align: left; gap: 6px; margin-bottom: 6px;
+  background: linear-gradient(#102e58f9,#081a38fa); border: 2px solid #6686b2;
+  padding: 2px 8px 2px 2px; line-height: 18px; box-shadow: var(--path-rim);
+}
+.career-track__sign img { display: block; image-rendering: pixelated; }
+.career-track__sign small { display: block; color: #b8d2f4; font-size: 16px; }
+.career-track__post button[data-complete=true] small { color: #74f7df; }
+.career-track__post button[aria-pressed=true] .career-track__sign {
+  color: #fff0c1; border-color: #ffc763; box-shadow: var(--path-rim), 0 0 20px #ffb43280;
+}
+.career-track__post button:is(:hover,:focus-visible) .career-track__sign { outline: 2px solid white; outline-offset: 2px; }
+.career-track__worker {
+  width: calc(32 * var(--unit)); height: calc(48 * var(--unit)); margin-bottom: -4px; z-index: 1;
+  image-rendering: pixelated; background: var(--worker) left center / auto 100% no-repeat;
+  filter: drop-shadow(2px 2px 0 #041435a0);
+}
+.career-track__post button[aria-pressed=true] .career-track__worker {
+  animation: post-idle 4s steps(var(--frames)) infinite;
+  filter: drop-shadow(2px 2px #192544) drop-shadow(0 0 10px #ffa139bf);
+}
+@keyframes post-idle { to { background-position-x: calc(-32 * var(--frames) * var(--unit)); } }
+.career-track__terrace {
+  position: absolute; display: flex; width: 100%; height: 600px; top: 100%; pointer-events: none;
+}
+.career-track__terrace::before, .career-track__terrace span {
+  content: ""; position: relative; flex: 1;
+  background: linear-gradient(0deg,#091c39 70%, #0b214674 86%, transparent 100%),
+    repeating-linear-gradient(transparent 0 14px,#17243e 14px 16px,#56617c 16px 18px),
+    linear-gradient(90deg,#182842 2px,#434d67 2px,#36405d 42px,#192a48 42px 44px,#3f4a62 44px) 0 0 / 98px 36px repeat,
+    #37496b;
+  border-top: 2px solid #ffc261;
+  box-shadow: inset 0 2px #c28157, inset 0 6px #5f657f, inset 0 10px #19203a, 0 -2px #fff0b2, 0 -4px 12px #ffaf5180;
+}
+.career-track__terrace::before { flex: 16; }
+.career-track__lantern {
+  position: absolute; bottom: 100%; left: 14%; width: calc(8 * var(--unit)); height: calc(30 * var(--unit));
+  background: url(/hub/r01/prop-lamp.png) center bottom / contain no-repeat; image-rendering: pixelated;
+}
+.career-track__lantern::before {
+  content: ""; position: absolute; inset: -40% -250% 14%;
+  background: radial-gradient(ellipse, #fff9c9 0 4%, #ffb45585 9%, #ff8d3430 36%, transparent 72%);
+}
+.career-track__lantern::after {
+  content: ""; position: absolute; top: 100%; left: -360%; width: calc(90 * var(--unit)); height: calc(56 * var(--unit));
+  clip-path: polygon(5% 0, 40% 0, 40% 36%, 32% 36%, 32% 56%, 25% 56%, 25% 72%, 18% 72%, 18% 48%, 11% 48%, 11% 28%, 5% 28%);
+  background: url(/hub/r09/foliage-courtyard-east-ivy.png) 25% top / auto 70% no-repeat,
+    url(/hub/r09/foliage-aerology-west-ivy.png) 8% top / auto 80% no-repeat;
+}
+.career-track__post:nth-child(even) .career-track__lantern { left: 68%; }
+.career-track__post:nth-child(even) .career-track__lantern::after { left: -820%; transform: scaleX(-1); }
+.career-track__post:last-child .career-track__lantern::after { height: calc(80 * var(--unit)); }
+.career-track__post:nth-child(3n) .career-track__lantern::after { height: calc(34 * var(--unit)); }
+.career-track__terrace span:nth-child(1) { bottom: calc(.25 * var(--rise)); }
+.career-track__terrace span:nth-child(2) { bottom: calc(.5 * var(--rise)); }
+.career-track__terrace span:nth-child(3) { bottom: calc(.75 * var(--rise)); }
+.career-track__terrace span:nth-child(4) { bottom: var(--rise); }
+.career-track__terrace::after {
+  content: ""; position: absolute; width: calc(15 * var(--unit)); height: calc(16 * var(--unit));
+  top: calc(-13 * var(--unit)); left: 62%; image-rendering: pixelated;
+  background: url(/hub/r09/foliage-right-planter-topiary.png) center / contain no-repeat;
+}
+.career-track__post:nth-child(even) .career-track__terrace::after {
+  width: calc(25 * var(--unit)); height: calc(27 * var(--unit));
+  top: calc(-26 * var(--unit)); left: 12%; background-image: url(/hub/r09/foliage-west-stair-fir.png);
+}
+
+/* Thirteen shortcuts above the detailed scrollable catalogue. */
+.rewards-tape {
+  grid-area: 4 / 1 / 5 / -1; display: flex; justify-content: center; gap: 6px; padding: 6px 10px;
+}
+.rewards-tape button {
+  flex: 1; max-width: 160px; cursor: pointer; padding: 0; position: relative;
+  background: linear-gradient(#20416e, #122b52); color: #ddedff; border: 2px solid #3a6092;
+}
+.rewards-tape button > :is(img,svg) { width: 48px; height: 48px; display: block; margin: auto; image-rendering: pixelated; }
+.rewards-tape span { font: 16px/18px var(--font-pixel-ui); display: block; }
+.rewards-tape button[data-status=unavailable] > :is(img,svg) { opacity: .65; }
+.rewards-tape__lock { display: block; margin: 2px auto 0; color: #b0c9ea; }
+.rewards-tape button[data-status=earned] { background: linear-gradient(#244d72,#124557); border-color: #51bda8; color: #87f7d8; }
+.rewards-tape button[data-goal=true] { border-color: #ffc258; color: #ffdb86; box-shadow: 0 0 10px #ffbc4066; }
+.rewards-tape button[aria-current=true] { background: linear-gradient(#31588c,#1f487d); border-color: #c1edff; }
+.rewards-tape button[aria-current=true]::after {
+  content: ""; position: absolute; left: calc(50% - 8px); top: 100%; border: 8px solid transparent; border-top-color: #c1edff;
+}
+.rewards-tape button:is(:hover,:focus-visible) { border-color: #edfbff; background: #23548d; outline: 2px solid #ecf6ff; }
+.rewards-screen[data-career=true] .rewards-scroll { grid-area: 5 / 1 / 6 / -1; }
+.rewards-screen[data-career=true]:not(:has(.rewards-tape)) .rewards-scroll { grid-row-start: 4; }
+.rewards-screen[data-career=true] .rewards-viewport { scroll-padding-block: 0; }
+.rewards-screen[data-career=true] .rewards-grid { display: grid; grid-template-columns: 1fr; padding: 0; gap: 8px; }
+.rewards-screen[data-career=true] .reward-card {
+  display: grid; align-content: center; align-items: center; min-height: var(--sheet); box-sizing: border-box;
+  grid-template-columns: 100px 1.35fr 1fr minmax(130px,.55fr) minmax(180px,.75fr);
+  gap: 4px 16px; background: var(--path-pane); border-color: #42699d; padding: 8px 16px;
+}
+.rewards-screen[data-career=true] .reward-card__top { display: contents; }
+.rewards-screen[data-career=true] .reward-card__art {
+  grid-area: 1 / 1 / 3; background: #365681; border-color: var(--path-border); align-self: center;
+}
+.rewards-screen[data-career=true] .reward-card h2 {
+  grid-area: 1 / 2; align-self: end; margin: 0; color: #ffdf95; font-size: 16px; line-height: 20px;
+}
+.rewards-screen[data-career=true] .reward-card__description {
+  grid-area: 2 / 2; align-self: start; color: #c2d7f3; margin: 0; font-size: 16px; line-height: 20px;
+}
+.rewards-screen[data-career=true] .reward-card__condition {
+  grid-area: 1 / 3 / 3; margin: 0; border-top: none; padding: 0 0 0 16px; border-left: 2px solid #34517a;
+}
+.rewards-screen[data-career=true] .reward-card__condition > span { color: #8dc5ff; font-size: 16px; }
+.rewards-screen[data-career=true] .reward-card__condition p { color: #f0f6ff; font-size: 16px; line-height: 20px; }
+.rewards-screen[data-career=true] .reward-card__state {
+  grid-area: 1 / 4; text-align: left; align-self: end; color: #d2e4fb; font-size: 16px;
+}
+.rewards-screen[data-career=true] :is(.reward-card__progress,.reward-card__future,.reward-card__date) {
+  grid-area: 2 / 4; margin: 0; align-self: start; color: #c5d7f0; font-size: 16px;
+}
+.rewards-screen[data-career=true] .reward-card__progress > span { color: #c5d7f0; font-size: 16px; }
+.rewards-screen[data-career=true] .reward-card__progress progress::-webkit-progress-value { background: #4fb7f5; }
+.rewards-screen[data-career=true] .reward-card__progress progress::-moz-progress-bar { background: #4fb7f5; }
+.rewards-screen[data-career=true] .reward-card__action { grid-area: 1 / 5 / 3; margin: 0; text-align: center; }
+.rewards-screen[data-career=true] .reward-card--earned {
+  border-color: #4985a6; background: linear-gradient(#16395e,#0c2345); box-shadow: inset 0 2px #7ec3d233;
+}
+.rewards-screen[data-career=true] .reward-card--earned .reward-card__art { background: #22496e; border-color: #5a91b9; box-shadow: inset 0 0 16px #13304a; }
+.rewards-screen[data-career=true] .reward-card--earned .reward-card__state { color: #83ebcf; }
+.rewards-screen[data-career=true] .reward-card:focus-within { border-color: #ffe58c; }
+.rewards-screen[data-career=true] .reward-card h2:focus-visible { outline: 2px solid #ffe58c; outline-offset: 2px; }
+
+@media (min-height: 900px) {
+  .rewards-screen[data-career=true] { --rise: 32px; }
+  .rewards-tape button > :is(img,svg) { width: 64px; height: 64px; }
+}
+@media (min-height: 1024px) {
+  .rewards-screen[data-career=true] { --rise: 32px; --unit: 3px; }
+}
+@media (min-height: 1024px) and (min-width: 1560px) {
+  .career-track__detail strong, .rewards-goal strong { font-size: 32px; line-height: 36px; }
+}
+@media (max-height: 762px) {
+  .rewards-screen[data-career=true] { --rise: 8px; --sheet: 128px; }
+}
+@media (max-height: 712px) {
+  .rewards-screen[data-career=true] { --unit: 1px; }
+}
+@media (max-height: 664px) {
+  .rewards-screen[data-career=true] { --rise: 4px; --tape: 70px; }
+  .rewards-tape button > :is(img,svg) { width: 32px; height: 32px; }
+  .career-track__sign img { width: 32px; height: 32px; }
+}
+@media (max-width: 1250px) {
+  .rewards-screen[data-career=true] .rewards-header { gap: 6px; }
+  .career-track__detail { padding-left: 16px; }
+  .career-track__detail img { display: none; }
+  .rewards-screen[data-career=true] .rewards-header__account small { display: none; }
+  .rewards-screen[data-career=true] .rewards-heading h1 { font-size: 16px; }
+  .rewards-screen[data-career=true] .reward-card__description { line-height: 18px; }
 }
