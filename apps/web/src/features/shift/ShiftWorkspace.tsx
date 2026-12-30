@@ -110,6 +110,17 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const retryHeading = useRef<HTMLHeadingElement>(null);
   const referenceHeading = useRef<HTMLHeadingElement>(null);
+  const focusNewReference = useRef(false);
+
+  // Move focus in the commit that opens the guide. A later animation
+  // frame could steal focus between selecting a number and typing its replacement.
+  // A reference restored with an unfinished shift must not take focus.
+  useLayoutEffect(() => {
+    if (reference && focusNewReference.current) {
+      focusNewReference.current = false;
+      referenceHeading.current?.focus();
+    }
+  }, [reference]);
   const number = levelOneNumber(numeric);
   const invalidNumber = Boolean(numeric.trim()) && number === null && !/^[+−-]$/.test(numeric.trim());
 
@@ -267,8 +278,8 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
     setOpeningReference(true); setError('');
     try {
       const result = await api.shiftReference(shiftId, task.instanceId);
+      focusNewReference.current = true;
       setReference(result); setEquipment(result.equipment);
-      window.requestAnimationFrame(() => referenceHeading.current?.focus());
       onProgressChanged?.(progress, result.equipment.assistedTasks);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Не удалось открыть справку. Попробуйте ещё раз.');

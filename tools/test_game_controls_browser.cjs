@@ -926,11 +926,18 @@ async function checkShift({page, base, viewport, report, capture}) {
     const referenceButton = page.locator('.shift-assistance__button').filter({ hasText: 'Открыть справку' });
     if (!reference && await referenceButton.count() && await referenceButton.isEnabled()) {
       await afterClick(page, referenceButton, `/api/shifts/${id}/reference`); reference = true;
-      await page.getByRole('heading', { name: 'Справка к заданию', exact: true }).waitFor();
+      const referenceTitle = page.getByRole('heading', { name: 'Справка к заданию', exact: true });
+      await referenceTitle.waitFor();
+      assert.ok(await referenceTitle.evaluate(node => node === document.activeElement), 'The guide receives focus when it opens');
     }
     if (answered === 1 && task.response.kind === 'numeric') {
       const input = page.getByLabel('Числовой ответ', { exact: true });
-      await input.fill('-1,6');
+      await input.focus();
+      await input.selectText();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await input.evaluate(node => node === document.activeElement), 'A delayed reference must not steal focus from the answer');
+      await page.keyboard.type('-1,6');
+      assert.equal(await input.inputValue(), '-1,6', 'The entered number replaces the old value');
       await resumeShiftDraft(page, task, id, true);
       assert.equal(await input.inputValue(), '-1,6', 'Return from station preserves a decimal entry');
       report.cases.push({ name: `shift-resume-entry-${viewport.width}`, sameTask: true });
