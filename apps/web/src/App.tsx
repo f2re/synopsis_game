@@ -243,7 +243,7 @@ export function App() {
         : path === '/course' ? <LevelMap key={user.id} user={user} fromRewards={backTarget === '/rewards'} onExit={backTarget === '/rewards' ? returnFromPage : () => navigate('/')} />
         : path === '/level-one' ? <LevelOneScreen key={user.id} onOpenCourse={openCourse} user={user} onExit={returnFromPage} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={openRewards} />
         : path === '/blitz'
-          ? <BlitzWorkspace onOpenFronts={() => openStudy('/fronts')} key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} />
+          ? <BlitzWorkspace key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} onOpenFronts={() => openStudy('/fronts')} />
           : <SeamlessShiftFlow key={user.id} resultId={query.get('result')} onExit={returnFromPage}
               onRecord={id => navigate('/shift?result=' + encodeURIComponent(id), true)}
               onOpenBlitz={startBlitz} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;

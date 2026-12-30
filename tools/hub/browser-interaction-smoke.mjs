@@ -460,7 +460,14 @@ try {
 } finally {
   writeFileSync(join(output, matrixMode ? 'capture-matrix-report.json' : 'ui-interaction-report.json'), JSON.stringify(report, null, 2) + '\n');
   try { cdp?.close(); } catch {}
-  if (chrome && chrome.exitCode === null) chrome.kill('SIGTERM');
-  await delay(250);
-  rmSync(profile, { recursive: true, force: true });
+  // Chromium may still be writing its profile a few hundred milliseconds
+  // after SIGTERM. Wait for the owned child before removing the temp tree.
+  if (chrome?.pid && chrome.exitCode === null && chrome.signalCode === null) {
+    const closed = new Promise(resolve => chrome.once('close', resolve));
+    const fallback = setTimeout(() => chrome.kill('SIGKILL'), 5000);
+    chrome.kill('SIGTERM');
+    await closed;
+    clearTimeout(fallback);
+  }
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
