@@ -72,3 +72,18 @@
   border: 2px solid #02071b;
   clip-path: polygon(5% 0,95% 0,100% 42%,100% 100%,0 100%,0 42%);
 }
+
+/* Stack the score under the name on narrow phones. The meter is redundant
+   with the ten round marks and used to leave only two letters for the team. */
+@media (max-width: 540px) {
+  .arena-screen .arena-score .arena-team {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-content: center;
+    align-self: stretch; text-align: center; gap: 3px; padding: 5px 3px 8px;
+  }
+  .arena-score .arena-team :is(.arena-crest,.saved-avatar-portrait,.arena-power) { display: none; }
+  .arena-score .arena-team-name strong { font-size: 19px; }
+  .arena-score .arena-team-name small { font-size: 15px; }
+  .arena-score .arena-points b { font-size: 29px; }
+  .arena-score .arena-points span { gap: 2px; margin-top: 3px; }
+  .arena-score .arena-points i { width: 6px; }
+}
