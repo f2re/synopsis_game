@@ -13,7 +13,7 @@ const DEFAULT = {
   companion: 'companion.none', badge: 'badge.none',
 };
 const FIELD = {
-  ...DEFAULT, skinTone: 'skin.deep', hair: 'hair.curl', hairColor: 'haircolor.auburn',
+  ...DEFAULT, characterId: 'misha', skinTone: 'skin.deep', hair: 'hair.curl', hairColor: 'haircolor.auburn',
   headwear: 'headwear.cap', top: 'top.field-jacket', bottom: 'bottom.field-trousers',
   footwear: 'footwear.boots', backpack: 'backpack.field', heldItem: 'held.tablet', badge: 'badge.meteo',
 };
@@ -24,7 +24,7 @@ const REST = {
 };
 function checkSaved(user, expected) {
   assert.deepEqual(user.avatar, expected, 'All eleven appearance values survive the real save');
-  assert.equal(Object.keys(user.avatar).length, 11);
+  assert.equal(Object.keys(user.avatar).length, expected.characterId ? 12 : 11);
   const portrait = user.avatarPortrait;
   assert.equal(portrait.version, 1);
   assert.equal(portrait.width, 160); assert.equal(portrait.height, 160);
@@ -205,7 +205,7 @@ async function runSavedPortraitChecks({ base, browser, report, capture, waitForC
     const directions = {};
     for (const [label, direction] of [['Слева', 'left'], ['Сзади', 'up'], ['Справа', 'right'], ['Спереди', 'down']]) {
       await page.getByRole('button', { name: label, exact: true }).click();
-      await page.locator(`canvas[data-avatar-direction="${direction}"]`).waitFor();
+      await page.locator(`canvas[data-avatar-direction="${direction}"][data-art-ready="true"]`).waitFor();
       await page.waitForFunction(() => {
         const c = document.querySelector('canvas[data-avatar-renderer="editor-static"]');
         return c && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((value, i) => i % 4 === 3 && value > 0);
@@ -232,7 +232,7 @@ async function runSavedPortraitChecks({ base, browser, report, capture, waitForC
     await assertPortrait(page, '.inventory-saved-portrait .saved-avatar-portrait', initial, 80);
     const saved = await saveFromEditor(page); checkSaved(saved, FIELD);
     assert.notEqual(saved.avatarPortrait.sha256, initial.avatarPortrait.sha256);
-    assert.match(saved.avatarPortrait.sourceRevision, /^portrait-v1:station-r15:/);
+    assert.match(saved.avatarPortrait.sourceRevision, /^portrait-v1:station-r17:/);
     const samePixels = await canvas.evaluate(async (node, png) => {
       const image = new Image();
       image.src = png;
@@ -241,7 +241,7 @@ async function runSavedPortraitChecks({ base, browser, report, capture, waitForC
       crop.width = crop.height = 160;
       const ctx = crop.getContext('2d');
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(node, 16, 0, 80, 80, 0, 0, 160, 160);
+      ctx.drawImage(node, 32, 0, 160, 160, 0, 0, 160, 160);
       const expected = crop.toDataURL();
       ctx.clearRect(0, 0, 160, 160);
       ctx.drawImage(image, 0, 0);

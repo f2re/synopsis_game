@@ -9,12 +9,12 @@ import { decodeRgbaPng, encodeRgbaPng } from './portraitPng.js';
 
 const assetsRoot = resolve(process.cwd(), '../web/public/assets/avatar/modular-r01');
 
-test('saved portrait is deterministic dressed RGBA8, 160 square, with exact nearest-neighbour pixels', async () => {
+test('saved portrait is deterministic dressed RGBA8, 160 square, with a binary silhouette', async () => {
   const saved = await composeAvatarPortrait(DEFAULT_AVATAR);
   assert.deepEqual(await composeAvatarPortrait({ ...DEFAULT_AVATAR }), saved);
   assert.equal(saved.appearanceKey, avatarAppearanceKey(DEFAULT_AVATAR));
   const manifest = JSON.parse(await readFile(join(assetsRoot, 'manifest.json'), 'utf8')) as { revision: string };
-  assert.equal(saved.sourceRevision, 'portrait-v1:station-r15:idle');
+  assert.equal(saved.sourceRevision, 'portrait-v1:station-r17:idle');
   const legacy = await composeAvatarPortrait(DEFAULT_AVATAR, { assetsRoot });
   assert.equal(legacy.sourceRevision.split(':')[1], manifest.revision);
   assert.notEqual(legacy.sha256, saved.sha256);
@@ -22,14 +22,12 @@ test('saved portrait is deterministic dressed RGBA8, 160 square, with exact near
   const image = decodeRgbaPng(portraitToPngBytes(saved));
   assert.equal(image.width, 160);
   assert.equal(image.height, 160);
-  for (let y = 0; y < 160; y += 2) for (let x = 0; x < 160; x += 2) {
-    const at = (y * 160 + x) * 4;
-    const pixel = image.pixels.subarray(at, at + 4);
-    assert.deepEqual(image.pixels.subarray(at + 4, at + 8), pixel);
-    assert.deepEqual(image.pixels.subarray(at + 640, at + 644), pixel);
-    assert.deepEqual(image.pixels.subarray(at + 644, at + 648), pixel);
-    assert.ok(pixel[3] === 0 || pixel[3] === 255);
-  }
+  const alpha = image.pixels.filter((_, i) => i % 4 === 3);
+  assert.ok(alpha.every(value => value === 0 || value === 255));
+  assert.ok(alpha.includes(0) && alpha.includes(255));
+  const faces = await Promise.all((['sasha','varya','misha','lera','zhenya'] as const)
+    .map(characterId => composeAvatarPortrait({ ...DEFAULT_AVATAR, characterId })));
+  assert.equal(new Set(faces.map(p => p.sha256)).size, 5, 'Face is independent of haircut');
   const changed = await composeAvatarPortrait({ ...DEFAULT_AVATAR, top: 'top.sweater', hairColor: 'haircolor.auburn' });
   assert.notEqual(changed.sha256, saved.sha256);
   const companion = await composeAvatarPortrait({ ...DEFAULT_AVATAR, companion: 'companion.tit' });

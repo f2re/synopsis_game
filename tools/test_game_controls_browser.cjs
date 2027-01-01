@@ -691,7 +691,7 @@ async function checkInventory({page, base, viewport, report, capture, token}) {
       await button(label).click();
       assert.equal(await body.getAttribute('data-avatar-direction'), direction);
       const scale = await body.evaluate(node => node.getBoundingClientRect().width / node.width);
-      assert.ok(Number.isInteger(scale) && scale >= 2, 'Desktop preview uses integer texel scaling');
+      assert.ok([1, 1.5, 2].includes(scale), 'Desktop uses one of the three authored sizes for the 224 × 288 canvas');
     }
     await button('Спереди').press('ArrowLeft');
     assert.equal(await body.getAttribute('data-avatar-direction'), 'left');

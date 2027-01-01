@@ -96,11 +96,11 @@ try {
   assert.equal((await request('/api/identity/avatar', 'PATCH', { avatar: original.avatar })).status, 401);
   const outfit = { ...original.avatar, skinTone: 'skin.deep', hair: 'hair.curl', hairColor: 'haircolor.auburn',
     headwear: 'headwear.beanie', top: 'top.field-jacket', bottom: 'bottom.field-trousers', footwear: 'footwear.boots',
-    backpack: 'backpack.field', heldItem: 'held.map-folder', companion: 'companion.none', badge: 'badge.meteo' };
+    backpack: 'backpack.field', heldItem: 'held.map-folder', companion: 'companion.none', badge: 'badge.meteo', characterId: 'lera' };
   const saved = (await ok('/api/identity/avatar', 'PATCH', { avatar: outfit,
     avatarPortrait: { ...original.avatarPortrait, pngDataUrl: 'data:image/svg+xml,<svg onload="alert(1)"/>' },
     portraitUrl: 'https://invalid.example/portrait.png' }, token)).user;
-  assert.deepEqual(saved.avatar, outfit); assert.equal(Object.keys(saved.avatar).length, 11);
+  assert.deepEqual(saved.avatar, outfit); assert.equal(Object.keys(saved.avatar).length, 12);
   pngBytes.push(checkPortrait(saved.avatarPortrait, outfit));
   assert.notEqual(saved.avatarPortrait.sha256, original.avatarPortrait.sha256);
   assert.deepEqual((await ok('/api/identity/me', 'GET', undefined, token)).user.avatarPortrait, saved.avatarPortrait);
@@ -116,7 +116,7 @@ try {
   assert.equal(shoes.avatarPortrait.sha256, saved.avatarPortrait.sha256, 'Off-crop shoes preserve portrait pixels');
   assert.notEqual(shoes.avatarPortrait.appearanceKey, saved.avatarPortrait.appearanceKey, 'Off-crop shoes remain in saved appearance');
   assert.deepEqual(shoes.avatar, bootsOnly); checkPortrait(shoes.avatarPortrait, bootsOnly);
-  checks.push('Server-owned PNG, 160×160 header/hash, all eleven fields/colors, off-crop shoes, invalid save, idempotent save, client SVG/URL ignored, public roster and account isolation PASS');
+  checks.push('Server-owned PNG, 160×160 header/hash, selected character and all eleven cosmetic fields, off-crop shoes, invalid save, idempotent save, client SVG/URL ignored, public roster and account isolation PASS');
 
   const practice = await ok('/api/shifts', 'POST', { avatarSnapshot: original.avatar, avatarPortrait: original.avatarPortrait }, token, 201);
   checkSnapshot(practice, shoes);

@@ -8,6 +8,7 @@ import { PixelScrollArea } from '../ui/PixelScrollArea';
 import type { ArenaAction, ArenaMode, ArenaPair, ArenaRoom } from './contract';
 import { clock, Dashboard, Journal, PlayerPortrait, squads, stage, StationSide } from './MatchBoard';
 import { useArena } from './useArena';
+import { useArenaPerformance } from './useArenaPerformance';
 import { Stadium } from './Stadium';
 import { Contestants } from './Contestants';
 import './arena.css';
@@ -250,6 +251,9 @@ export function ArenaScreen({ user, mode, onBack }: ArenaProps) {
   const actual = room?.mode ?? mode;
   const cup = actual !== 'duel';
   const pair = room?.pairs.filter(item => item.seats.includes(room.me)).at(-1);
+  // Eliminated players watch the actual finalists without receiving their answers.
+  const onStage = room?.pairs.find(item => item.stage === 'final') ?? pair;
+  const cue = useArenaPerformance(room, onStage, unavailable);
   const active = room?.status === 'active' && pair?.status === 'active';
   const waiting = room?.status === 'waiting';
   const playing = active || (room?.status === 'active' && pair?.winner === room.me);
@@ -266,7 +270,7 @@ export function ArenaScreen({ user, mode, onBack }: ArenaProps) {
   }
   useEffect(() => { setDialog(null); }, [room?.status, pair?.stage]);
   return <main className="arena-screen" data-mode={actual} data-live={!!active} aria-labelledby="arena-title">
-    <Stadium cup={cup} finished={room?.status === 'finished' && room.winner !== null} />
+    <Stadium cup={cup} finished={Boolean(cue.finale)} />
     <div className="arena-lights" aria-hidden="true" />
     <header className="arena-header">
       <button disabled={!!busy} onClick={() => waiting ? setDialog('waiting') : playing ? setDialog('exit') : void leave(true)}>← На станцию</button>
@@ -275,7 +279,7 @@ export function ArenaScreen({ user, mode, onBack }: ArenaProps) {
     </header>
     <div className="arena-body">
       {room !== undefined && <Dashboard pair={pair} room={room} user={user} cup={cup} now={now} />}
-      <Contestants user={user} cup={cup} room={room} pair={pair} />
+      <Contestants user={user} cup={cup} room={room} pair={onStage} cue={cue} />
       {(error || unavailable) && <div className="arena-alert" role="alert">
         {unavailable ? 'Связь прервана. Обновляем состояние игры…' : error}
         <button disabled={!!busy} onClick={() => void request()}>Обновить</button>

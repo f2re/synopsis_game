@@ -25,7 +25,10 @@ export const AVATAR_OPTIONS = {
   badge: ['badge.none', 'badge.meteo', 'badge.aerology'],
 } as const;
 
+// Kept separate from the eleven cosmetic slots so old snapshots retain their exact keys.
+export const CHARACTER_IDS = ['sasha', 'varya', 'misha', 'lera', 'zhenya'] as const;
 export interface AvatarProfile {
+  characterId?: typeof CHARACTER_IDS[number];
   skinTone: string;
   hair: string;
   hairColor: string;
@@ -134,13 +137,18 @@ export function validateAvatar(input: unknown): AvatarProfile {
   }
   const source = input as Record<string, unknown>;
   const result = {} as AvatarProfile;
-  for (const key of Object.keys(AVATAR_OPTIONS) as Array<keyof AvatarProfile>) {
+  for (const key of Object.keys(AVATAR_OPTIONS) as Array<keyof typeof AVATAR_OPTIONS>) {
     const value = source[key];
     const allowed = AVATAR_OPTIONS[key] as readonly string[];
     if (typeof value !== 'string' || !allowed.includes(value)) {
       throw new Error(`Недопустимое значение внешности: ${key}`);
     }
     result[key] = value;
+  }
+  if (Object.hasOwn(source, 'characterId')) {
+    const id = CHARACTER_IDS.find(candidate => candidate === source.characterId);
+    if (!id) throw new Error('Такого персонажа нет. Выберите героя из списка.');
+    result.characterId = id;
   }
   return result;
 }

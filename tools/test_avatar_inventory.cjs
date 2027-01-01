@@ -52,6 +52,15 @@ let optionCount = 0;
 let imageCount = 0;
 const allIds = new Set();
 
+assert.deepEqual(ui.CHARACTERS.map(item => item.id), server.CHARACTER_IDS);
+assert.deepEqual(validateAvatar(DEFAULT_AVATAR), DEFAULT_AVATAR, 'An older profile retains its original eleven fields');
+for (const character of ui.CHARACTERS) {
+  assert.equal(ui.characterFor({ ...DEFAULT_AVATAR, hair: character.hair }).id, character.id);
+  for (const hair of AVATAR_OPTIONS.hair) {
+    const selected = validateAvatar({ ...DEFAULT_AVATAR, characterId: character.id, hair });
+    assert.equal(ui.characterFor(selected).id, character.id, 'A haircut must not change identity');
+  }
+}
 assert.deepEqual(Object.keys(ui.OPTIONS).sort(), Object.keys(AVATAR_OPTIONS).sort());
 for (const [slot, options] of Object.entries(ui.OPTIONS)) {
   assert.deepEqual(options.map((item) => item.id).sort(), [...AVATAR_OPTIONS[slot]].sort(), `${slot}: UI/server catalog drift`);
@@ -95,6 +104,14 @@ assert.equal(new Set(ui.INVENTORY_ITEMS.map((item) => item.id)).size, ui.INVENTO
 // another account or silently replacing fields changed on the server meanwhile.
 const values = new Map();
 const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
+const pinned = { ...DEFAULT_AVATAR, characterId: 'varya' };
+assert(drafts.writeAvatarDraft(storage, 'observer-three', DEFAULT_AVATAR, pinned));
+const pinnedDraft = drafts.readAvatarDraft(storage, 'observer-three');
+assert.deepEqual(pinnedDraft.avatar, pinned);
+assert.deepEqual(drafts.mergeAvatarDraft(pinnedDraft, { ...DEFAULT_AVATAR, top: 'top.shirt' }), { ...pinned, top: 'top.shirt' });
+assert.deepEqual(drafts.avatarDraftConflicts(pinnedDraft, { ...DEFAULT_AVATAR, characterId: 'lera' }), ['characterId']);
+assert.equal(drafts.writeAvatarDraft(storage, 'observer-three', DEFAULT_AVATAR, { ...pinned, characterId: 'unknown' }), false);
+assert(drafts.clearAvatarDraft(storage, 'observer-three'));
 const outfit = { ...DEFAULT_AVATAR, top: 'top.sweater' };
 assert(drafts.writeAvatarDraft(storage, 'observer-one', DEFAULT_AVATAR, outfit));
 assert.equal(drafts.readAvatarDraft(storage, 'observer-two'), null);
@@ -182,7 +199,21 @@ async function apiPersistenceCheck() {
       assert.equal(saved.status, item.rewardId ? 403 : 200, `API enforces ownership of catalog choice: ${item.id}`);
       if (item.rewardId) assert.equal(saved.body.code, 'reward_locked');
     }
-    const outfit = { ...DEFAULT_AVATAR, ...ui.STYLE_PRESETS[1].avatar, skinTone: 'skin.deep' };
+    const hashes = new Set();
+    for (const characterId of server.CHARACTER_IDS) {
+      const avatar = { ...DEFAULT_AVATAR, characterId };
+      const reply = await request('/api/identity/avatar', 'PATCH', { avatar }, token);
+      assert.equal(reply.status, 200);
+      assert.deepEqual(reply.body.user.avatar, avatar);
+      hashes.add(reply.body.user.avatarPortrait.appearanceKey);
+    }
+    assert.equal(hashes.size, server.CHARACTER_IDS.length, 'The snapshot key includes the selected face');
+    for (const characterId of ['unknown', null, {}, 1, ['sasha']]) {
+      const reply = await request('/api/identity/avatar', 'PATCH', { avatar: { ...DEFAULT_AVATAR, characterId } }, token);
+      assert.equal(reply.status, 400);
+      assert.equal(reply.body.code, 'invalid_avatar');
+    }
+    const outfit = { ...DEFAULT_AVATAR, ...ui.STYLE_PRESETS[1].avatar, skinTone: 'skin.deep', characterId: 'varya' };
     assert.equal((await request('/api/identity/avatar', 'PATCH', { avatar: outfit }, token)).status, 200);
     assert.equal((await request('/api/identity/avatar', 'PATCH', { avatar: { ...outfit, top: 'top.not-in-catalog' } }, token)).status, 400);
     assert.equal((await request('/api/identity/avatar', 'PATCH', { avatar: outfit })).status, 401);
@@ -194,7 +225,7 @@ async function apiPersistenceCheck() {
     assert.deepEqual(freshLogin.body.user.avatar, outfit, 'Outfit must survive a real API process restart');
     const otherLogin = await request('/api/identity/login', 'POST', { userId: other.id, code: fixtureUsers[1].code });
     assert.deepEqual(otherLogin.body.user.avatar, DEFAULT_AVATAR, 'Another account must retain its own outfit');
-    return { baseCatalogValuesAccepted: true, unearnedRewardsRejected: true, persistedAcrossServerRestart: true, anotherAccountUnchanged: true, invalidIdRejected: true, anonymousSaveRejected: true };
+    return { independentFaces: hashes.size, baseCatalogValuesAccepted: true, unearnedRewardsRejected: true, persistedAcrossServerRestart: true, anotherAccountUnchanged: true, invalidIdRejected: true, anonymousSaveRejected: true };
   } finally { await stop(); fs.rmSync(temp, { recursive: true, force: true }); }
 }
 

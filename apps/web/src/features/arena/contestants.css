@@ -5,11 +5,12 @@
   display: flex; justify-content: space-around;
 }
 .arena-actor {
-  --glow: #62e3ff; --beam: #036fff;
+  --step-x: 14%; --glow: #62e3ff; --beam: #036fff;
   position: relative; height: 100%; aspect-ratio: 112/144;
   background: radial-gradient(ellipse 47% 7% at 50% 96%, #040a21 33%, transparent 100%);
 }
-.arena-actor[data-side="1"] { --glow: #ffb35a; --beam: #ff273a; order: 1; }
+.arena-actor[data-side="1"] { --step-x: -14%; --glow: #ffb35a; --beam: #ff273a; order: 1; }
+.arena-actor[data-mirror="true"] .arena-hero { scale: -1 1; }
 .arena-actor[data-pose="win"] { --glow: #fff6af; --beam: #ffbd24; }
 .arena-hero {
   position: absolute; width: 100%; height: auto; left: 0; bottom: 0;
@@ -42,29 +43,56 @@
     height: 38%; background: radial-gradient(ellipse 48% 6% at 50% 96%,#020921 40%, var(--beam) 64%,var(--glow) 70%,transparent 78%);
   }
   .arena-actor[data-side="1"] { left: calc(100% - var(--inset)); }
-  .arena-cast[data-step="0"] .arena-actor { --inset: 10.5%; }
-  .arena-cast .arena-actor[data-desk="true"] { --inset: 30.5%; bottom: 22.3%; height: 10.7%; }
-  .arena-screen[data-mode="duel"] .arena-actor[data-desk="true"] { --inset: 10.5%; bottom: 23%; height: 29%; }
-  .arena-screen[data-mode="duel"] .arena-cast[data-step="0"] .arena-actor { --inset: 12%; }
+  .arena-cast .arena-actor[data-desk="true"] { --inset: 30.5%; bottom: 22.3%; height: 12.2%; }
+  .arena-screen[data-mode="duel"] .arena-actor[data-desk="true"] { --inset: 10.5%; bottom: 23%; height: 30%; }
   .arena-screen[data-mode="duel"] .arena-terminal { bottom: -3%; }
-  .arena-screen[data-live="true"][data-mode="cup"] .arena-bracket { top: calc(.145 * var(--stage-height)); }
-}
-@media (prefers-reduced-motion:no-preference) {
-  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-actor {
-    transition: left .48s steps(8), bottom .48s steps(8), height .48s steps(8);
+  /* Leave the seated pair visible beneath the answer cards. */
+  .arena-screen[data-live="true"]:is([data-mode="cup"],[data-mode="teams"]) .arena-body { padding-top: calc(.145 * var(--stage-height)); }
+  .arena-screen[data-live="true"]:is([data-mode="cup"],[data-mode="teams"]) .arena-round form {
+    min-height: calc(.478 * var(--stage-height) - var(--score-height));
   }
-  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-actor[data-pose="win"] .arena-hero {
-    animation: arena-salute .58s steps(7) 2;
-  }
+  .arena-screen[data-live="true"]:is([data-mode="cup"],[data-mode="teams"]) .arena-bracket { top: calc(.145 * var(--stage-height)); }
 }
-@keyframes arena-salute { 0%,100% { translate: 0 0; } 40% { translate: 0 -6%; } }
+
 .arena-roster canvas.saved-avatar-portrait { width: 40px; height: 40px; }
+@media (min-width:990px) and (min-height:550px) and (max-height:710px) {
+  .arena-screen:is([data-mode="cup"],[data-mode="teams"]) .arena-hand .arena-options label { padding-block: 1px; }
+  .arena-screen:is([data-mode="cup"],[data-mode="teams"]) .arena-hand .arena-options label img { display: none; }
+}
 @media (min-width:990px) and (min-height:550px) and (prefers-reduced-motion:no-preference) {
-  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-actor:not([data-desk="true"]) {
-    transition: left .5s steps(8), bottom .5s steps(8), height .5s steps(8), translate .88s steps(8);
+  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-cast:not([data-transfer]) .arena-actor[data-desk="false"] {
+    transition: translate .88s steps(8);
   }
-  .arena-actor[data-stroll="true"][data-side="0"] { translate: 13% 0; }
-  .arena-actor[data-stroll="true"][data-side="1"] { translate: -13% 0; }
+  .arena-actor[data-stroll="true"] { translate: var(--step-x) 0; }
+
+  /* Keep the podium and terminal at their real dimensions. An outgoing
+     player disappears behind the console before its new occupant enters. */
+  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-cast[data-transfer="out"] .arena-hero {
+    animation: leave-console .58s steps(7) both;
+  }
+  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-cast[data-transfer="in"] .arena-hero {
+    animation: take-console .44s steps(6) both;
+  }
+  .arena-actor[data-desk="true"] { --duck: 18%; }
+}
+@keyframes leave-console {
+  0%,55% { translate: 0 0; opacity: 1; }
+  86%,100% { translate: var(--step-x) var(--duck, 0%); opacity: 0; }
+}
+@keyframes take-console {
+  from { translate: var(--step-x) var(--duck, 0%); opacity: 0; }
+  70%,100% { translate: 0 0; opacity: 1; }
+}
+/* The desk is below the wrists. A standing laptop lid would obscure
+   the typing hands, folded arms and jacket badge. */
+.arena-screen[data-mode="duel"] .arena-actor .arena-terminal {
+  left: 23%; width: 55%; height: 9%; bottom: -1%; transform: skew(-19deg);
+  background: repeating-linear-gradient(90deg, #142c51 0 5%, #658cc4 5% 6.5%);
+  border: 1px solid var(--glow);
+}
+.arena-screen[data-mode="duel"] .arena-actor .arena-terminal i {
+  inset: 41% 0 auto; width: auto; height: 2px;
+  transform: none; background: #7cb3ff; box-shadow: 0 -3px 8px var(--beam);
 }
 .arena-screen[data-mode="duel"] .arena-actor::before {
   content: ''; position: absolute; left: 10%; right: 10%; bottom: -6%; height: 14%;

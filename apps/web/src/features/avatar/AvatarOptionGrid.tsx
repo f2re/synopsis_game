@@ -3,7 +3,7 @@ import type { AvatarProfile, EquipmentResponse, RewardsResponse } from '../../ap
 import { PixelScrollArea } from '../ui/PixelScrollArea';
 import { AvatarPreview } from './AvatarPreview';
 import {
-  EQUIPMENT_SLOTS, INVENTORY_CATEGORIES, INVENTORY_ITEMS, OPTIONS,
+  characterFor, type AvatarSlot, EQUIPMENT_SLOTS, INVENTORY_CATEGORIES, INVENTORY_ITEMS, OPTIONS,
   type EquipmentSlot, type InventoryCategory, type InventoryItem,
 } from './avatarOptions';
 
@@ -143,7 +143,7 @@ export function AvatarOptionGrid({ avatar, selectedId, category, slotFilter, que
   );
 }
 
-export function AvatarAppearance({ avatar, onSelect, showFace, onShowFace, onSuggest }: { avatar: AvatarProfile; onSelect: (slot: keyof AvatarProfile, id: string) => void; showFace: boolean; onShowFace: () => void; onSuggest: () => void }) {
+export function AvatarAppearance({ avatar, onSelect, showFace, onShowFace, onSuggest }: { avatar: AvatarProfile; onSelect: (slot: AvatarSlot, id: string) => void; showFace: boolean; onShowFace: () => void; onSuggest: () => void }) {
   return (
     <div className="inventory-appearance">
       {([['skinTone', 'Тон кожи'], ['hairColor', 'Цвет волос'], ['hair', 'Причёска']] as const).map(([slot, label]) => (
@@ -155,7 +155,7 @@ export function AvatarAppearance({ avatar, onSelect, showFace, onShowFace, onSug
           <div className="inventory-appearance-options">
             {OPTIONS[slot].map((item) => (
               <button type="button" key={item.id} className={`inventory-appearance-option ${avatar[slot] === item.id ? 'is-selected' : ''}`} aria-pressed={avatar[slot] === item.id} onClick={() => onSelect(slot, item.id)}>
-                {item.color ? <span className="inventory-swatch" style={{ backgroundColor: item.color }} /> : <AvatarPreview avatar={{ ...avatar, hair: item.id, headwear: 'headwear.none', companion: 'companion.none' }} hairstyleThumbnail />}
+                {item.color ? <span className="inventory-swatch" style={{ backgroundColor: item.color }} /> : <AvatarPreview avatar={{ ...avatar, characterId: characterFor(avatar).id, hair: item.id, headwear: 'headwear.none', companion: 'companion.none' }} hairstyleThumbnail />}
                 <span>{item.name}</span>
                 {avatar[slot] === item.id && <span aria-hidden="true">✓</span>}
               </button>

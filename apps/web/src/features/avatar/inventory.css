@@ -536,8 +536,8 @@
     transform: translate(-50%, -45%);
     background: radial-gradient(ellipse, #0a0d20e8 0%, #130d1aa0 43%, transparent 70%);
   }
-  /* Variable-width canvas, drawn at 2× and enlarged about its foot pivot.
-     Presentation sizes are exactly 2×, 3× or 4×, never stretched by the grid. */
+  /* R16 draws at twice the source resolution of the old character.
+     Preserve the 288, 432 and 576 pixel display heights about the foot pivot. */
   .inventory-shell .avatar-preview { transform: scale(var(--fitting-scale)); }
   .inventory-shell .inventory-fitting__state {
     left: 50%;

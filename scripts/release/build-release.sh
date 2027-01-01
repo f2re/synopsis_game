@@ -17,8 +17,9 @@ cp -a apps/server/dist/. "$PKG/server/"
 # The release flattens apps/server/dist into server/. Keep the shared pixel
 # painter next to its consumer and verify resolution before packaging.
 hero_dir="$PKG/server/modules/identity"
-cp assets/source/characters/hero-r15/paintHero.mjs "$hero_dir/"
-sed -i 's|../../../../../assets/source/characters/hero-r15/paintHero.mjs|./paintHero.mjs|g' "$hero_dir/heroSnapshot.js"
+mkdir -p "$hero_dir/hero-r16"
+cp assets/source/characters/hero-r16/{paintHero.mjs,heads.png,outfits.png,kit.png} "$hero_dir/hero-r16/"
+sed -i 's|../../../../../assets/source/characters/hero-r16/|./hero-r16/|g' "$hero_dir/heroSnapshot.js"
 node --input-type=module -e 'import { pathToFileURL } from "node:url"; await import(pathToFileURL(process.argv[1]))' "$hero_dir/heroSnapshot.js"
 cp -a deploy/. "$PKG/deploy/"
 cp -a content/. "$PKG/content/"
