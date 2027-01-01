@@ -416,8 +416,16 @@ async function runAdditionalScreenChecks({ base, browser, report, capture, waitF
     const dialog = tapped.getByRole('dialog', { name: 'Наставление КН-01', exact: true }); await dialog.waitFor();
     const track = dialog.locator('.codebook-scroll > [role="scrollbar"][aria-orientation="vertical"]');
     await track.waitFor({ state: 'visible' });
-    const bounds = await track.boundingBox();
-    await tapped.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height - 3);
+    // The track can become visible before ResizeObserver has sized its
+    // initially hidden thumb. Wait for layout, then hit the same bottom edge
+    // relative to the control so Playwright checks stability and hit testing.
+    await track.locator('.pixel-scroll-area__thumb').waitFor({ state: 'visible' });
+    await tapped.evaluate(() => document.fonts.ready);
+    await nextPaint(tapped);
+    const position = await track.evaluate(node => ({
+      x: node.clientWidth / 2, y: node.clientHeight + node.clientTop - 3,
+    }));
+    await track.tap({ position });
     await tapped.waitForFunction(() => document.querySelector('.codebook-scroll > .pixel-scroll-area__viewport').scrollTop > 0);
     await capture(tapped, 'all-touch-codebook-scrolled-390');
     await dialog.getByRole('button', { name: 'Закрыть справочник', exact: true }).tap();
