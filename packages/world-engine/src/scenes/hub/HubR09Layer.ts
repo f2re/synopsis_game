@@ -112,6 +112,7 @@ export class HubR09Layer {
   private weather = normalizeR01Weather(undefined);
   private preferences = normalizeWorldPreferences(undefined);
   private paused = false;
+  private awaitingResumePaint = false;
   private clockMs = 0;
   private previousFrameTime?: number;
   private paintMs = 0;
@@ -211,7 +212,10 @@ export class HubR09Layer {
         this.resize();
       }),
       worldBridge.on<boolean>('ui:world_visible', (visible) => {
-        if (this.paused !== !visible) this.previousFrameTime = undefined;
+        if (this.paused !== !visible) {
+          this.previousFrameTime = undefined;
+          this.awaitingResumePaint = visible && !this.preferences.reducedMotion;
+        }
         this.paused = !visible; this.syncMotion(); this.publishDiagnostics();
       }),
     );
@@ -309,6 +313,7 @@ export class HubR09Layer {
     const next = normalizeWorldPreferences(value);
     if (this.preferences.reducedMotion !== next.reducedMotion) this.previousFrameTime = undefined;
     this.preferences = next;
+    if (next.reducedMotion) this.awaitingResumePaint = false;
     this.syncMotion();
     // A still preference restores all environmental motion, not only foliage.
     if (this.preferences.reducedMotion) this.drawAmbient(true);
@@ -512,10 +517,18 @@ export class HubR09Layer {
     } else this.previousFrameTime = undefined;
     const delta = Math.min(100, Math.max(0, Number.isFinite(elapsed) ? elapsed : 0));
     this.clockMs += delta; this.paintMs += delta; this.diagnosticMs += delta;
-    this.wind.update(delta);
+    const painted = this.wind.update(delta);
     const cadence = this.preferences.lowPower ? 200 : 100;
     if (this.paintMs >= cadence) { this.paintMs %= cadence; this.drawAmbient(); this.drawRain(); }
-    if (this.diagnosticMs >= 1000) { this.diagnosticMs %= 1000; this.publishDiagnostics(); }
+    // A background tab discards its first delta. Report the first actual
+    // wind frame after returning, without waiting for a second of simulation
+    // time on slow renderers or changing the regular sampling cadence.
+    const resumed = this.awaitingResumePaint && painted;
+    if (resumed) this.awaitingResumePaint = false;
+    if (resumed || this.diagnosticMs >= 1000) {
+      this.diagnosticMs %= 1000;
+      this.publishDiagnostics();
+    }
     return delta;
   }
 

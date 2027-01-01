@@ -332,7 +332,11 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.equal(layer.getEnvironment().rainDrops, 0);
   bridge.emit('ui:world_visible', true);
   const beforeResume = snapshot().motion.clockMs;
-  for (let tick = 0; tick < 10; tick++) layer.update(5_000);
+  const framesBeforeResume = snapshot().motion.foliage.paintedFrames;
+  layer.update(5_000);
+  assert.equal(snapshot().motion.foliage.paintedFrames, framesBeforeResume + 1, 'First wind paint is observable after returning');
+  assert.equal(snapshot().motion.clockMs - beforeResume, 100);
+  for (let tick = 1; tick < 10; tick++) layer.update(5_000);
   assert.equal(snapshot().motion.clockMs - beforeResume, 1000, 'Resume clamps each oversized delta to 100ms');
 
   scene.events.emit('ui:preferences', { reducedMotion: true });

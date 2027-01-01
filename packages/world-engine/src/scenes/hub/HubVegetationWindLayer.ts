@@ -125,8 +125,10 @@ export class HubVegetationWindLayer {
     }
   }
 
-  update(deltaMs: number): void {
-    if (!this.disposed && this.actors.length && this.clock.advance(deltaMs, this.environment)) this.paint();
+  update(deltaMs: number): boolean {
+    if (this.disposed || !this.actors.length || !this.clock.advance(deltaMs, this.environment)) return false;
+    this.paint();
+    return true;
   }
 
   private paint(): void {
