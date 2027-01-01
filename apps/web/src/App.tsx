@@ -61,8 +61,8 @@ function returnFromPage(): void {
   navigate(target, target !== previous);
 }
 
-function LoadingScreen({ text = 'Загрузка…' }: { text?: string }) {
-  return <main className="app-shell app-loading" aria-live="polite" aria-busy="true"><section className="panel compact-panel"><PixelIcon name="kn01" size="lg" alt="" /><h1>{text}</h1><span className="app-loading__signal" aria-hidden="true"><i /><i /><i /></span></section></main>;
+function LoadingScreen({ text = 'Загрузка…', scene }: { text?: string; scene?: string }) {
+  return <main className="app-shell app-loading" data-arrival={scene} aria-live="polite" aria-busy="true"><section className="panel compact-panel"><PixelIcon name="kn01" size="lg" alt="" /><h1>{text}</h1><span className="app-loading__signal" aria-hidden="true"><i /><i /><i /></span></section></main>;
 }
 
 /** Commit alongside a resolved route, so a lazy screen receives focus after loading. */
@@ -272,7 +272,7 @@ export function App() {
         ['room-front.png', 'window-view.png'].map(layer =>
           <link key={root + layer} rel="preload" as="image" fetchPriority="low" href={root + '/' + layer} />))}
     <WorldLoadBoundary key={path} fallback={<main className="app-shell app-loading"><section className="panel compact-panel" role="alert"><h1>Не удалось открыть экран</h1><p>Проверьте соединение и перезагрузите страницу.</p><div className="hub-profile-actions"><button type="button" className="hub-action hub-action--primary" onClick={() => window.location.reload()}>Перезагрузить страницу</button><button type="button" className="hub-action" onClick={() => navigate('/help')}>Открыть помощь</button></div></section></main>}>
-      <Suspense fallback={<LoadingScreen text="Открываем станцию…" />}>{stationWorld || path === '/codebook' ? routeContent : <PixelScrollArea key={focusKey} label={SCREEN_TITLES[path] ?? 'Страница'} className="app-page-scroll" viewportClassName="app-page-viewport">{routeContent}</PixelScrollArea>}</Suspense>
+      <Suspense fallback={<LoadingScreen text="Открываем станцию…" scene={path} />}>{stationWorld || path === '/codebook' ? routeContent : <PixelScrollArea key={focusKey} label={SCREEN_TITLES[path] ?? 'Страница'} className="app-page-scroll" viewportClassName="app-page-viewport">{routeContent}</PixelScrollArea>}</Suspense>
     </WorldLoadBoundary>
     {loginModalOpen && <HubModalLayer label="Вход в учебную группу" onClose={closeLogin}><LoginScreen intent={pendingDestination} onOpenAdmin={openAdmin} onLogin={finishLogin} onClose={closeLogin} isModal /></HubModalLayer>}
     {setCodeModalOpen && user && <HubModalLayer label="Персональный код входа" onClose={() => setSetCodeModalOpen(false)}><SetCodeModal user={user} onSuccess={acceptUpdatedProfile} onClose={() => setSetCodeModalOpen(false)} /></HubModalLayer>}

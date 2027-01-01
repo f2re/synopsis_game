@@ -33,3 +33,28 @@
     background: linear-gradient(#15115e61, transparent 60%);
   }
 }
+
+/* Cover the gap between a lazy route and its first draw with the destination
+ * artwork only. Keep all controls, error states and profile data in React. */
+@media (min-width: 1024px) and (min-height: 560px) and (forced-colors: none) {
+  .app-loading[data-arrival="/fronts"], .app-loading[data-arrival="/blitz"] { --arrival: var(--r14-office); }
+  .app-loading[data-arrival="/profile/avatar"] { --arrival: var(--r14-inventory); }
+  .app-loading[data-arrival="/rewards"] { --arrival: var(--r14-path); }
+  .app-loading[data-arrival="/duel"] { --arrival: var(--r14-duel); }
+  .app-loading[data-arrival="/cup"] { --arrival: var(--r14-cup); }
+  .app-loading:is([data-arrival="/"], [data-arrival="/campus"], [data-arrival="/fronts"], [data-arrival="/blitz"],
+    [data-arrival="/profile/avatar"], [data-arrival="/rewards"], [data-arrival="/duel"], [data-arrival="/cup"]),
+  .hub-screen .hub-world-status {
+    background: radial-gradient(ellipse at center, #051029ee, #071531aa 29%, #0c1c3c25 76%),
+      var(--arrival, none) center / cover no-repeat,
+      url('../../../assets/source/environment/station-r14/01_hub.webp') center / cover no-repeat, #101f39;
+    text-shadow: 0 1px 3px #050d26;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (min-height: 560px) {
+  :root:not([data-reduced-motion=true],[data-low-power=true]) .hub-screen[data-world-state=ready]::after {
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:5;
+    background:#081636; animation: station-arrival 170ms ease-out both;
+  }
+}
+@keyframes station-arrival { from { opacity:.32; } to { opacity:0; } }
