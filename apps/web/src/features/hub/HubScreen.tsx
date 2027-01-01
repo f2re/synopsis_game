@@ -6,6 +6,7 @@ import { GAME_TITLE } from '../../brand';
 import { isSavedAvatarPortrait, SavedAvatarPortrait } from '../avatar/SavedAvatarPortrait';
 import { PixelIcon } from '../ui/PixelIcon';
 import { StationNavDock, type StationDockModalId } from '../ui/StationNavDock';
+import type { ReadingDesk } from './StationStudyDesk';
 import { StudyJournal } from './StudyJournal';
 import { WorldLoadBoundary } from './WorldLoadBoundary';
 import { HubDialog } from './HubDialog';
@@ -13,6 +14,8 @@ import { StationHeader } from './StationHeader';
 import { StationActivities, LevelShortcut } from './StationActivities';
 import { usePresentationPreferences } from '../settings/settingsStore';
 
+const StationStudyDesk = lazy(() => import('./StationStudyDesk').then(module => ({ default: module.StationStudyDesk })));
+const TrainingHall = lazy(() => import('../rewards/TrainingHall').then(module => ({ default: module.TrainingHall })));
 const WorldCanvas = lazy(() => import('../../game/WorldCanvas').then((module) => ({ default: module.WorldCanvas })));
 const ExperimentalWorldCanvas = lazy(() => import('../../game/ExperimentalWorldCanvas').then((module) => ({ default: module.ExperimentalWorldCanvas })));
 
@@ -23,12 +26,15 @@ interface HubScreenProps {
   onOpenSetCode: () => void;
   onOpenReport: (id: string) => void;
   onStartShift: () => void;
+  onMode: (path: '/fronts' | '/duel' | '/cup') => void;
   onStartBlitz: () => void;
+  onOpenCourse: () => void;
   onStartLevelOne: () => void;
   onOpenAvatar: () => void;
   onOpenRewards?: () => void;
   onOpenAdmin: () => void;
   onOpenLibrary: () => void;
+  onReadArticle: (title: string, id: string) => void;
   onVisitArchive: () => void;
   onOpenHelp: () => void;
   onOpenSettings: () => void;
@@ -39,18 +45,17 @@ interface HubScreenProps {
   stationPresence: number;
 }
 
-const facilities: Record<string, { title: string; icon: string; description: string; action?: 'archive' }> = {
+const facilities: Record<string, { title: string; icon: string; description: string; action?: 'archive' | ReadingDesk }> = {
   'meteo-site': { title: 'Метеоплощадка', icon: 'weather', description: 'Площадка для знакомства с метеорологическими приборами. Учебный модуль наблюдений находится в разработке.' },
   canteen: { title: 'Дежурная столовая', icon: 'observer', description: 'Место отдыха между занятиями.' },
 
   archive: { title: 'Архив наблюдений', icon: 'archive', description: 'Читальный зал, понятия и определения, проверенные источники и памятки. Посетите комнату или откройте библиотеку.', action: 'archive' },
-  cartography: { title: 'Картографический класс', icon: 'cartography', description: 'Самостоятельный модуль анализа карт находится в разработке. Доступные учебные задания входят в смену КН-01.' },
-  radar: { title: 'Радарный комплекс', icon: 'radar', description: 'Учебный модуль радиолокации находится в разработке.' },
-  lab: { title: 'Аэрологический павильон', icon: 'weather', description: 'Учебный модуль аэрологии находится в разработке.' },
-  hall: { title: 'Турнирный зал', icon: 'trophy', description: 'Дуэли, турниры и рейтинговые матчи пока не доступны в этой версии.' },
+  cartography: { title: 'Картографический класс', icon: 'cartography', action: 'cartography', description: 'Самопроверка' },
+  radar: { title: 'Радарный комплекс', icon: 'radar', action: 'radar', description: 'Самопроверка' },
+  lab: { title: 'Аэрологический павильон', icon: 'weather', action: 'lab', description: 'Самопроверка' },
 };
 
-export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
+export function HubScreen({ user, onMode, onLoginClick, onLogout, onOpenSetCode, onOpenReport, onStartShift, onStartBlitz, onStartLevelOne, onOpenCourse, onOpenAvatar, onOpenRewards, onOpenAdmin, onOpenLibrary, onReadArticle, onVisitArchive, onOpenHelp, onOpenSettings, onExit, externalModalOpen = false, sessionPending = false, sessionNotice = '', stationPresence }: HubScreenProps) {
   const requestedRenderer = resolveHubRendererMode();
   const rendererMode = useMemo(() => requestedRenderer === 'three2d' && supportsWebGL2() ? 'three2d' : 'legacy2d', [requestedRenderer]);
   const SelectedWorldCanvas = rendererMode === 'three2d' ? ExperimentalWorldCanvas : WorldCanvas;
@@ -127,7 +132,7 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
         setSceneError(true);
       }));
       unsubscribers.push(worldBridge.on('world:building_click', (buildingId: string) => {
-        if (buildingId !== 'codepost' && !facilities[buildingId]) return;
+        if (buildingId !== 'codepost' && buildingId !== 'hall' && !facilities[buildingId]) return;
         setActiveModal(null);
         setSelectedFacility(buildingId);
       }));
@@ -183,6 +188,8 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
     else bridge.current?.emit('ui:open_scene', { scene });
   }
 
+  const facility = selectedFacility ? facilities[selectedFacility] : undefined;
+  const desk = facility?.action && facility.action !== 'archive' ? facility.action : undefined;
   const status = user && levelOne?.owner === user.id ? levelOne.lobby : undefined;
   const level = status?.session;
   const checking = sessionPending || (user && status === undefined);
@@ -204,18 +211,17 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
     if (shift) {
       return { label: 'Продолжить смену', detail: `Проверено ${shift.answered} из ${shift.total}`, action: onStartShift, icon: 'kn01' as const };
     }
-    if (view?.blitzEligible && !round && level?.status !== 'active') {
-      return { label: 'К блицу', detail: '6 заданий · 90 с', action: onStartBlitz, icon: 'trend' as const };
-    }
-    if (level?.status === 'completed' && view && !view.blitzEligible) {
+    // Blitz has its own shortcut. Keep practice available after a completed
+    // shift, even for profiles that went straight to practice via Activities.
+    if (view && (level?.status === 'completed' || (view.latest && !level))) {
       return { label: 'Начать смену', detail: '10 заданий · КН-01', action: onStartShift, icon: 'kn01' as const };
-    }
-    if (level?.status === 'completed' && round) {
-      return { label: 'Итоги блица', detail: `Верно ${round.progress.correct} из ${round.progress.total}`, action: onStartBlitz, icon: 'trend' as const };
     }
     return { label: levelLabel, detail, action: onStartLevelOne, icon: 'weather' as const };
   }
   const primary = suggestedActivity();
+  const blitzHint = busy ? 'Проверяем…' : view === null ? 'К блицу'
+    : round ? (round.remainingMs > 0 ? 'Идёт раунд' : 'Итоги раунда')
+    : view?.blitzEligible ? '90 секунд' : 'После смены';
   const shortcut = <LevelShortcut label={levelLabel} detail={detail} progress={level?.progress}
     disabled={sessionPending} onOpen={() => closeThen(onStartLevelOne)} />;
 
@@ -229,7 +235,7 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
         {!sceneError && !slowScene && <span className="app-loading__signal" aria-hidden="true"><i /><i /><i /></span>}
       </section>}
 
-      <StationHeader user={user} pending={sessionPending} onProfile={() => setActiveModal('profile')}
+      <StationHeader user={user} onCourse={onOpenCourse} onShift={onStartShift} practice={view} pending={sessionPending} onProfile={() => setActiveModal('profile')}
         onLogin={() => onLoginClick()} onJournal={() => setActiveModal('journal')} onRewards={onOpenRewards} onSettings={onOpenSettings} />
 
       {sessionNotice && <p className="hub-session-notice" role="status">{sessionNotice}</p>}
@@ -241,6 +247,9 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
         primaryDescription={busy ? 'Проверяем прогресс…' : primary.detail}
         primaryPending={busy}
         onOpenHelp={onOpenHelp}
+        onBlitz={onStartBlitz}
+        blitzHint={blitzHint}
+        onHall={() => setSelectedFacility('hall')}
         onOpenActivities={() => setActiveModal('route')}
         onOpenLibrary={currentScene === 'archive' ? () => openScene('hub') : onOpenLibrary}
         onOpenProfile={onOpenAvatar}
@@ -248,7 +257,23 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
         sessionPending={sessionPending}
       />
 
-      {selectedFacility && facilities[selectedFacility] && (
+      {selectedFacility === 'hall' && <HubDialog title="Турнирный зал" subtitle="Соревнования группы" icon="trophy" onClose={() => setSelectedFacility(null)}>
+        <Suspense fallback={<p role="status">Открываем зал…</p>}>
+          <TrainingHall user={user} onMode={mode => closeThen(() => onMode(mode))} onClose={() => setSelectedFacility(null)}
+            onLogin={() => onLoginClick()} onStartShift={() => closeThen(onStartShift)}
+            onStartBlitz={() => closeThen(onStartBlitz)} onOpenCourse={() => closeThen(onOpenCourse)} />
+        </Suspense>
+      </HubDialog>}
+
+      {desk && facility && <HubDialog title={facility.title} subtitle="Самопроверка · без оценки"
+        icon={facility.icon} onClose={() => setSelectedFacility(null)}>
+        <Suspense fallback={<p role="status">Открываем карточки…</p>}>
+          <StationStudyDesk key={desk} onFronts={() => closeThen(() => onMode('/fronts'))} desk={desk} onClose={() => setSelectedFacility(null)}
+            onArticle={(title, id) => closeThen(() => onReadArticle(title, id))} />
+        </Suspense>
+      </HubDialog>}
+
+      {!desk && selectedFacility && facilities[selectedFacility] && (
         <HubDialog
           title={facilities[selectedFacility].title}
           subtitle={facilities[selectedFacility].action ? 'Занятия и материалы' : 'Раздел закрыт'}
@@ -265,7 +290,8 @@ export function HubScreen({ user, onLoginClick, onLogout, onOpenSetCode, onOpenR
       {(activeModal === 'route' || selectedFacility === 'codepost') && <StationActivities
         atPost={selectedFacility === 'codepost'} shortcut={shortcut} overview={view} signedIn={Boolean(user)}
         sessionPending={sessionPending} onClose={() => { setActiveModal(null); setSelectedFacility(null); }}
-        onShift={() => closeThen(onStartShift)}
+        onCourse={() => closeThen(onOpenCourse)} onShift={() => closeThen(onStartShift)}
+        onFronts={() => closeThen(() => onMode('/fronts'))}
         onBlitz={() => closeThen(onStartBlitz)} onLibrary={() => closeThen(onOpenLibrary)}
         onArchive={() => openScene('archive')} />}
 

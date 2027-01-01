@@ -50,6 +50,62 @@ async function completeFirstLevel(page) {
   return run;
 }
 
+async function exerciseCareer(page, base, report, capture) {
+  const steps = page.locator('.career-track__steps button');
+  const tape = page.locator('.rewards-tape button');
+  const button = name => page.getByRole('button', { name, exact: true });
+  const start = page.locator('.career-track > button');
+  await steps.last().waitFor();
+  assert.equal(await steps.count(), 6);
+  assert.equal(await tape.count(), 13);
+  for (const item of await tape.all()) {
+    await checkHitTarget(item, 'Reward shortcut');
+    await item.click();
+    await page.waitForFunction(() => {
+      const current = document.querySelector('.rewards-tape [aria-current=true]');
+      return current && document.activeElement.matches('.reward-card h2') &&
+        current.title === document.activeElement.textContent;
+    });
+  }
+  for (const item of await steps.all()) {
+    await checkHitTarget(item, 'Training post');
+    await item.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await item.getAttribute('aria-pressed'), 'true');
+  }
+  assert.match(await page.locator('.career-track__detail').innerText(), /Сначала пройдите/);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.waitForFunction(() => {
+    const view = document.querySelector('.rewards-viewport');
+    const row = document.querySelector('.rewards-grid article:last-child');
+    return Math.abs(view.getBoundingClientRect().top - row.getBoundingClientRect().top) < 2;
+  });
+  await capture(page, 'rewards-route-locked-1920');
+  await start.click();
+  await page.locator('.course-ticket').first().waitFor();
+  assert.equal(await page.locator('.course-ticket:disabled').count(), 5);
+  await button('К наградам').click();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const run = await afterAction(page, () => start.click(), '/api/course/shift_c1/start');
+  await page.locator('.course-question').waitFor();
+  await button('К карте').click();
+  await page.locator('.course-ticket').first().waitFor();
+  await button('К наградам').click();
+  await button('Продолжить этап →').waitFor();
+  const resumed = await afterAction(page, () => start.click(), '/api/course/' + run.id, 'GET');
+  assert.equal(resumed.id, run.id);
+  await page.locator('.course-question').waitFor();
+  await page.reload();
+  await page.locator('.course-ticket').first().waitFor();
+  await button('К наградам').click();
+  await page.goto(base + '/course?stage=shift_exam');
+  await page.locator('.course-ticket').first().waitFor();
+  assert.equal(await page.locator('[data-stage="shift_exam"] button:disabled').count(), 1);
+  await page.goto(base + '/rewards');
+  await page.locator('.reward-card').last().waitFor();
+  report.cases.push({ name: 'rewards-route', stages: 6, shortcuts: 13, resume: true, blockedDirectLink: true });
+}
+
 async function runRewardChecks({ base, browser, report, capture }) {
   for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: 'reduce' });
@@ -104,6 +160,7 @@ async function runRewardChecks({ base, browser, report, capture }) {
       assert.equal(silhouette.animation, 'none', 'Reduced motion keeps the silhouette still');
       await capture(page, `rewards-locked-${tag}`);
       await exerciseScrollbar(page, page.locator('.rewards-scroll'), report, `rewards-scroll-${tag}`);
+      if (viewport.width === 1366) await exerciseCareer(page, base, report, capture);
       const earnedFilter = page.getByRole('button', { name: 'Полученные', exact: true });
       await checkHitTarget(earnedFilter, 'Earned filter');
       await earnedFilter.focus(); await page.keyboard.press('Enter');

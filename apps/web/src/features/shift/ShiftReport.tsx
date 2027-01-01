@@ -52,10 +52,10 @@ export function ShiftReport({ progress, assisted, entries, reward, onExit, onCon
   }, []);
   return <dialog ref={dialog} className="shift-debrief-overlay" tabIndex={-1} aria-labelledby="shift-debrief-title"
     onKeyDown={keepTabInDialog} onCancel={event => { event.preventDefault(); if (completed) onExit(); else onContinue?.(); }}>
-    <WorkroomBackdrop room="reading" />
+    <WorkroomBackdrop room="reading" interlude={completed} />
     <section className="shift-report">
       <header className="shift-report__header">
-        <PixelIcon name={completed ? 'trophy' : 'kn01'} size={48} alt="" />
+        <PixelIcon name={completed ? 'trophy' : 'kn01'} size={64} alt="" />
         <div><span>{GAME_MARK} · Дежурная смена КН-01</span>
           <h1 tabIndex={-1} id="shift-debrief-title">{completed ? SHIFT_DEBRIEF.title : 'Смена сдаётся досрочно'}</h1>
         </div>
@@ -68,7 +68,7 @@ export function ShiftReport({ progress, assisted, entries, reward, onExit, onCon
         </dl>
         <p className="shift-report__next">{completed
           ? 'Блиц доступен. В раунде 6 заданий на 90 секунд. Отсчёт начнётся после нажатия «Начать блиц».'
-          : 'Проверенные ответы сохранены. На станции можно продолжить с текущего задания. Черновик ответа в журнал не попадёт.'}</p>
+          : 'Проверенные ответы сохранены. На станции нажмите «Продолжить смену». Черновик останется в этой вкладке, если браузер разрешает хранение данных.'}</p>
         {completed && <>
           <RewardGrants rewards={reward?.newRewards} onOpenRewards={onOpenRewards} />
           <div className="shift-report__links">

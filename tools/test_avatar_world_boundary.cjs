@@ -39,13 +39,25 @@ bridge.emit = (key, value) => {
   originalEmit(key, value);
 };
 const document = Object.assign(new Events(), { hidden: false, visibilityState: 'visible' });
-const window = Object.assign(new Events(), { location: { search: '' }, clearInterval() {}, dispatchEvent() {} });
+const timers = new Map(), paints = new Map();
+let nextHandle = 0, resets = 0;
+const enqueue = (queue, fn) => { queue.set(++nextHandle, fn); return nextHandle; };
+const flush = queue => {
+  const pending = [...queue.values()];
+  queue.clear();
+  for (const run of pending) run();
+};
+const window = Object.assign(new Events(), {
+  location: { search: '' }, clearInterval() {}, dispatchEvent() {},
+  setTimeout: fn => enqueue(timers, fn), clearTimeout: id => timers.delete(id),
+  requestAnimationFrame: fn => enqueue(paints, fn), cancelAnimationFrame: id => paints.delete(id),
+});
 const registry = new Map();
 const scene = { input: { enabled: true, keyboard: { enabled: true } }, tweens: {}, events: new Events() };
 const game = {
   registry: { get: (key) => registry.get(key), set: (key, value) => registry.set(key, value) },
   input: { enabled: true }, scene: { getScenes: () => [scene], isActive: () => true },
-  loop: { fpsLimit: 60, running: true, setFPSLimit(value) { this.fpsLimit = value; },
+  loop: { frame: 0, resetDelta() { resets++; }, fpsLimit: 60, running: true, setFPSLimit(value) { this.fpsLimit = value; },
     sleep() { sleeps++; this.running = false; }, wake() { wakes++; this.running = true; } },
   renderer: Object.assign(new Events(), { gl: ownedContext }), events: new Events(), destroy(value) { destroyed = value; },
 };
@@ -166,9 +178,28 @@ document.hidden = false; document.emit('visibilitychange');
 assert.equal(wakes, 1, 'Foregrounding does not restart a healthy scheduler');
 assertWeather('rain', true, 'Foregrounding restores scene motion');
 assert.equal(nativeLossRequests, 0, 'A live canvas keeps its genuine context loss/restoration lifecycle');
+const visibility = hidden => { document.hidden = hidden; document.emit('visibilitychange'); };
+game.loop.frame++;
+flush(timers);
+assert.equal(paints.size, 0, 'A moving loop needs no extra paint');
+visibility(true); visibility(false);
+flush(timers); assert.equal(paints.size, 1);
+flush(paints); assert.equal(resets, 1, 'Stalled foreground discards the delayed frame interval');
+assert.equal(paints.size + timers.size, 0, 'No extra frame loop');
+visibility(true); visibility(false); flush(timers);
+game.loop.frame++; flush(paints);
+assert.equal(resets, 1, 'A naturally resumed loop is left alone');
+visibility(true); visibility(false); flush(timers); visibility(true);
+assert.equal(paints.size, 0, 'A hidden tab cancels pending paint');
+visibility(false); visibility(true);
+assert.equal(timers.size, 0, 'A quick tab switch cancels the check');
+visibility(false); flush(timers);
+assert.equal(paints.size, 1);
+assert.equal(wakes, 1, 'A delayed paint never restarts a running loop');
 
 for (const hook of hooks) hook?.cleanup?.();
 assert.equal(destroyed, true);
+assert.equal(timers.size + paints.size, 0, 'Unmount cancels resume work');
 assert.equal(document.count(), 0); assert.equal(window.count(), 0); assert.equal(bridge.count(), 0);
 assert.equal(game.renderer.count(), 0);
 assert.equal(nativeLossRequests, 0, 'Destroy request alone must not force loss before Phaser disposes the game');

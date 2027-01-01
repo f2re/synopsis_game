@@ -1,0 +1,115 @@
+.course-screen {
+  box-sizing: border-box;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  padding: 36px clamp(32px, 6vw, 140px);
+  background: #102938;
+  --course-width: clamp(696px, 44vw, 784px);
+}
+.course-screen .workroom-backdrop { --room-focus-x: 30%; }
+.course-panel {
+  width: min(100%, var(--course-width));
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 20px 24px 16px;
+  color: #ffefd0;
+  background: linear-gradient(108deg, #284655, #142d40 65%, #0c2131);
+  border: 2px solid #88a5a5;
+  box-shadow: inset 0 2px #f1ffff30, inset 0 -4px #061924, 0 0 0 4px #071623,
+    0 6px 0 4px #080f1a, 0 24px 44px #05111cc9;
+}
+.course-panel :is(button, input) {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 2px solid #829e9d;
+  background: #19394a;
+  color: #fff4da;
+  border-radius: 0;
+  font: inherit;
+  box-shadow: inset 0 2px #effffa20, 0 2px #0b1d29;
+}
+.course-panel button:enabled:hover { color: #fff5cb; border-color: #ffce77; background-color: #2c5360; }
+.course-panel button:active:enabled { box-shadow: inset 0 2px #05121c8a; }
+.course-panel :is(button, input, summary):focus-visible { outline: 3px solid #faad52; outline-offset: 3px; }
+.course-panel button:disabled { cursor: default; opacity: .66; }
+.course-panel img, .hub-course img { image-rendering: pixelated; flex-shrink: 0; }
+.course-top, .course-intro, .course-order, .course-option, .course-number, .course-tape { display: flex; align-items: center; gap: 12px; }
+.course-top > div { flex: 1; min-width: 0; }
+.course-panel small { font: inherit; color: #bdd4d3; }
+.course-top h1 { margin: 0; color: #ffda90; font: 32px/1.25 var(--font-pixel-display); outline: 0; }
+.course-intro { justify-content: space-between; margin: 16px 0 12px; padding-top: 12px; border-top: 2px solid #53717d; }
+.course-caption { color: #bdd4d3; margin: 18px 0 4px; }
+.course-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.course-grid article { position: relative; display: grid; }
+.course-grid .course-ticket {
+  background: linear-gradient(116deg, #fff7de, #ecd6aa);
+  border-color: #ffe7af;
+  box-shadow: 0 3px #b59c72, 0 6px #081922;
+  padding: 12px 14px;
+  text-align: left;
+  color: #203449;
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 6px 14px;
+  align-items: center;
+}
+.course-grid .course-ticket:disabled {
+  opacity: 1;
+  background: linear-gradient(125deg, #324e60, #213b4a);
+  border-color: #476676;
+  color: #c6dadd;
+  box-shadow: inset 0 2px #19303d, 0 2px #061825;
+}
+.course-ticket:disabled img { opacity: .75; }
+.course-ticket:enabled:hover { color: #162c40; background: #fff5cf; border-color: #ffbd55; }
+.course-ticket small { display: block; color: inherit; }
+.course-ticket strong { color: inherit; font: 24px/1.15 var(--font-pixel-display); }
+.course-ticket > :nth-child(n+3) { grid-column: 1 / -1; }
+.course-ticket b { border-top: 1px solid #83918b87; padding-top: 6px; color: #195550; font-weight: normal; }
+.course-ticket:disabled b { color: #b6cacc; }
+.course-grid article[data-done=true] .course-ticket { border-left: 6px solid #59b09a; padding-left: 10px; }
+.course-grid .course-log { position: absolute; bottom: 4px; right: 8px; min-height: 44px; padding: 1px 8px; }
+.course-grid article:has(.course-log) b { padding: 10px 76px 2px 0; min-height: 36px; }
+.course-sheet {
+  margin: 20px -6px 10px;
+  padding: 22px 28px 28px;
+  background: linear-gradient(112deg, #fff6dd, #f7eacb 56%, #ead7b2);
+  color: #22364b;
+  box-shadow: inset 0 2px #fffce8, 0 2px #736451, 0 6px #e1cda6, 0 8px #584534;
+}
+.course-ruler { display: flex; gap: 4px; margin-bottom: 16px; }
+.course-ruler i { flex: 1; height: 6px; background: #c8b994; }
+.course-ruler [data-mark=right] { background: #217167; }
+.course-ruler [data-mark=wrong] { background: #b2472a; }
+.course-ruler [data-mark=sealed] { background: #41658b; }
+.course-sheet h2 { color: #152e42; margin: 12px 0 16px; font: 24px/1.35 var(--font-pixel-display); }
+.course-sheet small { color: #36565e; }
+.course-sheet fieldset { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.course-option, .course-order { min-height: 44px; padding: 6px 12px; background: #fffae8; border: 2px solid #c4b18c; }
+.course-option { cursor: pointer; }
+.course-option span, .course-order span { flex: 1; }
+.course-option:has(:checked), .course-option:hover { background: #dcf0db; border-color: #287066; }
+.course-panel .course-option input { appearance: auto; padding: 0; background: none; border: 0; width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #145754; box-shadow: none; flex: none; }
+.course-number input { background: #fffdf2; color: #152e42; width: 180px; padding: 10px 14px; }
+.course-number input::placeholder { color: #536773; }
+.course-panel .course-action { margin-top: 18px; min-width: 192px; background: #ffcb70; color: #152b3d; border-color: #684621; min-height: 46px; }
+.course-panel .course-action:enabled:hover { color: #152b3d; background: #ffdc8a; border-color: #563b1c; }
+.course-order button { font: bold 20px sans-serif; width: 44px; padding: 0; }
+.course-tape { justify-content: space-between; color: #194c51; border-block: 2px dashed #baa884; padding: 6px 0; }
+.course-tape b { font: 32px/1.12 var(--font-pixel-display); letter-spacing: 4px; }
+.course-explanation { border-left: 4px solid #307062; padding: 4px 16px; background: #fff7df; }
+.course-explanation p { margin: 8px 0; }
+.course-summary details { margin-top: 10px; border-top: 1px solid #a09a80; }
+.course-summary summary { padding: 10px 4px 2px; cursor: pointer; }
+.course-panel [role=alert] { padding: 14px 0; color: #ffe5aa; }
+@media (max-height: 820px) {
+  .course-screen { padding-block: 20px; }
+  .course-grid .course-ticket { padding-block: 8px; gap: 4px 12px; }
+  .course-intro { margin-block: 10px; }
+  .course-caption { margin-top: 12px; }
+}
+@media (max-width: 760px) {
+  .course-grid { grid-template-columns: minmax(0, 1fr); }
+  .course-top, .course-option { flex-wrap: wrap; }
+}

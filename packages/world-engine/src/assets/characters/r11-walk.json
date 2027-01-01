@@ -1,0 +1,109 @@
+{
+  "cycleDistancePx": 16,
+  "clips": {
+    "character.r01.observer.walk": {
+      "assetId": "character.r11.observer.walk",
+      "url": "/hub/characters/r11/observer-walk.png?v=43e305a86675",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 16,
+      "durationsMs": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "facing": "right"
+    },
+    "npc.r01.field-worker.walk": {
+      "assetId": "character.r11.field-worker.walk",
+      "url": "/hub/characters/r11/field-worker-walk.png?v=2597d65741f2",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 16,
+      "durationsMs": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "facing": "right"
+    },
+    "npc.r01.map-worker.walk": {
+      "assetId": "character.r11.map-worker.walk",
+      "url": "/hub/characters/r11/map-worker-walk.png?v=56c6b54dcdeb",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 16,
+      "durationsMs": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "facing": "right"
+    },
+    "npc.r01.shift-worker.walk": {
+      "assetId": "character.r11.shift-worker.walk",
+      "url": "/hub/characters/r11/shift-worker-walk.png?v=445cd9f3612a",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 16,
+      "durationsMs": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "facing": "right"
+    }
+  }
+}

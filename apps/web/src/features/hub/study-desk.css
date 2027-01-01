@@ -1,0 +1,41 @@
+.hub-dialog:has(.study-desk) { width: min(910px, 96vw); }
+.study-desk {
+  display: grid;
+  grid-template-columns: 232px 1fr;
+  border: 2px solid #6387b7;
+  box-shadow: 0 0 0 2px #07122a;
+  color: #edf5ff;
+  background: linear-gradient(#162f59, #0a1936);
+}
+.study-desk__scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  background:
+    linear-gradient(#14254c40, #0a1738de 72%, #091b37),
+    url('/hub/r09/architecture-ground.png') 10% 26% / 1024px auto no-repeat,
+    url('/hub/r09/sky.png') 50% 4% / 1024px auto no-repeat;
+  image-rendering: pixelated;
+  text-shadow: 0 2px #050c1d;
+}
+.study-desk[data-desk="lab"] .study-desk__scene { background-position: center, 81% 40%, 82% 0; }
+.study-desk[data-desk="cartography"] .study-desk__scene { background-position: center, 4% 67%, 4% 0; }
+.study-desk__scene strong { font: 16px/24px var(--font-pixel-ui); color: #ffe9a2; }
+.study-desk__scene > div { display: flex; gap: 4px; }
+.study-desk__scene i { width: 42px; height: 10px; border: 2px solid #7a99c6; background: #122349; }
+.study-desk__scene i[data-complete=true] { background: #6cd1be; border-color: #abffe5; }
+.study-desk__card { padding: 22px; min-width: 0; }
+.study-desk__card h3 { color: #ffe09b; margin: 0; font: 24px/1.4 var(--font-pixel-ui); overflow-wrap: anywhere; }
+.study-desk__card p { margin: 14px 0; line-height: 1.5; }
+.study-desk__tip { color: #b9def3; }
+.study-desk__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 760px) {
+  .study-desk { grid-template-columns: 1fr; }
+  .study-desk__scene { flex-direction: row; flex-wrap: wrap; padding: 8px; }
+  .study-desk__scene > img { display: none; }
+  .study-desk__card { padding: 12px; }
+}

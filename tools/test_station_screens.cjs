@@ -23,8 +23,9 @@ const worldChunks = fs.readdirSync(path.join(dist, 'assets')).filter(name => {
 assert.ok(worldChunks.length > 0, 'Identify the actual Phaser chunk from built renderer code');
 const output = path.resolve(process.env.STATION_SCREEN_EVIDENCE || 'artifacts/cozy-screens-r01');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'station-screen-test-'));
-const fixture = JSON.parse(fs.readFileSync('config/test-roster.example.json', 'utf8')).groups[0];
-const supportedPhases = ['library', 'station', 'station-r09', 'r08', 'public', 'portraits', 'game', 'level-one', 'rewards', 'admin', 'audio'];
+const roster = JSON.parse(fs.readFileSync('config/test-roster.example.json', 'utf8'));
+const fixture = roster.groups[0];
+const supportedPhases = ['library', 'station', 'station-r09', 'r08', 'public', 'portraits', 'game', 'level-one', 'course', 'rewards', 'admin', 'audio'];
 const phases = new Set((process.env.STATION_SCREEN_PHASES || supportedPhases.join(',')).split(','));
 // A clean installation has no student accounts. Run it on its own store.
 const firstVisit = phases.size === 1 && phases.has('first-visit');
@@ -35,11 +36,17 @@ let apiProcess, webServer, browser, nativeChrome;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function reservePort() { const server = http.createServer(); server.listen(0, '127.0.0.1'); await once(server, 'listening'); const port = server.address().port; await new Promise(resolve => server.close(resolve)); return port; }
 async function startServers() {
+  const rosterPath = path.join(temp, 'roster.json');
+  if (phases.has('game')) fixture.users.push(
+    { displayName: 'Лев Кедров', roles: ['student'], code: '8039', codeSet: true },
+    { displayName: 'Анна Ветрова', roles: ['student'], code: '8219', codeSet: true },
+  );
+  fs.writeFileSync(rosterPath, JSON.stringify(roster));
   const port = await reservePort();
   const baseApi = `http://127.0.0.1:${port}`;
   apiProcess = spawn(process.execPath, ['apps/server/dist/index.js'], { cwd: repo, env: {
     ...process.env, API_BIND: '127.0.0.1', API_PORT: String(port), SYNOPSIS_SECURITY_PROFILE: firstVisit ? 'public' : 'trusted',
-    SYNOPSIS_BOOTSTRAP_ADMIN_CODE: '26063review', SYNOPSIS_ENABLE_TEST_ROSTER: firstVisit ? 'false' : 'true', SYNOPSIS_TEST_ROSTER_FILE: path.join(repo, 'config/test-roster.example.json'),
+    SYNOPSIS_BOOTSTRAP_ADMIN_CODE: '26063review', SYNOPSIS_ENABLE_TEST_ROSTER: firstVisit ? 'false' : 'true', SYNOPSIS_TEST_ROSTER_FILE: rosterPath,
     SYNOPSIS_IDENTITY_STORE: path.join(temp, 'identity.json'), SYNOPSIS_EQUIPMENT_STORE: path.join(temp, 'equipment.json'),
     SYNOPSIS_PROGRESSION_STORE: path.join(temp, 'progression.json'), SYNOPSIS_ATTEMPT_LOG: path.join(temp, 'attempts.jsonl'), SYNOPSIS_CONTENT_ROOT: path.join(repo, 'content'),
   }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -225,6 +232,7 @@ async function waitForCampus(page) {
     assert.ok(!initialScripts.some(name => /AvatarEditor/.test(name)), 'The fitting editor remains deferred');
     report.cases.push({ name: `home-resources-${viewport.width}`, javascriptRequests: initialScripts, worldChunks });
     await require('./test_station_ui_browser.cjs').checkStationUI({ page, base, viewport, report, capture, waitForCampus });
+    if (viewport.width === 1366) await require('./test_station_study_desks.cjs').checkDesks({ page, base, report, waitForCampus });
     const openedAt = await page.evaluate(() => performance.now());
     await page.locator('.hub-dock__archive').click();
     await page.getByRole('heading', { name: 'Библиотека синоптика' }).waitFor();
@@ -317,7 +325,12 @@ async function waitForCampus(page) {
   if (phases.has('public')) await require('./test_all_screens_browser.cjs').runAdditionalScreenChecks({ base, browser, report, capture, waitForCampus });
   if (phases.has('portraits')) await require('./test_saved_portrait_browser.cjs').runSavedPortraitChecks({ base, browser, report, capture, waitForCampus, fixture });
   if (phases.has('game')) await require('./test_game_controls_browser.cjs').runGameControlChecks({ base, browser, report, capture, fixture });
+  if (phases.has('game')) {
+    await require('./test_fronts_browser.cjs').testFrontsBrowser({ browser, base, fixture, report, capture });
+    await require('./test_arena_browser.cjs').testArenaBrowser({ browser, base, fixture, output, capture, report });
+  }
   if (phases.has('level-one')) await require('./test_level_one_browser.cjs').runLevelOneChecks({ base, browser, report, capture, fixture });
+  if (phases.has('course')) await require('./test_course_browser.cjs').runCourseChecks({ base, browser, report, capture, fixture });
   if (phases.has('admin')) await require('./test_admin_screens_browser.cjs').runAdminScreenChecks({ base, browser, report, capture, adminCode: '26063review' });
   // Firefox exercises the same production screens, input and portrait flows above.
   // Native CDP visibility/audio observation is available only in Chromium.

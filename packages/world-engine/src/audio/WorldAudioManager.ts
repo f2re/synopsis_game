@@ -507,12 +507,14 @@ export class WorldAudioManager {
   /**
    * Запускает ночной эмбиент кампуса (27.1 с).
    */
-  public playNightAmbient(fadeDurationMs = 1500): void {
+  public playNightAmbient(fadeDurationMs = 1500, hasRain = false): void {
+    this.stopHubAtmosphereSchedule();
     this.addAmbientLayer('audio.ambient.night-air', 0.40, 0.0, fadeDurationMs);
     this.addAmbientLayer('audio.ambient.water-shore', 0.25, Math.PI, fadeDurationMs);
     this.removeAmbientLayer('audio.ambient.wind-trees', fadeDurationMs);
     this.removeAmbientLayer('audio.ambient.archive-room', fadeDurationMs);
-    this.removeAmbientLayer('audio.ambient.rain-soft', fadeDurationMs);
+    if (hasRain) this.addAmbientLayer('audio.ambient.rain-soft', 0.25, Math.PI / 2, fadeDurationMs);
+    else this.removeAmbientLayer('audio.ambient.rain-soft', fadeDurationMs);
   }
 
   /**
@@ -528,6 +530,10 @@ export class WorldAudioManager {
     const existing = this.activeAmbientLayers.get(soundId);
     if (existing) {
       existing.baseVolume = targetVolume;
+      existing.phaseOffset = phaseOffset;
+      if (existing.fallbackElement) {
+        existing.fallbackElement.volume = Math.max(0, Math.min(1, targetVolume * this.volumes.ambient * this.volumes.master));
+      }
       const ctx = this.audioCtx;
       if (ctx && existing.gainNode) {
         existing.gainNode.gain.setTargetAtTime(targetVolume, ctx.currentTime, Math.max(.001, fadeDurationMs / 3000));
@@ -577,7 +583,7 @@ export class WorldAudioManager {
         // Плавный и мягкий fade-in без щелчков
         gainNode.gain.setValueAtTime(0.0001, ctx.currentTime);
         gainNode.gain.setTargetAtTime(
-          targetVolume,
+          layerRecord.baseVolume,
           ctx.currentTime,
           Math.max(.001, fadeDurationMs / 3000)
         );
@@ -676,7 +682,8 @@ export class WorldAudioManager {
           // Модуляция ±18% от базовой громкости слоя
           const modulation = Math.sin(2.0 * Math.PI * lfoFreq * elapsedSec + layer.phaseOffset);
           const dynamicGain = layer.baseVolume * (1.0 + 0.18 * modulation);
-          layer.gainNode.gain.setValueAtTime(dynamicGain, now);
+          // Do not overwrite a pending fade-in on the very next animation frame.
+          if (layer.sourceNode) layer.gainNode.gain.setTargetAtTime(dynamicGain, now, 0.25);
         }
       }
 

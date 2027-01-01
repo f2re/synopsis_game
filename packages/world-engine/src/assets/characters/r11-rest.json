@@ -1,0 +1,205 @@
+{
+  "clips": {
+    "character.r01.observer.idle": {
+      "assetId": "character.r11.observer.idle",
+      "url": "/hub/characters/r11/observer-idle.png?v=9cf54eb7e703",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 26,
+      "durationsMs": [
+        210,
+        160,
+        190,
+        530,
+        180,
+        140,
+        350,
+        180,
+        180,
+        100,
+        180,
+        100,
+        190,
+        130,
+        100,
+        100,
+        160,
+        490,
+        290,
+        130,
+        110,
+        120,
+        300,
+        100,
+        180,
+        100
+      ]
+    },
+    "npc.r01.vera.idle": {
+      "assetId": "character.r11.vera.idle",
+      "url": "/hub/characters/r11/vera-idle.png?v=10e9476ee15f",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 20,
+      "durationsMs": [
+        620,
+        310,
+        670,
+        170,
+        250,
+        130,
+        160,
+        120,
+        310,
+        140,
+        160,
+        130,
+        190,
+        300,
+        210,
+        510,
+        530,
+        220,
+        380,
+        490
+      ]
+    },
+    "npc.r01.vera.talk": {
+      "assetId": "character.r11.vera.talk",
+      "url": "/hub/characters/r11/vera-talk.png?v=cea609de1216",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 8,
+      "durationsMs": [
+        90,
+        110,
+        120,
+        150,
+        210,
+        130,
+        120,
+        120
+      ]
+    },
+    "npc.r01.map-worker.idle": {
+      "assetId": "character.r11.map-worker.idle",
+      "url": "/hub/characters/r11/map-worker-idle.png?v=d7f3515176dd",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 14,
+      "durationsMs": [
+        80,
+        130,
+        160,
+        140,
+        240,
+        470,
+        480,
+        410,
+        500,
+        190,
+        490,
+        150,
+        410,
+        400
+      ]
+    },
+    "npc.r01.map-worker.talk": {
+      "assetId": "character.r11.map-worker.talk",
+      "url": "/hub/characters/r11/map-worker-talk.png?v=5708eb647440",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 8,
+      "durationsMs": [
+        90,
+        110,
+        120,
+        150,
+        210,
+        130,
+        120,
+        120
+      ]
+    },
+    "npc.r01.field-worker.idle": {
+      "assetId": "character.r11.field-worker.idle",
+      "url": "/hub/characters/r11/field-worker-idle.png?v=13732dfd410e",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 14,
+      "durationsMs": [
+        80,
+        130,
+        160,
+        140,
+        240,
+        470,
+        480,
+        410,
+        500,
+        190,
+        490,
+        150,
+        410,
+        400
+      ]
+    },
+    "npc.r01.field-worker.talk": {
+      "assetId": "character.r11.field-worker.talk",
+      "url": "/hub/characters/r11/field-worker-talk.png?v=4339e1334a0b",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 8,
+      "durationsMs": [
+        90,
+        110,
+        120,
+        150,
+        210,
+        130,
+        120,
+        120
+      ]
+    },
+    "npc.r01.shift-worker.idle": {
+      "assetId": "character.r11.shift-worker.idle",
+      "url": "/hub/characters/r11/shift-worker-idle.png?v=93f4dc4e1049",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 14,
+      "durationsMs": [
+        80,
+        130,
+        160,
+        140,
+        240,
+        470,
+        480,
+        410,
+        500,
+        190,
+        490,
+        150,
+        410,
+        400
+      ]
+    },
+    "npc.r01.shift-worker.talk": {
+      "assetId": "character.r11.shift-worker.talk",
+      "url": "/hub/characters/r11/shift-worker-talk.png?v=2a2d79d41c24",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 8,
+      "durationsMs": [
+        90,
+        110,
+        120,
+        150,
+        210,
+        130,
+        120,
+        120
+      ]
+    }
+  }
+}

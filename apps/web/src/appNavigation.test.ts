@@ -7,6 +7,7 @@ test('R08 is an explicit silent preview and normal station routes retain their a
   assert.equal(screenSurface('/'), 'campus');
   assert.equal(screenSurface('/campus'), 'campus');
   assert.equal(screenSurface('/archive'), 'library');
+  assert.equal(screenSurface('/profile/avatar'), 'library');
   assert.equal(safeReturnPath('/art/r08'), '/art/r08');
 });
 

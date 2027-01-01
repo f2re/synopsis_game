@@ -22,10 +22,14 @@ const R08PreviewScreen = lazy(() => import('./features/art/R08PreviewScreen').th
 const Codebook = lazy(() => import('./features/codebook/Codebook').then((module) => ({ default: module.Codebook })));
 const BlitzWorkspace = lazy(() => import('./features/shift/BlitzWorkspace').then((module) => ({ default: module.BlitzWorkspace })));
 const SeamlessShiftFlow = lazy(() => import('./features/shift/SeamlessShiftFlow').then((module) => ({ default: module.SeamlessShiftFlow })));
+const LevelMap = lazy(() => import('./features/hub/LevelMap').then(module => ({ default: module.LevelMap })));
 const LevelOneScreen = lazy(() => import('./features/levelOne/LevelOneScreen').then((module) => ({ default: module.LevelOneScreen })));
 const RewardsScreen = lazy(() => import('./features/rewards/RewardsScreen').then((module) => ({ default: module.RewardsScreen })));
 
-type StudyDestination = '/shift' | '/blitz' | '/level-one';
+const ArenaScreen = lazy(() => import('./features/arena/ArenaScreen').then(module => ({ default: module.ArenaScreen })));
+const FrontPracticeScreen = lazy(() => import('./features/map/FrontPracticeScreen').then(module => ({ default: module.FrontPracticeScreen })));
+
+type StudyDestination = '/fronts' | '/cup' | '/duel' | '/shift' | '/blitz' | '/level-one' | '/course';
 
 function closeGuestPage() {
   // A protected deep link can itself name another protected destination.
@@ -57,8 +61,8 @@ function returnFromPage(): void {
   navigate(target, target !== previous);
 }
 
-function LoadingScreen({ text = 'Загрузка…' }: { text?: string }) {
-  return <main className="app-shell app-loading" aria-live="polite" aria-busy="true"><section className="panel compact-panel"><PixelIcon name="kn01" size="lg" alt="" /><h1>{text}</h1><span className="app-loading__signal" aria-hidden="true"><i /><i /><i /></span></section></main>;
+function LoadingScreen({ text = 'Загрузка…', scene }: { text?: string; scene?: string }) {
+  return <main className="app-shell app-loading" data-arrival={scene} aria-live="polite" aria-busy="true"><section className="panel compact-panel"><PixelIcon name="kn01" size="lg" alt="" /><h1>{text}</h1><span className="app-loading__signal" aria-hidden="true"><i /><i /><i /></span></section></main>;
 }
 
 /** Commit alongside a resolved route, so a lazy screen receives focus after loading. */
@@ -119,7 +123,7 @@ export function App() {
   }, [path]);
 
   useEffect(() => {
-    const guestPage = !booting && !user && ['/profile/avatar', '/rewards', '/level-one', '/shift', '/blitz'].includes(path);
+    const guestPage = !booting && !user && ['/profile/avatar', '/rewards', '/level-one', '/course', '/shift', '/blitz', '/duel', '/cup', '/fronts'].includes(path);
     if (!guestPage && !['/archive', '/help', '/library', '/settings', '/rewards'].includes(path)) return;
     function onEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
@@ -159,6 +163,7 @@ export function App() {
   }
   const startShift = () => openStudy('/shift');
   const startBlitz = () => openStudy('/blitz');
+  const openCourse = () => openStudy('/course');
   const startLevelOne = () => openStudy('/level-one');
   const openRewards = () => navigate('/rewards');
   function openLevelCharacter() { navigate('/profile/avatar?section=appearance&returnTo=/level-one'); }
@@ -204,7 +209,7 @@ export function App() {
 
   let screen: ReactNode;
   if (path === '/arena-tv') screen = <ArenaTvPlaceholder />;
-  else if (path === '/library') screen = <LibraryScreen onBack={returnFromPage} initialQuery={query.get('q') ?? ''} />;
+  else if (path === '/library') screen = <LibraryScreen onBack={returnFromPage} initialQuery={query.get('q') ?? ''} articleId={query.get('read')} />;
   else if (path === '/archive') screen = <ReadingRoomScreen onBack={returnFromPage} onOpenLibrary={() => navigate('/library')} onOpenHelp={() => navigate('/help')} onOpenSettings={() => navigate('/settings')} />;
   else if (path === '/art/r08') screen = <R08PreviewScreen onBack={() => navigate('/')} onVisitArchive={() => navigate('/archive?returnTo=/art/r08')} />;
   else if (path === '/codebook') screen = <Codebook isOpen onClose={returnFromPage} />;
@@ -218,7 +223,9 @@ export function App() {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : user?.roles.includes('admin')
       ? <AdminScreen currentUser={user} onBack={() => navigate('/')} />
       : <AdminLoginScreen currentUser={user} onLogin={(adminUser) => { setUser(adminUser); navigate('/admin', true); }} onBack={() => navigate('/')} />;
-  } else if (path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/rewards') {
+  } else if (!booting && user?.roles.includes('display') && ['/', '/campus', '/profile/avatar', '/fronts', '/duel', '/cup', '/shift', '/blitz', '/level-one', '/course', '/rewards'].includes(path)) {
+    screen = <main className="station-page"><PixelCard variant="dialog"><h1>Профиль большого экрана</h1><p>Для занятий нужен учебный профиль. Этот сеанс предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button><button type="button" className="station-back" onClick={requestExit}>Выйти из профиля</button></PixelCard></main>;
+  } else if (path === '/fronts' || path === '/duel' || path === '/cup' || path === '/profile/avatar' || path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/course' || path === '/rewards') {
     screen = booting ? <LoadingScreen text="Проверяем сессию…" /> : !user
       ? <LoginScreen intent={path} onOpenAdmin={openAdmin} onLogin={(profile) => { setUser(profile); setSessionNotice(''); }} onClose={closeGuestPage} sessionNotice={sessionNotice} />
       : path === '/profile/avatar'
@@ -227,23 +234,24 @@ export function App() {
             onOpenRewards={openRewards}
             backLabel={returnLabel(backTarget)}
             onContinueToLevel={startLevelOne}
-            initialSection={section === 'badges' || section === 'appearance' ? section : undefined} />
+            initialSection={section === 'badges' || section === 'appearance' || section === 'inventory' ? section : undefined} />
         : path === '/rewards'
           ? <RewardsScreen key={user.id} user={user} onBack={returnFromPage} backLabel={returnLabel(backTarget)} onNavigate={navigate} />
-        : path === '/level-one'
-          ? user.roles.includes('display')
-            ? <main className="station-page"><PixelCard variant="dialog"><h1>Профиль большого экрана</h1><p>Для первого уровня нужен учебный профиль. Этот сеанс предназначен для трансляции.</p><button type="button" className="station-back" onClick={() => navigate('/arena-tv')}>Открыть большой экран</button><button type="button" className="station-back" onClick={requestExit}>Выйти из профиля</button></PixelCard></main>
-            : <LevelOneScreen key={user.id} user={user} onExit={returnFromPage} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={openRewards} />
+        : path === '/duel' || path === '/cup'
+          ? <ArenaScreen key={user.id} user={user} mode={path === '/cup' ? 'cup' : 'duel'} onBack={returnFromPage} />
+        : path === '/fronts' ? <FrontPracticeScreen key={user.id} onBack={returnFromPage} />
+        : path === '/course' ? <LevelMap key={user.id} user={user} fromRewards={backTarget === '/rewards'} onExit={backTarget === '/rewards' ? returnFromPage : () => navigate('/')} />
+        : path === '/level-one' ? <LevelOneScreen key={user.id} onOpenCourse={openCourse} user={user} onExit={returnFromPage} onOpenCharacter={openLevelCharacter} onStartPractice={startShift} onOpenRewards={openRewards} />
         : path === '/blitz'
-          ? <BlitzWorkspace key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} />
+          ? <BlitzWorkspace key={user.id} user={user} onExit={returnFromPage} onStartPractice={startShift} onOpenFronts={() => openStudy('/fronts')} />
           : <SeamlessShiftFlow key={user.id} resultId={query.get('result')} onExit={returnFromPage}
               onRecord={id => navigate('/shift?result=' + encodeURIComponent(id), true)}
               onOpenBlitz={startBlitz} onEquipment={() => navigate('/profile/avatar?section=badges')} onOpenRewards={openRewards} />;
   } else if (path === '/' || path === '/campus') screen = <HubScreen
-    user={user} onOpenReport={id => navigate('/shift?result=' + encodeURIComponent(id))} onLoginClick={openLogin} onLogout={requestExit}
-    onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne}
+    user={user} onMode={openStudy} onOpenReport={id => navigate('/shift?result=' + encodeURIComponent(id))} onLoginClick={openLogin} onLogout={requestExit}
+    onOpenSetCode={() => setSetCodeModalOpen(true)} onStartShift={startShift} onStartBlitz={startBlitz} onStartLevelOne={startLevelOne} onOpenCourse={openCourse}
     onOpenAvatar={() => navigate('/profile/avatar')} onOpenRewards={openRewards} onOpenAdmin={openAdmin}
-    onOpenLibrary={() => navigate('/library')} onVisitArchive={() => {
+    onOpenLibrary={() => navigate('/library')} onReadArticle={(title, id) => navigate('/library?q=' + encodeURIComponent(title) + '&read=' + encodeURIComponent(id))} onVisitArchive={() => {
       const useR08 = query.get('stationArt') === 'r08';
       navigate(useR08 ? `/archive?returnTo=${encodeURIComponent(R08_STATION_PATH)}` : '/archive');
     }}
@@ -253,12 +261,18 @@ export function App() {
   />;
   else screen = <main className="station-page station-exit"><section className="station-exit__card"><h1>Такой страницы пока нет</h1><p>Вернитесь на станцию: там доступны занятия, библиотека и помощь.</p><button type="button" className="station-back" onClick={() => navigate('/', true)}>На станцию</button></section></main>;
 
-  const focusKey = ['/shift', '/blitz', '/level-one', '/profile/avatar', '/rewards', '/admin'].includes(path) ? `${path}:${booting}:${user?.id ?? 'guest'}` : path;
+  const focusKey = ['/duel', '/cup', '/fronts', '/shift', '/blitz', '/level-one', '/course', '/profile/avatar', '/rewards', '/admin'].includes(path) ? `${path}:${booting}:${user?.id ?? 'guest'}` : path;
   const stationWorld = path === '/' || path === '/campus';
   const routeContent = <><RouteHeadingFocus key={focusKey} />{screen}</>;
   return <AtmosphereProvider surface={exiting ? 'silent' : screenSurface(path)}>
+    {(path === '/level-one' || path === '/course' || path === '/shift' || path === '/blitz'
+      || (path === '/profile/avatar' && query.get('returnTo') === '/level-one')) && user &&
+      ['/assets/atmosphere/workrooms-r01/telegraph', '/assets/atmosphere/station-room-r01',
+        '/assets/atmosphere/workrooms-r01/synoptic'].flatMap(root =>
+        ['room-front.png', 'window-view.png'].map(layer =>
+          <link key={root + layer} rel="preload" as="image" fetchPriority="low" href={root + '/' + layer} />))}
     <WorldLoadBoundary key={path} fallback={<main className="app-shell app-loading"><section className="panel compact-panel" role="alert"><h1>Не удалось открыть экран</h1><p>Проверьте соединение и перезагрузите страницу.</p><div className="hub-profile-actions"><button type="button" className="hub-action hub-action--primary" onClick={() => window.location.reload()}>Перезагрузить страницу</button><button type="button" className="hub-action" onClick={() => navigate('/help')}>Открыть помощь</button></div></section></main>}>
-      <Suspense fallback={<LoadingScreen text="Открываем станцию…" />}>{stationWorld || path === '/codebook' ? routeContent : <PixelScrollArea key={focusKey} label={SCREEN_TITLES[path] ?? 'Страница'} className="app-page-scroll" viewportClassName="app-page-viewport">{routeContent}</PixelScrollArea>}</Suspense>
+      <Suspense fallback={<LoadingScreen text="Открываем станцию…" scene={path} />}>{stationWorld || path === '/codebook' ? routeContent : <PixelScrollArea key={focusKey} label={SCREEN_TITLES[path] ?? 'Страница'} className="app-page-scroll" viewportClassName="app-page-viewport">{routeContent}</PixelScrollArea>}</Suspense>
     </WorldLoadBoundary>
     {loginModalOpen && <HubModalLayer label="Вход в учебную группу" onClose={closeLogin}><LoginScreen intent={pendingDestination} onOpenAdmin={openAdmin} onLogin={finishLogin} onClose={closeLogin} isModal /></HubModalLayer>}
     {setCodeModalOpen && user && <HubModalLayer label="Персональный код входа" onClose={() => setSetCodeModalOpen(false)}><SetCodeModal user={user} onSuccess={acceptUpdatedProfile} onClose={() => setSetCodeModalOpen(false)} /></HubModalLayer>}

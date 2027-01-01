@@ -1,3 +1,4 @@
+import { heroSnapshot, snapshotRevision } from './heroSnapshot.js';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -90,16 +91,21 @@ async function source(options: AvatarPortraitOptions): Promise<PortraitSource> {
 
 export async function currentAvatarPortraitRevision(options: AvatarPortraitOptions): Promise<string | undefined> {
   try {
-    return (await source(options)).revision;
+    return options.assetsRoot ? (await source(options)).revision : snapshotRevision;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
 }
 
-/** Compose once on save/migration, using only accepted down.idle[0] dressed layers. */
+/** Explicit atlas roots retain the legacy offline renderer for existing installations. */
 export async function composeAvatarPortrait(input: AvatarProfile, options: AvatarPortraitOptions = {}): Promise<AvatarPortrait> {
   const profile = validateAvatar(input);
+  if (!options.assetsRoot) {
+    const bytes = encodeRgbaPng({ width: 160, height: 160, pixels: heroSnapshot(profile) });
+    return { version: 1, sourceRevision: snapshotRevision, appearanceKey: avatarAppearanceKey(profile),
+      sha256: hash(bytes), width: 160, height: 160, pngDataUrl: DATA_PREFIX + bytes.toString('base64') };
+  }
   const rig = await source(options);
   const output = Buffer.alloc(AVATAR_PORTRAIT_SIZE * AVATAR_PORTRAIT_SIZE * 4);
   const cels = [...rig.body, ...PART_SLOTS.flatMap((slot) => rig.parts[profile[slot]])].sort((a, b) => a.z - b.z);

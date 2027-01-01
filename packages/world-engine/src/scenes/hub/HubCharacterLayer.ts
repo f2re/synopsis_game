@@ -18,8 +18,9 @@ import {
   STATION_CROWD_TEXTURES, STATION_VISITOR_LIMIT, STATION_VISITOR_LOW_POWER_LIMIT,
 } from './stationCrowd';
 import { isMovingFauna, stationFaunaPose, STATION_FAUNA_CYCLE_MS } from './stationFaunaMotion';
-import { r08WalkFrame } from '../art/r08Gait';
-import { R09_ACTOR_SPACE, r09ActorDepth, r09CharacterDefinition, r09CrowdPlan, r09FaunaOffset, r09HasContactShadow, r09PatrolPlan } from './r09ActorLayout';
+import { r09WalkFrame } from './r09Gait';
+import { courtyardDialogue, courtyardFeet, courtyardRoute, OBSERVER_REST_MS } from './r11Courtyard';
+import { R09_ACTOR_SPACE, r09ActorDepth, r09CharacterDefinition, r09CrowdPlan, r09FaunaOffset, r09HasContactShadow, r09LampBand, r09PatrolPlan } from './r09ActorLayout';
 
 const MANIFEST_KEY = 'hub.characters.manifest.v1';
 const MANIFEST_URL = '/hub/characters/manifest.json';
@@ -90,20 +91,22 @@ interface Actor {
   frame: number;
   state: WorldCharacterAction;
   faunaReady: boolean;
-  patrol?: { plan: NonNullable<ReturnType<typeof r09PatrolPlan>>; timeMs: number };
-  tint?: number;
-  nearLamp?: boolean;
+  patrol?: { plan: NonNullable<ReturnType<typeof r09PatrolPlan>>; timeMs: number; wetStop?: boolean };
+  lampBand?: number;
   shadow?: Phaser.GameObjects.Ellipse;
 }
 
 export interface StationActorLighting {
   ambient: number;
   lamp?: number;
+  rain?: boolean;
+  wetSteps?: boolean;
+  lowSun?: boolean;
   resolveTexture?: (sourceKey: string, tint: number, variant: string) => string;
 }
 
 type CrowdActor = { actor: Actor; plan: ReturnType<typeof stationCrowdPlan>[number] };
-export interface HubCharacterLayerOptions { profile?: 'r01' | 'r09' }
+export interface HubCharacterLayerOptions { profile?: 'r01' | 'r09'; quay?: boolean }
 
 export interface StationCharacterPlacement {
   placeActor: (definition: WorldCharacterDefinition) => WorldCharacterDefinition | undefined;
@@ -118,6 +121,10 @@ export class HubCharacterLayer {
   private readonly crowd: CrowdActor[] = [];
   private readonly crowdWardrobe: WorldCharacterDefinition[];
   private readonly unsubscribePresence: () => void;
+  private readonly unsubscribeFocus?: () => void;
+  private archiveFocused = false;
+  private greetAt = Infinity;
+  private nextGreeting = 0;
   private readonly errors: string[];
   private readonly pack?: WorldCharacterManifest;
   private preferences: WorldUiPreferences;
@@ -125,10 +132,12 @@ export class HubCharacterLayer {
   private sampleTimeMs = 0;
   private faunaTimeMs = 0;
   private crowdTimeMs = 0;
+  private visitorWalkMs = 0;
   private crowdSampleMs = 0;
   private visitors = 0;
   private destroyed = false;
   private readonly profile: 'r01' | 'r09';
+  private readonly quay: boolean;
   private readonly placement?: StationCharacterPlacement;
   private r09Placed = false;
   private readonly contactShadows?: Phaser.GameObjects.Graphics;
@@ -137,11 +146,21 @@ export class HubCharacterLayer {
 
   constructor(private readonly scene: Phaser.Scene, options: HubCharacterLayerOptions | StationCharacterPlacement = {}) {
     this.profile = 'profile' in options ? options.profile ?? 'r01' : 'r01';
+    this.quay = this.profile === 'r09' && 'quay' in options && options.quay === true;
     this.placement = 'placeActor' in options ? options : undefined;
     this.layout = getR01Layout(scene.scale.width, scene.scale.height, scene.registry.get('world.pixelRatio'));
     if (this.profile === 'r09') {
       this.layout = { ...this.layout, ...R09_ACTOR_SPACE, portrait: false, zoom: 1 };
       this.contactShadows = scene.add.graphics().setDepth(19.8);
+      this.unsubscribeFocus = worldBridge.on<{ buildingId: string | null }>('ui:focus_building', ({ buildingId }) => {
+        const archive = buildingId === 'archive';
+        if (archive === this.archiveFocused) return;
+        this.archiveFocused = archive;
+        // Passing the door with the mouse or tabbing through the signs is not
+        // a greeting. A deliberate stop gets one response, never a loop.
+        this.greetAt = archive && !this.preferences.reducedMotion && this.crowdTimeMs >= this.nextGreeting
+          ? this.crowdTimeMs + 160 : Infinity;
+      });
     }
     this.preferences = normalizeWorldPreferences(scene.registry.get('ui.preferences'));
     this.errors = [...(scene.registry.get(ERROR_REGISTRY) as string[] ?? [])];
@@ -150,7 +169,7 @@ export class HubCharacterLayer {
       const original = this.pack?.actors.find((entry) => entry.id === id && entry.role === 'crowd');
       // Custom R08 placement filters fixed NPCs; its crowd uses the authored
       // wardrobe and explicit crowd routes. R09 also rescales crowd artwork.
-      const definition = original && (this.profile === 'r09' ? r09CharacterDefinition(original) : original);
+      const definition = original && (this.profile === 'r09' ? r09CharacterDefinition(original, this.quay) : original);
       return definition && Object.values(definition.clips).every((clip) => this.validTexture(clip)) ? [definition] : [];
     });
     const crowdEnabled = this.crowdWardrobe.length > 0;
@@ -160,6 +179,7 @@ export class HubCharacterLayer {
       if (count === this.visitors) return;
       this.visitors = count;
       this.paintCrowd();
+      this.paintContactShadows();
       this.publishDiagnostics();
     });
     for (const original of this.pack?.actors ?? []) {
@@ -188,25 +208,25 @@ export class HubCharacterLayer {
   }
 
   private definitionForScene(source: WorldCharacterDefinition): WorldCharacterDefinition | undefined {
-    return this.profile === 'r09' ? r09CharacterDefinition(source) : this.placement ? this.placement.placeActor(source) : source;
+    return this.profile === 'r09' ? r09CharacterDefinition(source, this.quay) : this.placement ? this.placement.placeActor(source) : source;
   }
 
+
   private getCrowdPlan() {
-    return this.profile === 'r09' ? r09CrowdPlan() : this.placement?.crowd ?? stationCrowdPlan(this.layout.portrait);
+    return this.profile === 'r09' ? r09CrowdPlan(this.quay) : this.placement?.crowd ?? stationCrowdPlan(this.layout.portrait);
   }
 
   private place(image: Phaser.GameObjects.Image, x: number, y: number): void {
     if (image.x === x && image.y === y) return;
-    if (Math.round(image.x) !== Math.round(x) || Math.round(image.y) !== Math.round(y)) this.shadowsDirty = true;
+    if (this.contactShadows) this.shadowsDirty = true;
     image.setPosition(x, y);
   }
 
-  private placeOnRoute(actor: Actor, pose: ReturnType<typeof stationCrowdPose>): void {
-    // While walking, align to the scaled sprite texel so support motion and
-    // step cels keep the same grid. Seated and standing anchors stay integral.
-    const grid = this.profile === 'r09' && pose.action === 'walk'
-      ? actor.clip.frameHeight / actor.definition.displayHeight : 1;
-    this.place(actor.image, Math.round(pose.x * grid) / grid, Math.round(pose.y));
+  private placeOnGrid(actor: Actor, x: number, y: number): void {
+    // Feet, frame corners and contact shadows follow the architecture grid.
+    // Keep the animation phase in the same units even at fractional camera zoom.
+    const grid = this.profile === 'r09' ? actor.clip.frameHeight / actor.definition.displayHeight : 1;
+    this.place(actor.image, Math.round(x * grid) / grid, Math.round(y * grid) / grid);
   }
 
   private paintContactShadows(): void {
@@ -216,9 +236,35 @@ export class HubCharacterLayer {
       if (!actor.image.visible) continue;
       this.paintActorLight(actor);
       if (!r09HasContactShadow(actor.definition)) continue;
-      const x = Math.round(actor.image.x), y = Math.round(actor.image.y);
-      this.contactShadows.fillStyle(0x101b25, .28).fillRect(x - 3, y, 7, 1);
-      this.contactShadows.fillStyle(0x101b25, .18).fillRect(x - 2, y + 1, 5, 1);
+      const { x, y } = actor.image;
+      const feet = courtyardFeet(actor.frame, actor.state === 'walk', actor.image.flipX);
+      const contactX = x + feet.near;
+      if (this.lighting.lowSun) {
+        // On the open paving the low sun shines through the gap above the
+        // bay. The archive landing is shallow, so stop at the lip of the step.
+        const side = x < 312 ? -1 : 1;
+        const reach = actor.definition.id === 'npc.r01.vera' ? 2 : 5;
+        for (let i = 0; i < reach; i++) {
+          const half = i === 0 || i === reach - 1 ? 2 : 3;
+          this.contactShadows.fillStyle(0x302446, .18 - i * .022)
+            .fillRect(x - half + side * (i + 1), y + i * .5, 2 * half, .5);
+        }
+      }
+      // One broad penumbra and two independent shoe contacts. Keep the patch
+      // under the raised shoe faint. All three ride the same half-unit grid.
+      this.contactShadows.fillStyle(0x11192f, .13).fillRect(x - 4.5, y - .5, 9, 2);
+      this.contactShadows.fillStyle(0x101b25, feet.airborne ? .08 : .28).fillRect(x + feet.far - 1.5, y - .5, 3, 1);
+      this.contactShadows.fillStyle(0x101b25, .31).fillRect(contactX - 1.5, y - .5, 3, 1);
+      if (this.lighting.wetSteps && feet.splash >= 0 && !this.preferences.lowPower && !this.preferences.reducedMotion) {
+        // A tiny kick of water at touchdown. Its origin belongs to the paving,
+        // so it cannot slide with the ankle as the other foot swings past.
+        const radius = 1.5 + feet.splash * .5;
+        const top = y - [0, 1, 1, .5][feet.splash];
+        const light = this.lighting.lamp && actor.lampBand ? 0xffdc99 : 0xd6edff;
+        this.contactShadows.fillStyle(light, .78 - .16 * feet.splash);
+        this.contactShadows.fillRect(contactX - radius, top, .5, .5);
+        this.contactShadows.fillRect(contactX + radius, top + .5, .5, .5);
+      }
     }
     this.shadowsDirty = false;
   }
@@ -281,12 +327,17 @@ export class HubCharacterLayer {
 
   private applyPreferences(value: unknown): void {
     this.preferences = normalizeWorldPreferences(value);
+    this.shadowsDirty = true;
     this.sampleTimeMs = 0;
     if (this.preferences.reducedMotion || this.preferences.lowPower) {
       this.faunaTimeMs = 0;
       this.updateFauna();
     }
     if (this.preferences.reducedMotion) {
+      this.greetAt = Infinity;
+      this.nextGreeting = 0;
+      this.visitorWalkMs = 0;
+      if (this.profile === 'r09') this.crowdTimeMs = 0;
       for (const actor of this.actors) {
         if (actor.definition.motion) {
           const position = this.layout.portrait ? actor.definition.positions.portrait : actor.definition.positions.landscape;
@@ -316,6 +367,7 @@ export class HubCharacterLayer {
     if (!clip) return false;
     if (actor.clip !== clip) {
       if (!this.validTexture(clip)) return false;
+      if (this.contactShadows) this.shadowsDirty = true;
       actor.clip = clip;
       actor.state = state;
       actor.elapsedMs = 0;
@@ -333,8 +385,7 @@ export class HubCharacterLayer {
       const point = this.layout.portrait ? actor.definition.positions.portrait : actor.definition.positions.landscape;
       this.setClip(actor, pose.action);
       const offset = this.profile === 'r09' ? r09FaunaOffset(pose.x, pose.y) : [pose.x, pose.y];
-      const x = Math.round(point[0] + offset[0]), y = Math.round(point[1] + offset[1]);
-      this.place(actor.image, x, y);
+      this.placeOnGrid(actor, point[0] + offset[0], point[1] + offset[1]);
       this.placeDepth(actor);
       if (actor.image.flipX !== pose.facingRight) actor.image.setFlipX(pose.facingRight);
       if (pose.action === 'idle') continue;
@@ -351,61 +402,85 @@ export class HubCharacterLayer {
     for (const { actor } of this.crowd) {
       if (!lighting.resolveTexture || actor.image.visible) this.paintActorLight(actor, true);
     }
+    this.shadowsDirty = true;
+    this.paintContactShadows();
   }
 
   private paintActorLight(actor: Actor, force = false): void {
     const { ambient, lamp, resolveTexture } = this.lighting;
-    // The archive lamp reaches the adjoining path. Sampling at the foot keeps
-    // the light attached to the courtyard as an actor walks past.
-    const nearLamp = lamp !== undefined && ((actor.image.x - 294) / 16) ** 2 + ((actor.image.y - 211) / 10) ** 2 <= 1;
-    const tint = nearLamp && lamp !== undefined ? lamp : ambient;
-    if (!force && actor.tint === tint && actor.nearLamp === nearLamp) return;
-    actor.tint = tint;
-    actor.nearLamp = nearLamp;
+    const band = lamp === undefined ? 0 : r09LampBand(actor.image.x, actor.image.y);
+    if (!force && actor.lampBand === band) return;
+    actor.lampBand = band;
+    const mix = (bit: number) => Math.round(((ambient >> bit & 255) * (3 - band) + ((lamp ?? ambient) >> bit & 255) * band) / 3);
+    const tint = band ? mix(16) << 16 | mix(8) << 8 | mix(0) : ambient;
     if (resolveTexture) {
-      const key = resolveTexture(characterTextureKey(actor.clip.assetId), tint, nearLamp ? 'actor-lamp' : 'actor-ambient');
+      const key = resolveTexture(characterTextureKey(actor.clip.assetId), tint, band ? 'actor-lamp-' + band : 'actor-ambient');
       actor.image.setTexture(key, actor.frame);
     } else {
       actor.image.setTint(tint);
     }
   }
 
-  private paintCrowd(): void {
+  private paintCrowd(walkersOnly = false): void {
     const limit = this.preferences.lowPower ? STATION_VISITOR_LOW_POWER_LIMIT : STATION_VISITOR_LIMIT;
     const online = Math.min(this.visitors, limit);
+    // Reserve slots for moving visitors before allocating the remaining
+    // gestures. The main pair can keep talking when economy pauses visitors.
+    let slots = this.preferences.lowPower ? 2 : MAX_ANIMATED_CROWD;
+    if (this.profile === 'r09' && !this.preferences.lowPower && !walkersOnly) {
+      for (const { plan } of this.crowd) if (plan.action === 'walk' && plan.visitors <= online) slots--;
+    }
     for (const { plan, actor } of this.crowd) {
+      if (walkersOnly && plan.action !== 'walk') continue;
       const visible = plan.visitors <= online;
       const image = actor.image;
-      if (image.visible !== visible) { image.setVisible(visible); this.shadowsDirty = true; }
+      if (image.visible !== visible) {
+        image.setVisible(visible);
+        actor.lampBand = undefined;
+        this.shadowsDirty = true;
+      }
       if (actor.shadow && actor.shadow.visible !== visible) actor.shadow.setVisible(visible);
       if (!visible) continue;
       const still = this.preferences.reducedMotion || (this.preferences.lowPower && (this.placement !== undefined || plan.visitors > 0));
-      const pose = stationCrowdPose(plan, this.crowdTimeMs, still, online);
-      this.setClip(actor, pose.action);
+      // The R09 route clock freezes in low power and resets to the authored
+      // starting point in reduced motion. Dialogue can continue independently.
+      const route = this.profile === 'r09' && plan.action === 'walk';
+      const pose = route ? courtyardRoute(plan, this.visitorWalkMs)
+        : this.profile === 'r09' && plan.action === 'talk'
+          ? { x: plan.point[0], y: plan.point[1], facesLeft: plan.facesLeft,
+            ...courtyardDialogue(plan, this.crowdTimeMs, online, still ? 0 : Math.max(0, slots - (plan.visitors ? 2 : 0))) }
+          : stationCrowdPose(plan, this.crowdTimeMs, still, online);
+      this.setClip(actor, route && still ? 'idle' : pose.action);
       const y = Math.round(pose.y);
-      this.placeOnRoute(actor, pose);
+      this.placeOnGrid(actor, pose.x, pose.y);
       if (image.flipX !== pose.facesLeft) image.setFlipX(pose.facesLeft);
       if (this.placement) this.placeDepth(actor);
       else {
         const depth = this.profile === 'r09' ? r09ActorDepth(y) : (plan.action === 'sit' ? 30.2 : 24) + y / this.layout.height * 4;
         if (image.depth !== depth) image.setDepth(depth);
       }
-      const frame = this.plannedFrame(actor, plan, pose);
+      const frame = route && still ? 0 : this.plannedFrame(actor, plan, pose);
       if (frame !== actor.frame) { image.setFrame(frame); actor.frame = frame; }
     }
-    this.paintContactShadows();
   }
 
   update(deltaMs: number): void {
     if (this.destroyed || this.preferences.reducedMotion) return;
     const delta = Math.max(0, Math.min(Number.isFinite(deltaMs) ? deltaMs : 0, 100));
+    if (!delta) return;
     this.sampleTimeMs += delta;
     this.crowdTimeMs += delta;
+    const movingVisitors = this.profile === 'r09' && !this.preferences.lowPower;
+    if (movingVisitors) this.visitorWalkMs += delta;
     this.crowdSampleMs += delta;
     const crowdInterval = this.preferences.lowPower ? 250 : CROWD_SAMPLE_MS;
     if (this.crowd.length > 0 && this.crowdSampleMs >= crowdInterval) {
       this.crowdSampleMs %= crowdInterval;
       this.paintCrowd();
+    } else if (movingVisitors && this.visitors > 0) {
+      // At 64 ms between crowd samples a walker can skip a support position.
+      // Leave conversations on the slower clock and move only active routes.
+      this.paintCrowd(true);
     }
     if (!this.preferences.lowPower) {
       this.faunaTimeMs = (this.faunaTimeMs + delta) % STATION_FAUNA_CYCLE_MS;
@@ -424,6 +499,15 @@ export class HubCharacterLayer {
       if (this.placement?.patrol && actor.definition.motion) {
         if (sample) this.paintPatrol(actor, this.placement.patrol);
         continue;
+      }
+      if (this.profile === 'r09' && actor.definition.id === 'npc.r01.vera') {
+        if (this.crowdTimeMs >= this.greetAt) {
+          this.setClip(actor, 'talk');
+          this.nextGreeting = this.crowdTimeMs + 4500;
+          this.greetAt = Infinity;
+        } else if (actor.state === 'talk' && actor.elapsedMs + delta >= 1050) {
+          this.setClip(actor, 'idle');
+        }
       }
       // Extra background actors stay in their authored first frame if a future
       // content pack contains more than this scene's three-actor budget (plus the existing fountain loop).
@@ -461,20 +545,31 @@ export class HubCharacterLayer {
 
   private plannedFrame(actor: Actor, plan: CrowdActor['plan'], pose: ReturnType<typeof stationCrowdPose>): number {
     if (pose.action === 'walk' && plan.action === 'walk') {
+      if (this.profile === 'r09') {
+        // Sample the actual snapped foot position. Independent time-based
+        // rounding changed the support cel while the worker was still static.
+        const origin = pose.facesLeft === (plan.from[0] > plan.to[0]) ? plan.from : plan.to;
+        const moved = Math.hypot(actor.image.x - origin[0], actor.image.y - origin[1]);
+        const texels = Math.round(moved * actor.clip.frameHeight / actor.definition.displayHeight);
+        return r09WalkFrame(texels, actor.clip.frameCount);
+      }
       const length = Math.hypot(plan.to[0] - plan.from[0], plan.to[1] - plan.from[1]);
       const distance = length * pose.elapsed / plan.travelMs;
-      if (this.profile === 'r09') {
-        return r08WalkFrame(distance * actor.clip.frameHeight / actor.definition.displayHeight, actor.clip.frameCount);
-      }
       if (this.placement?.walkFrame) return Math.min(actor.clip.frameCount - 1, this.placement.walkFrame(distance));
     }
     return characterFrameAtTime(actor.clip, pose.elapsed);
   }
 
   private paintPatrol(actor: Actor, plan: CrowdActor['plan']): void {
-    const pose = stationCrowdPose(plan, actor.patrol?.timeMs ?? this.crowdTimeMs, !actor.patrol && this.preferences.lowPower, 0);
+    const pose = actor.patrol ? courtyardRoute(actor.patrol.plan, actor.patrol.timeMs)
+      : stationCrowdPose(plan, this.crowdTimeMs, this.preferences.lowPower, 0);
+    if (actor.patrol && pose.action === 'idle') {
+      // Sample once per stop. Changing weather cannot cut a gesture in half.
+      if (actor.state !== 'idle') actor.patrol.wetStop = this.lighting.rain;
+      if (actor.patrol.wetStop) pose.elapsed += OBSERVER_REST_MS;
+    }
     this.setClip(actor, pose.action);
-    this.placeOnRoute(actor, pose);
+    this.placeOnGrid(actor, pose.x, pose.y);
     if (actor.image.flipX !== pose.facesLeft) actor.image.setFlipX(pose.facesLeft);
     this.placeDepth(actor);
     const frame = this.plannedFrame(actor, plan, pose);
@@ -521,6 +616,7 @@ export class HubCharacterLayer {
   destroy(): void {
     this.destroyed = true;
     this.unsubscribePresence();
+    this.unsubscribeFocus?.();
     this.scene.events.off('ui:preferences', this.applyPreferences, this);
     this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.resize, this);
     for (const actor of this.actors.concat(this.crowd.map(({ actor }) => actor))) {

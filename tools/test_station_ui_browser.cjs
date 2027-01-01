@@ -26,6 +26,36 @@ async function controlGeometry(page, selector) {
   }));
 }
 
+async function checkDesktopHUD(page) {
+  const issues = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const failures = [];
+    const icons = document.querySelectorAll('.hub-topbar img.pixel-icon, .hub-dock img.pixel-icon');
+    for (const icon of icons) {
+      await icon.decode();
+      const bounds = icon.getBoundingClientRect();
+      if (bounds.width !== icon.naturalWidth || bounds.height !== icon.naturalHeight) {
+        failures.push(`${icon.src}: ${icon.naturalWidth}px drawn at ${bounds.width}px`);
+      }
+    }
+    const labels = document.querySelectorAll('.hub-topbar :is(strong, small, .hub-login), .hub-dock :is(strong, small), .station-sign__face');
+    for (const label of labels) {
+      if (!label.clientHeight) continue;
+      const font = getComputedStyle(label).fontSize;
+      if (font !== '16px' && font !== '32px') failures.push(`${label.textContent}: font ${font}`);
+      if (label.scrollWidth > label.clientWidth + 1) failures.push(`${label.textContent}: label overflows`);
+      if (label.matches('.station-sign__face') && label.offsetWidth > label.parentElement.clientWidth) {
+        failures.push(`${label.textContent}: sign exceeds its hit strip`);
+      }
+    }
+    // The frame is an independent element behind the clickable button.
+    const plate = document.querySelector('.hub-dock__plate');
+    if (getComputedStyle(plate).borderImageSource !== 'none') failures.push('Stretched primary frame');
+    return failures;
+  });
+  assert.deepEqual(issues, [], 'Desktop instruments use native icon and glyph sizes');
+}
+
 async function checkDialog(page, viewport, report, capture, name) {
   const dialog = page.locator('.hub-dialog[open]');
   await dialog.waitFor();
@@ -56,6 +86,7 @@ async function checkDialog(page, viewport, report, capture, name) {
 
 async function checkStationUI({ page, base, viewport, report, capture, waitForCampus }) {
   const stationSelection = await assertDefaultStationProfile(page);
+  if (viewport.width >= 1024 && viewport.height >= 560) await checkDesktopHUD(page);
   const controls = await controlGeometry(page, '.hub-topbar button, .hub-dock button');
   assert.ok(controls.length >= 7, 'Inspect all visible main controls');
   for (const c of controls) {
@@ -64,6 +95,15 @@ async function checkStationUI({ page, base, viewport, report, capture, waitForCa
     assert.equal(c.hit, true, `${c.name}: five pointer samples reach the control`);
     assert.equal(c.borderImage, 'none', `${c.name}: no stretched raster frame`);
   }
+  const audio = page.locator('.hub-sound');
+  assert.equal(await audio.getAttribute('aria-pressed'), 'false');
+  await audio.click();
+  assert.equal(await audio.getAttribute('aria-label'), 'Выключить звук');
+  assert.equal(await audio.getAttribute('aria-pressed'), 'true');
+  await audio.press('Space');
+  assert.equal(await audio.getAttribute('aria-label'), 'Включить звук');
+  assert.equal(await audio.getAttribute('aria-pressed'), 'false');
+  report.cases.push({ name: `station-sound-pointer-keyboard-${viewport.width}` });
   const visibleText = await page.locator('body').innerText();
   assert.doesNotMatch(visibleText, /кампус|эмуляци|симуляци|художественный закат|не фактическ/iu);
   const profile = page.locator('.hub-profile-button');
@@ -185,20 +225,33 @@ async function checkWorldLoading({ base, browser, report, capture, waitForCampus
   const profile = stationSelection.stationArt;
   const manifestPath = profile === 'r09' ? 'packages/world-engine/src/assets/hub/r09-manifest.json' : 'packages/world-engine/src/assets/hub/r01-approval.json';
   const { assets } = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  const texture = (assets.find(asset => asset.role === 'architecture-ground') || assets[0]).url;
+  const panorama = await page.locator('.world-canvas-host > div[data-scene="hub"]').evaluate(node =>
+    node.dataset.station && JSON.parse(node.dataset.station).panorama);
+  // R14 bundles the three lighting plates with content hashes. Probe the real
+  // required sunset plate even on a daytime run, not a retired R09 facade.
+  const texture = panorama === 'r14' ? [...requested].find(url => /\/01_hub-[^/]+\.webp$/.test(url))
+    : (assets.find(asset => asset.role === 'architecture-ground') || assets[0]).url;
+  if (panorama === 'r14') {
+    for (const name of ['01_day', '01_night', 'guide']) {
+      assert.ok([...requested].some(url => url.includes('/' + name + '-') && url.endsWith('.webp')), name);
+    }
+    assert.ok(!requested.has(assets.find(asset => asset.role === 'architecture-ground').url));
+  }
   assert.ok(requested.has(texture), 'The loading failure targets a required texture requested by the actual selected scene');
   let release;
   const held = new Promise(resolve => { release = resolve; });
   const delayed = async route => { await held; await route.continue(); };
   await page.route('**' + texture, delayed);
-  await page.goto(base);
+  // This required texture also paints the arrival screen. Firefox waits for
+  // CSS images before window.load, which is deliberately blocked until release.
+  await page.goto(base, { waitUntil: 'domcontentloaded' });
   await page.locator('.hub-screen[data-world-state="loading"]').waitFor();
   await page.getByRole('heading', { name: 'Открываем станцию…', exact: true }).waitFor();
   await page.locator('.hub-dock__route').click();
   await page.getByRole('dialog', { name: 'На станции', exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await capture(page, 'ui-world-loading');
-  release(); await waitForCampus(page); await page.unroute('**' + texture, delayed);
+  release(); await page.waitForLoadState('load'); await waitForCampus(page); await page.unroute('**' + texture, delayed);
 
   const failed = route => route.abort('failed');
   await page.route('**' + texture, failed);

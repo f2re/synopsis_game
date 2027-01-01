@@ -36,7 +36,7 @@
     "In-process request routing mirrors the endpoint mapping; production HTTP dispatch and deployment are not exercised."
   ],
   "sha256": {
-    "apps/web/src/features/levelOne/LevelOneScreen.tsx": "3837965e32eafcaff016a8e937e5eb206a514331b64d7c5b4316df0539163a86",
+    "apps/web/src/features/levelOne/LevelOneScreen.tsx": "3010325a68ba8545f984acf59d29debef7cb5ee0c721714c1a921654cccfd83d",
     "apps/web/src/features/levelOne/levelOneModel.ts": "074c66946640ee4fa782291c187384635bc6d7833c2a10106127172036c43db5",
     "apps/web/src/api.ts": "986e264d098c33e509def1498c4aa02277d5a25b2d3f9f2fc049d7626346b616",
     "apps/web/src/features/avatar/AvatarEditor.tsx": "57b885459c8f49e7f91debfb25f60429ebd403f7a258dcf8eb96564110eaea8b",

@@ -14,6 +14,10 @@ const IDS = ['codepost', 'archive', 'cartography', 'radar', 'lab', 'hall'];
 const ENTRANCES = Object.freeze({ codepost: [228, 175], archive: [317, 211], cartography: [86, 192],
   radar: [75, 115], lab: [363, 151], hall: [449, 213] });
 
+const QUAY_DOORS = Object.freeze({ codepost: [234, 170], archive: [318, 204], cartography: [83, 179],
+  radar: [110, 100], lab: [397, 137], hall: [441, 204] });
+const doorsFor = state => state.panorama === 'r14' ? QUAY_DOORS : ENTRANCES;
+
 function candidateUrl(base) { const url = new URL(base); url.pathname = '/'; url.searchParams.set('stationArt', 'r09'); return url.href; }
 async function stationState(page) { return page.locator(HOST).evaluate(node => JSON.parse(node.dataset.station)); }
 async function stationReady(page) {
@@ -74,7 +78,7 @@ async function showStationEntrance(page, id) {
   if (await target.isVisible()) return trace;
   await setStationView(page, 'detail');
   const initial = await stationState(page);
-  const preferred = ENTRANCES[id][0] < initial.camera.centerX ? 'left' : 'right';
+  const preferred = doorsFor(initial)[id][0] < initial.camera.centerX ? 'left' : 'right';
   for (const direction of [preferred, preferred === 'left' ? 'right' : 'left']) {
     for (let step = 0; step < 16; step++) {
       if (await target.isVisible()) return trace;
@@ -104,7 +108,7 @@ async function forEachStationView(page, visit) {
     const state = await stationState(page), boxes = await visibleEntranceGeometry(page);
     assert.deepEqual([...boxes.map(box => box.id)].sort(), [...state.visiblePoiIds].sort(), 'DOM entrances agree with visible scene locations');
     for (const box of boxes) {
-      const source = ENTRANCES[box.id]; assert.ok(source, 'Known source-anchored entrance');
+      const source = doorsFor(state)[box.id]; assert.ok(source, 'Known source-anchored entrance');
       const x = (state.camera.offsetX + source[0] * state.camera.zoom) / state.camera.pixelRatio;
       const y = (state.camera.offsetY + source[1] * state.camera.zoom) / state.camera.pixelRatio;
       assert.ok(Math.abs(box.x + box.width / 2 - x) <= .75 && Math.abs(box.y + box.height / 2 - y) <= .75,
@@ -454,7 +458,120 @@ async function repeatedMounts(page, report) {
   result.status = 'PASS';
 }
 
+// Opt-in desktop capture. Decode the actual composited browser output so a
+// fractional OS scale, backing-store change or CSS filter cannot go unnoticed.
+function measureDesktopPixels(image, camera, deviceScaleFactor, pitch) {
+  const { width, height, channels, pixels } = image;
+  const physical = deviceScaleFactor / camera.pixelRatio;
+  assert.equal(camera.zoom * physical / 2, pitch);
+  const rgb = (x, y) => pixels.readUIntBE((y * width + x) * channels, 3);
+  const regions = [
+    ['observer', 113, 194, 16, 26], ['entrance', 193, 118, 75, 30],
+    ['vera', 277, 181, 28, 32], ['colleagues', 336, 198, 29, 25],
+  ];
+  return regions.map(([name, x, y, w, h]) => {
+    const left = (camera.offsetX + x * camera.zoom) * physical;
+    const top = (camera.offsetY + y * camera.zoom) * physical;
+    const right = left + w * pitch * 2, bottom = top + h * pitch * 2;
+    assert.ok(Number.isInteger(left) && Number.isInteger(top) && left >= 0 && top >= 0 && right <= width && bottom <= height);
+    const colors = new Set();
+    let blocks = 0;
+    for (let yy = top; yy < bottom; yy += pitch) for (let xx = left; xx < right; xx += pitch) {
+      const first = rgb(xx, yy);
+      colors.add(first);
+      for (let v = 0; v < pitch; v++) for (let u = 0; u < pitch; u++) {
+        assert.equal(rgb(xx + u, yy + v), first, name + ' split a physical pixel block at ' + [xx, yy]);
+      }
+      blocks++;
+    }
+    assert.ok(colors.size > 100, name + ' contains visible artwork');
+    return { name, blocks, colors: colors.size };
+  });
+}
+
+// At a non-integral desk fit a native texel can cover one or two columns
+// (two or three on a 1440p monitor). The same sample must retain the same
+// colour on both sides. Ignore exact ties, which can round either way.
+function measureNativeFit({ width, height, channels, pixels }, camera) {
+  assert.equal(camera.zoom, 2);
+  assert.equal(camera.pixelRatio * width, 1024);
+  const same = (pixel, size, native) => {
+    const a = (pixel - .5) * native / size, b = (pixel + .5) * native / size;
+    return !Number.isInteger(a) && !Number.isInteger(b) && Math.floor(a) === Math.floor(b);
+  };
+  const rgb = (x, y) => pixels.readUIntBE((y * width + x) * channels, 3);
+  const regions = [['observer', 113, 194, 16, 26], ['vera', 277, 181, 28, 32], ['pair', 336, 198, 29, 25]];
+  return regions.map(([name, x, y, w, h]) => {
+    let repeated = 0;
+    const colors = new Set();
+    for (let j = Math.ceil(y * height / 288); j < (y + h) * height / 288; j++) {
+      for (let i = Math.ceil(x * width / 512); i < (x + w) * width / 512; i++) {
+        const color = rgb(i,j);
+        colors.add(color);
+        if (same(i, width, 1024)) { assert.equal(rgb(i-1,j), color, name + ' x ' + [i,j]); repeated++; }
+        if (same(j, height, 576)) { assert.equal(rgb(i,j-1), color, name + ' y ' + [i,j]); repeated++; }
+      }
+    }
+    assert.ok(repeated > 200 && colors.size > 100, name + ' has sharp repeated samples and visible art');
+    return { name, repeated, colors: colors.size };
+  });
+}
+
+async function checkDesktopPixelGrid({ base, browser, report, output }) {
+  const gait = require('../packages/world-engine/src/assets/characters/r11-walk.json');
+  const rest = require('../packages/world-engine/src/assets/characters/r11-rest.json');
+  const expectedWalks = Object.values(gait.clips).map(clip => clip.url).sort();
+  const expectedGestures = Object.values(rest.clips).map(clip => clip.url).sort();
+  assert.equal(expectedWalks.length, 4);
+  assert.equal(expectedGestures.length, 9);
+  // Zero means the overview needs fractional scaling to keep all entrances.
+  // The detail button offers an integer pitch across all five display modes.
+  for (const [width, height, dpr, pitch, closePitch] of [
+    [1366,768,1,0,2], [1920,1080,1,2,3], [2560,1440,1,0,3],
+    [1536,864,1.25,2,3], [1920,1080,1.5,3,4],
+  ]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: 'reduce' });
+    const name = 'station-desktop-' + width + '-dpr' + dpr;
+    const walks = [], gestures = [];
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith('/hub/characters/') && url.pathname.endsWith('-walk.png') && response.ok()) {
+        walks.push(url.pathname + url.search);
+      }
+      if (url.pathname.startsWith('/hub/characters/r11/') && /-(idle|talk)\.png$/.test(url.pathname) && response.ok()) {
+        gestures.push(url.pathname + url.search);
+      }
+    });
+    page.on('pageerror', error => report.errors.push({ name, message: error.message }));
+    try {
+      await page.addInitScript(installDayFixture, dpr === 1.5 ? '2026-11-24T21:00:00Z' : '2026-06-21T09:00:00Z');
+      await page.addInitScript(() => {
+        localStorage.setItem('synopsis_26063_settings', JSON.stringify({ weather: 'clear', soundEnabled: false, reducedMotion: true }));
+      });
+      await page.goto(base); await stationReady(page); await page.evaluate(() => document.fonts.ready);
+      const first = await stationState(page);
+      assert.equal(first.camera.mode, 'overview');
+      const boxes = await visibleEntranceGeometry(page);
+      assert.deepEqual(boxes.map(box => box.id).sort(), [...IDS].sort());
+      const image = decodePng(await page.screenshot({ path: path.join(output, name + '.png') }));
+      report.screenshots.push({ name: name + '.png' });
+      assert.deepEqual([image.width, image.height], [width * dpr, height * dpr]);
+      const regions = pitch ? measureDesktopPixels(image, first.camera, dpr, pitch) : measureNativeFit(image, first.camera);
+      const views = await forEachStationView(page, async () => {});
+      assert.deepEqual(walks.sort(), expectedWalks, 'All four native gait sheets load once across camera changes');
+      assert.deepEqual(gestures.sort(), expectedGestures, 'All stationary poses load once at the same pitch');
+      for (const { camera } of views) {
+        assert.equal(camera.zoom % 2, 0, 'Each detailed texel spans whole backing pixels');
+        assert.equal(camera.zoom * dpr / camera.pixelRatio / 2, closePitch);
+      }
+      assert.deepEqual((await stationState(page)).camera, first.camera, 'Overview returns to the original grid');
+      report.cases.push({ name, width, height, dpr, pitch: pitch || 'fractional', regions, camera: first.camera, walks, gestures, views });
+    } finally { await page.close(); }
+  }
+}
+
 async function runStationR09Checks({ base, browser, report, capture, output }) {
+  if (process.env.STATION_R09_DESKTOP === '1') return checkDesktopPixelGrid({ base, browser, report, output });
   const manifestPath = 'packages/world-engine/src/assets/hub/r09-manifest.json';
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   report.stationR09Acceptance = { runnerSha256: crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex'),
@@ -493,6 +610,11 @@ async function runStationR09Checks({ base, browser, report, capture, output }) {
       }).catch(error => { result.error = String(error); }));
     });
     page.on('pageerror', error => report.errors.push({ scenario: `station-r09-${viewport.width}`, message: error.message }));
+    page.on('console', entry => {
+      if (/Mask\.setMask:.*not supported in WebGL/i.test(entry.text())) {
+        report.errors.push({ scenario: `station-r09-${viewport.width}`, message: entry.text() });
+      }
+    });
     const loadingBegan = performance.now();
     await page.goto(candidateUrl(base)); await stationReady(page); await page.mouse.move(1, 1);
     await Promise.all(responseReads);

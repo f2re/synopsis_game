@@ -1,0 +1,392 @@
+/* Shared instrument case, field notebook and action keys. This sheet is
+   scoped to desktops in workrooms.css. Keep the scientific plots untouched. */
+:is(.workroom-screen, .shift-debrief-overlay) {
+  --case: #132a3b;
+  --case-edge: #789698;
+  --case-shadow: inset 0 2px #c0ded928, inset 0 -2px #071922, 0 0 0 2px #071923, 0 6px #08182580;
+  --paper: linear-gradient(112deg, #fff6dd 3%, #f7eacb 56%, #ead7b2);
+  --ink: #22364b;
+  --ink-bold: #142a42;
+  --ink-soft: #48545a;
+  --ocean: #205459;
+  --paper-rule: #bbaa87;
+  --metal: linear-gradient(#294659, #12293a);
+  --clip: #ffc975;
+  --paper-shadow: inset 0 2px #fffce8, inset 0 -2px #cfb78c,
+    0 2px #736451, 0 6px #e1cda6, 0 8px #584534, 0 0 0 6px #203a4a,
+    0 8px 0 6px #122634, 0 0 0 8px #061723, 0 8px 0 8px #061723,
+    0 14px 0 8px #07131e40, 0 24px 32px #02091572;
+  /* Offset the reserved scrollbar column, so the paper stays still when
+     feedback or an explanation makes the page taller. */
+  --desk-inset: max(16px, 100% - 100vw + clamp(32px, 5vw, 120px));
+  --desk-size: min(clamp(600px, 44vw, 752px), calc(100% - 96px));
+}
+
+/* Move the paper into the light, leaving the lamp and typewriter visible. */
+.workroom-screen.level-one-shell { padding-block: clamp(24px, 50dvh - 376px, 156px) 28px; }
+.workroom-screen.level-one-shell[data-level-state="completed"] { padding-top: 32px; }
+.workroom-screen.level-one-shell > :is(.level-one-topbar, .level-one-desk) {
+  width: var(--desk-size);
+  margin-inline: auto var(--desk-inset);
+}
+.workroom-screen.level-one-shell .level-one-desk { margin-top: 18px; gap: 26px; }
+.workroom-screen.duty-desk.shift-shell:not(.workroom-screen--map),
+.workroom-screen.blitz-shell:not(:has([data-kind=stationPlot])) {
+  --workroom-desk-width: var(--desk-size);
+  padding-top: clamp(20px, 50dvh - 420px, 92px);
+}
+.workroom-screen.duty-desk.shift-shell:not(.workroom-screen--map) > :is(.shift-topbar, .shift-resumed, .shift-stage),
+.workroom-screen.blitz-shell:not(:has([data-kind=stationPlot])) > :is(.blitz-topbar, .blitz-layout) {
+  margin-right: var(--desk-inset);
+}
+.workroom-screen.duty-desk.shift-shell > .shift-stage { gap: 16px; padding-top: 18px; padding-bottom: 24px; }
+.workroom-screen.duty-desk .shift-stage > .shift-card { margin-bottom: 12px; }
+.workroom-screen.blitz-shell > .blitz-layout { margin-top: 18px; gap: 16px; }
+.workroom-screen.blitz-shell .blitz-content { gap: 24px; }
+.workroom-screen.blitz-shell .blitz-layout > .blitz-profile { margin-top: 4px; }
+
+/* The shift and blitz routes load their CSS on demand. Keep these rules
+   more specific than the generic .duty-desk.shift-shell defaults so that
+   text and paper never come from different palettes on a direct visit. */
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) > :is(.level-one-topbar, .shift-topbar, .blitz-topbar.is-active),
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.shift-context, .shift-equipment, .shift-desk-note, .level-one-journal),
+.workroom-screen.blitz-shell .blitz-layout .blitz-profile,
+.workroom-screen.duty-desk .shift-stage .shift-mentor-panel,
+.workroom-screen.level-one-shell .level-one-desk .level-one-notice,
+.shift-debrief-overlay .shift-report {
+  border: 2px solid var(--case-edge);
+  border-bottom-color: #304c58;
+  background: var(--metal);
+  color: #fff4d9;
+  box-shadow: var(--case-shadow);
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) > :is(.level-one-topbar, .shift-topbar) {
+  padding: 10px 14px;
+  min-height: 68px;
+}
+.workroom-screen :is(.level-one-observer, .shift-heading) { gap: 14px; }
+.workroom-screen .level-one-observer .saved-avatar-portrait { box-shadow: 0 0 0 2px #849d9c; }
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.shift-kicker, .shift-heading__text strong, .level-one-observer strong) {
+  font: 16px/1.375 var(--font-pixel-ui);
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-kicker { color: var(--clip); }
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-exit {
+  --control-fill: #132a3b;
+  --control-border: #7c9ca0;
+  --control-hover: #295668;
+  --control-ink: #fff5da;
+  font-size: 16px;
+}
+.workroom-screen.level-one-shell .level-one-note { padding: 0 18px; }
+.workroom-screen.level-one-shell .level-one-note summary {
+  padding-block: 12px;
+  min-height: 46px;
+  color: #f7e3b8;
+  cursor: pointer;
+}
+.workroom-screen.level-one-shell .level-one-note summary:hover { color: #ffcc72; }
+.workroom-screen.level-one-shell .level-one-note blockquote { margin: 0 0 16px; }
+.workroom-screen.level-one-shell .level-one-note cite { color: #bad6d8; font-size: 16px; }
+
+/* A narrow shadow under the brass clip and a second sheet at the foot
+   suggest a stack of telegrams, without scaling any raster frame. */
+.workroom-screen.level-one-shell .level-one-card,
+.workroom-screen.duty-desk.shift-shell .shift-card,
+.workroom-screen.blitz-shell .blitz-layout :is(.blitz-card, .blitz-question) {
+  position: relative;
+  background: var(--paper);
+  border: 2px solid #c1ad87;
+  color: var(--ink);
+  box-shadow: var(--paper-shadow);
+  font: 16px/1.375 var(--font-pixel-ui);
+}
+.workroom-screen.level-one-shell .level-one-card { padding: 28px 32px 26px; }
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-card, .shift-card, .blitz-card)::before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 42px);
+  top: -10px;
+  width: 80px;
+  height: 14px;
+  border: 2px solid #59412f;
+  background: linear-gradient(#ffe4a1 0 2px, #d3a762 2px 6px, #ac7843 6px 10px, #e2b469 10px);
+  box-shadow: 0 4px #463a2c38;
+  pointer-events: none;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-card, .shift-card, .blitz-card) h1 {
+  color: var(--ink-bold);
+  margin: 12px 0 16px;
+  font: 32px/1.375 var(--font-pixel-display);
+  text-wrap: balance;
+}
+.workroom-screen.level-one-shell .level-one-banner h1 { margin: 2px 0 0; }
+.workroom-screen.level-one-shell .level-one-banner { gap: 20px; }
+.workroom-screen.level-one-shell :is(.level-one-eyebrow, .level-one-card .level-one-small, .level-one-help p, .level-one-number p),
+.workroom-screen.duty-desk .shift-card :is(.shift-card-meta, .shift-draft, .shift-assistance > p, .shift-numeric p, .shift-sequence-help, .station-board-toolbar, .station-board-toolbar p, .find-error-legend),
+.workroom-screen.blitz-shell .blitz-card :is(.blitz-kicker, .blitz-rules dt, .blitz-rules dd, .blitz-fine, .blitz-review__source) {
+  color: var(--ink-soft);
+  font: 16px/1.375 var(--font-pixel-ui);
+}
+.workroom-screen.level-one-shell .level-one-eyebrow,
+.workroom-screen.duty-desk .shift-card-meta > span:first-child,
+.workroom-screen.blitz-shell .blitz-card .blitz-kicker {
+  color: var(--ocean);
+  font-family: var(--font-pixel-ui);
+}
+.workroom-screen.level-one-shell .level-one-task-top {
+  border-bottom: 2px solid var(--paper-rule);
+  padding-bottom: 12px;
+}
+.workroom-screen.level-one-shell .level-one-steps { gap: 4px; }
+.workroom-screen.level-one-shell .level-one-steps span {
+  width: 26px;
+  height: 12px;
+  background: #dfd2b5;
+  border: 2px solid #998667;
+}
+.workroom-screen.level-one-shell .level-one-steps [data-step=current] { background: #ffca60; border-color: #895b1b; }
+.workroom-screen.level-one-shell .level-one-steps [data-step=done] { background: #286666; border-color: #163e49; box-shadow: inset 0 2px #83bd9b; }
+.workroom-screen.level-one-shell .level-one-rules { margin: 20px 0 12px; }
+.workroom-screen.level-one-shell .level-one-rules li { padding: 14px 4px; color: var(--ink-soft); border-color: var(--paper-rule); }
+.workroom-screen.level-one-shell .level-one-rules strong { color: var(--ink-bold); font-size: 16px; }
+.workroom-screen.level-one-shell .level-one-welcome .level-one-actions { margin-top: 12px; }
+.workroom-screen.level-one-shell .level-one-actions > button:not(.shift-primary) { flex-basis: 160px; }
+
+/* Answer sheets share the same keyboard focus, numbering and selected
+   state. A marked tab reinforces selection independent of hue. */
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-options { gap: 8px; margin: 14px 0 6px; }
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-options button {
+  min-height: 52px;
+  padding: 8px 14px 8px 10px;
+  gap: 12px;
+  grid-template-columns: 32px minmax(0, 1fr);
+  color: var(--ink-bold);
+  background: #fff9e8;
+  border: 2px solid #b9a784;
+  box-shadow: inset 0 -2px #e5d7b7;
+  font: 16px/1.375 var(--font-pixel-ui);
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-options button span {
+  width: 32px;
+  height: 32px;
+  background: #e9dcc0;
+  color: #4a4235;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-options button:hover:not(:disabled) {
+  background: #fff1c4;
+  color: var(--ink-bold);
+  border-color: #966932;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-options button.is-selected,
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-options button.is-selected:hover:not(:disabled) {
+  background: #205459;
+  border-color: #12373f;
+  color: #fff9e9;
+  box-shadow: inset 4px 0 var(--clip), inset 0 -2px #14373e;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-options button.is-selected span {
+  color: #173338;
+  background: var(--clip);
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-options button:active:not(:disabled) { box-shadow: var(--ui-control-pressed); }
+
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-primary {
+  --control-fill: linear-gradient(#ffda86, #ffc463);
+  --control-hover: #ffe394;
+  --control-border: #674729;
+  --control-ink: #221c23;
+  min-height: 52px;
+  font: 16px/1.375 var(--font-pixel-ui);
+  box-shadow: inset 0 2px #fff0a3, inset 0 -4px #de913d, 0 2px #755234;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-primary:disabled {
+  background: #d9d1be;
+  border-color: #aea28a;
+  color: #4f5253;
+  box-shadow: none;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-primary:active:enabled { box-shadow: var(--ui-control-pressed); }
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-text-button, .secondary-button, .shift-assistance__button) {
+  --control-hover: #2c5a66;
+  min-height: 44px;
+  color: #fff1cd;
+  background: var(--metal);
+  border: 2px solid #182f40;
+  box-shadow: inset 0 2px #d4f2ff20, inset 0 -2px #07192554;
+  font: 16px/1.375 var(--font-pixel-ui);
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-text-button, .secondary-button, .shift-assistance__button):hover:enabled {
+  background: #2c5a66;
+  color: #ffdf89;
+  border-color: #193f48;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-text-button, .secondary-button, .shift-assistance__button):disabled {
+  background: #d5cbb5;
+  border-color: #aa9a78;
+  color: #464643;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-text-button, .secondary-button, .shift-assistance__button):active:enabled { box-shadow: var(--ui-control-pressed); }
+.workroom-screen :is(.shift-card, .level-one-card, .blitz-card) :is(button, input, summary):focus-visible {
+  outline: 2px solid #0b5660;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #ffde89;
+}
+.workroom-screen :is(.shift-card, .level-one-card, .blitz-card) :is(.shift-feedback, .shift-reference, .shift-retry) :is(button, summary):focus-visible {
+  outline-color: #ffdc84;
+  box-shadow: none;
+}
+
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .kn01-code {
+  margin: 14px 0 10px;
+  padding: 18px;
+  background: #132d3e;
+  border-color: #73644a;
+  color: #ffdd87;
+  font: 24px/1.5 var(--font-pixel-mono);
+  box-shadow: inset 0 4px #051823, inset 0 -2px #3e5864;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.kn01-group, .kn01-group code, .shift-numeric label, .blitz-number label) {
+  color: var(--ink);
+  font-size: 16px;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-number, .shift-numeric, .blitz-number) > div {
+  border: 2px solid #73644a;
+  color: var(--ink-bold);
+  background: #fffbee;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-number, .shift-numeric, .blitz-number) input {
+  font: 24px/1.375 var(--font-pixel-mono);
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) :is(.level-one-number, .shift-numeric, .blitz-number):has(input[aria-invalid=true]) p {
+  color: #913c24;
+}
+
+/* Teacher annotations are inset into the page. Leave the answer, sources
+   and explanations in normal document flow for keyboard users. */
+.workroom-screen:is(.level-one-shell, .duty-desk) :is(.shift-reference, .shift-feedback, .shift-retry) {
+  color: #fff7dc;
+  padding: 18px 22px;
+  border: 2px solid #294c57;
+  background: #193548;
+  box-shadow: inset 0 2px #102431;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk) .shift-feedback.is-correct { border-left: 6px solid #408678; }
+.workroom-screen:is(.level-one-shell, .duty-desk) .shift-feedback.is-wrong { border-left: 6px solid #bc683a; }
+.workroom-screen:is(.level-one-shell, .duty-desk) .shift-feedback h2 { font: 32px/1.375 var(--font-pixel-ui); }
+.workroom-screen:is(.level-one-shell, .duty-desk) .shift-feedback .level-one-small { color: #c4dbd9; }
+.workroom-screen:is(.level-one-shell, .duty-desk) :is(.shift-source strong, .shift-source span, .shift-citations summary) { font-size: 16px; }
+.workroom-screen:is(.level-one-shell, .duty-desk) :is(.shift-feedback, .shift-reference) .secondary-button {
+  border-color: #749e9f;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk.shift-shell, .blitz-shell) .shift-card .shift-error {
+  color: #fff2dc;
+  background: #713225;
+}
+.workroom-screen:is(.level-one-shell, .duty-desk) .level-one-journal > h2 { margin-bottom: 4px; color: #ffe4a2; }
+.workroom-screen.level-one-shell .level-one-journal :is(summary b, p) { font-size: 16px; }
+.workroom-screen.level-one-shell .level-one-journal summary { padding: 8px 4px; }
+.workroom-screen.level-one-shell .level-one-journal > details { border-color: #456470; }
+.workroom-screen.level-one-shell .level-one-journal summary:hover { background: #234a5c; }
+.workroom-screen.level-one-shell .level-one-result .reward-grants {
+  background: #203e48;
+  border-color: #b98539;
+  color: #fff1d3;
+}
+.workroom-screen.level-one-shell .level-one-result .reward-grants h2 { color: var(--clip); font-size: 16px; }
+.workroom-screen:is(.duty-desk, .blitz-shell) .shift-card .shift-sequence-row {
+  color: #fff3d9;
+  background: #233e4c;
+  border-color: #385664;
+}
+.workroom-screen:is(.duty-desk, .blitz-shell) .shift-card .shift-sequence-row:focus-within { background: #285864; }
+.workroom-screen:is(.duty-desk, .blitz-shell) .shift-sequence-row code { font: 16px/1.375 var(--font-pixel-ui); }
+.workroom-screen.duty-desk .shift-card :is(.station-board-selected strong, .station-board-toolbar strong, .find-error-legend strong, .find-error-legend b) {
+  color: var(--ocean);
+}
+.workroom-screen.duty-desk .station-board-workspace .station-board-observations button { font-size: 16px; }
+.workroom-screen.duty-desk .station-board-workspace .station-board-observations button.is-selected { background: #214554; border-color: #a06d2d; }
+.workroom-screen.duty-desk .shift-assistance__button small { font-size: 16px; }
+.workroom-screen.duty-desk .shift-mentor-page {
+  background: var(--paper);
+  border-color: var(--paper-rule);
+  color: var(--ink);
+  padding: 16px 20px;
+}
+.workroom-screen.duty-desk .shift-mentor-page h2 { color: var(--ocean); font-size: 16px; }
+.workroom-screen.duty-desk .shift-mentor-tabs button { font-size: 16px; }
+.workroom-screen.duty-desk .shift-mentor-panel > header { background: #122c40; }
+.workroom-screen.blitz-shell .blitz-card :is(.blitz-locked p, .blitz-review b, .blitz-rules dt) { color: var(--ink); }
+.workroom-screen.blitz-shell .blitz-card .blitz-review b[data-correct=true],
+.workroom-screen.blitz-shell .blitz-card .blitz-review summary::before { color: var(--ocean); }
+.workroom-screen.blitz-shell .blitz-review summary:hover { color: var(--ink-bold); background: #fff8df; }
+.workroom-screen.blitz-shell :is(.blitz-review details, .blitz-rules > div) { border-color: var(--paper-rule); }
+.workroom-screen.blitz-shell .blitz-question :is(.blitz-notice, .blitz-number p) { color: var(--ocean); font-size: 16px; }
+.workroom-screen.blitz-shell .blitz-card .blitz-review h2 { font: 32px/1.375 var(--font-pixel-display); color: var(--ink-bold); }
+.workroom-screen.blitz-shell .blitz-content > .shift-draft { background: #142e40; color: #c2d7dc; font-size: 16px; }
+.workroom-screen.blitz-shell .blitz-timer { font-size: 24px; }
+.workroom-screen:is(.duty-desk, .blitz-shell) .station-observations .station-observation { background: #193548; border-color: #426065; }
+.workroom-screen:is(.duty-desk, .blitz-shell) .station-observations .station-observation.is-selected { background: #295c62; border-color: #d59935; }
+.workroom-screen:is(.duty-desk, .blitz-shell) .station-observations .station-observation.is-placed { background: #155252; box-shadow: inset 4px 0 #83c5a7; }
+.workroom-screen:is(.duty-desk, .blitz-shell) .station-observations .station-observation:hover:not(:disabled) { border-color: #d59935; }
+.workroom-screen.duty-desk .shift-mentor-page > div { color: var(--ink-soft); }
+.workroom-screen.blitz-shell .blitz-question .station-observation span { color: #d4e2ec; }
+.workroom-screen.blitz-shell .blitz-question .station-observation strong { color: #fff7e8; }
+.workroom-screen.blitz-shell .blitz-question .station-plot-hint { color: var(--ink-soft); }
+
+.shift-debrief-overlay .shift-report { width: var(--desk-size); }
+.shift-debrief-overlay .shift-report__header { background: var(--metal); }
+.shift-debrief-overlay .shift-report__actions { background: #173142; border-color: #648088; }
+.shift-debrief-overlay .shift-report__header h1 { font: 32px/1.375 var(--font-pixel-ui); }
+.shift-debrief-overlay .shift-report :is(.shift-report__header span, .shift-report__actions button) { font-size: 16px; }
+.shift-debrief-overlay .shift-debrief-scroll { padding-top: 12px; background: var(--case); }
+.shift-debrief-overlay .shift-report :is(.shift-report__review, .shift-report__mentor) { padding-inline: 10px; }
+.shift-debrief-overlay .shift-report .reward-earned-notice { background: #204353; border-color: #977646; }
+.shift-debrief-overlay .shift-report .shift-journal-list li { border-color: #364f60; }
+.shift-debrief-overlay .shift-report summary { color: #f5eedc; }
+
+:is(.workroom-screen, .shift-debrief-overlay) :is(.level-one-stats, .blitz-result__score, .shift-report__metrics) {
+  gap: 0;
+  color: var(--ink);
+  background: #fff8e1;
+  border-block: 2px solid var(--paper-rule);
+}
+:is(.workroom-screen.level-one-shell, .workroom-screen.blitz-shell, .shift-debrief-overlay) :is(.level-one-stats, .blitz-result__score, .shift-report__metrics) > div {
+  padding: 12px 16px;
+  background: none;
+  border: none;
+}
+:is(.workroom-screen, .shift-debrief-overlay) :is(.level-one-stats, .blitz-result__score, .shift-report__metrics) > div + div {
+  box-shadow: -2px 0 var(--paper-rule);
+}
+:is(.workroom-screen, .shift-debrief-overlay) :is(.level-one-stats, .blitz-result__score, .shift-report__metrics) dt {
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+:is(.workroom-screen, .shift-debrief-overlay) :is(.level-one-stats, .blitz-result__score, .shift-report__metrics) dd {
+  color: var(--ocean);
+  font: 32px/1.375 var(--font-pixel-display);
+}
+
+@media (max-height: 840px) {
+  .workroom-screen.level-one-shell .level-one-card { padding: 20px 22px; }
+  .workroom-screen.level-one-shell .level-one-task h1 { margin-block: 10px; }
+  .workroom-screen.level-one-shell .level-one-task .shift-options { gap: 6px; margin: 8px 0 0; }
+  .workroom-screen.level-one-shell .level-one-task .shift-options button { min-height: 48px; padding-block: 6px; }
+}
+
+/* The last timed question uses a calibrated SVG station model. Preserve
+   the original timer, heading and line boxes above it, including subpixels.
+   Rounding a pointer on the rim of an observation must stay inside the slot. */
+.workroom-screen.blitz-shell:has([data-kind=stationPlot]) > .blitz-topbar.is-active {
+  padding: 8px 14px;
+  min-height: 64px;
+}
+.workroom-screen.blitz-shell:has([data-kind=stationPlot]) .blitz-timer { font-size: 22px; }
+.workroom-screen.blitz-shell:has([data-kind=stationPlot]) > .blitz-layout { margin-top: 14px; }
+.workroom-screen.blitz-shell .blitz-layout .blitz-question[data-kind=stationPlot] { line-height: 1.45; }
+.workroom-screen.blitz-shell .blitz-layout .blitz-question[data-kind=stationPlot] h1 {
+  font: 26px/1.35 var(--font-pixel-display);
+  margin: 2px 0 12px;
+  text-wrap: wrap;
+}
+.workroom-screen.blitz-shell .blitz-question[data-kind=stationPlot] .blitz-notice { font-size: 15px; }

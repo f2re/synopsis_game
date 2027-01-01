@@ -22,8 +22,10 @@ function highlightMatch(text: string, query: string) {
 }
 
 const loginDestinations = {
+  '/course': 'Карта курса',
   '/level-one': 'Первый уровень',
   '/shift': 'Дежурная смена',
+  '/fronts': 'Фронты на карте', '/duel': 'Синоптическая дуэль', '/cup': 'Кубок группы',
   '/blitz': 'Блиц-практика',
   '/profile/avatar': 'Персонаж',
   '/rewards': 'Награды',

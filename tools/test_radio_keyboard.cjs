@@ -44,6 +44,7 @@ buttons.forEach(button => { button.disabled = true; });
 key(0, 'ArrowRight'); assert.equal(prevented, before, 'Pending answer cannot be changed');
 
 const blitz = load('apps/web/src/features/shift/BlitzWorkspace.tsx', {
+  './DeskGuide': { DeskGuide: 'DeskGuide' },
   '../../api': {}, '../../brand': { GAME_MARK: '26063' },
   '../avatar/SavedAvatarPortrait': {}, '../ui': {},
   '../ui/radioGroupKeys': { handleRadioGroupKeyDown },

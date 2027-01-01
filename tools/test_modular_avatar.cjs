@@ -41,6 +41,7 @@ const saves = [], savedUsers = [];
 const api = { equipment: async () => structuredClone(equipment), updateAvatar: (avatar) => { const request = { ...deferred(), avatar }; saves.push(request); return request.promise; } };
 const editor = load('apps/web/src/features/avatar/AvatarEditor.tsx', {
   '../../api': { api }, '@synopsis/world-engine': { worldAudio: { play() {} } },
+  './LiveHero': { LiveHero: 'LiveHero' },
   './AvatarPreview': { AvatarPreview: 'StaticFitting' }, './SavedAvatarPortrait': portraitModule,
   './AvatarOptionGrid': { AvatarAppearance: 'AvatarAppearance', AvatarOptionGrid: 'AvatarOptionGrid' }, './avatarOptions': options,
   '../hub/hubPreferences': { readHubPreferences: () => ({ soundEnabled: false }) },
@@ -50,7 +51,7 @@ const editor = load('apps/web/src/features/avatar/AvatarEditor.tsx', {
   '../ui/modalFocus': { keepTabInDialog() {} }, '../ui/PixelScrollArea': { PixelScrollArea: 'PixelScrollArea' },
 }, { window, AbortController });
 const button = (runner, label) => nodes(runner.output).find((node) => node.type === 'button' && text(node) === label);
-const draft = (runner) => nodes(runner.output).find((node) => node.type === 'StaticFitting').props.avatar;
+const draft = (runner) => nodes(runner.output).find((node) => node.type === 'StaticFitting' && !node.props.hairstyleThumbnail).props.avatar;
 function equip(runner, slot, value) { nodes(runner.output).find((node) => node.type === 'AvatarOptionGrid').props.onEquip(slot, value); runner.render(); }
 function save(runner) { const control = button(runner, 'Сохранить персонажа'); assert(control && !control.props.disabled); control.props.onClick(); runner.render(); return saves.at(-1); }
 const makeEditor = (id, example = first) => new Runner(editor.AvatarEditor, { user: user(id, example), onSaved: (value) => savedUsers.push(value), onBack() {} });
@@ -125,8 +126,10 @@ async function screenChecks() {
 
   // The hub's real markup consumes the same confirmed PNG without loading its effects or Phaser.
   const header = load('apps/web/src/features/hub/StationHeader.tsx', {
+    '../../api': { api: { course: async () => [] } },
     '../../brand': { GAME_MARK: '26063', GAME_CALLSIGN: 'Синоптик', GAME_TITLE: '26063' },
     '../avatar/SavedAvatarPortrait': portraitModule,
+    '../settings/settingsStore': { useSettings: () => ({}), updateSettings() {} },
     '../ui/PixelIcon': { PixelIcon: 'PixelIcon' }, './HubIcon': { HubIcon: 'HubIcon' },
   });
   const hub = load('apps/web/src/features/hub/HubScreen.tsx', {
@@ -158,6 +161,7 @@ async function screenChecks() {
     '../ui': { PixelIcon: 'PixelIcon', PixelProgressBar: 'PixelProgressBar' }, './FindErrorTask': { FindErrorTask: 'FindErrorTask' }, './StationBoardTask': { StationBoardTask: 'StationBoardTask' }, './StationPlotTask': { StationPlotTask: 'StationPlotTask' },
     '../levelOne/levelOneModel': load('apps/web/src/features/levelOne/levelOneModel.ts'),
     './stationPositionLabel': load('apps/web/src/features/shift/stationPositionLabel.ts'),
+    './shiftDraft': load('apps/web/src/features/shift/shiftDraft.ts'),
     '../ui/radioGroupKeys': load('apps/web/src/features/ui/radioGroupKeys.ts'),
     './feedback/DigitAnatomy': { DigitAnatomy: 'DigitAnatomy' }, '../../game/worldBridge': { createCodePostBridge: () => ({}) }, '@synopsis/world-engine': { worldAudio: {} },
     '../avatar/avatarOptions': options, '../avatar/SavedAvatarPortrait': portraitModule, './ShiftWorkspace.css': {},

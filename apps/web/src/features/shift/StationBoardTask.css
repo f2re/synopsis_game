@@ -80,3 +80,9 @@
 /* Keep station positions large enough to read and select on narrow screens. */
 .station-board-map { max-height: min(640px, 70dvh); border: 2px solid var(--ui-chrome-edge); padding: 4px; background: var(--ui-chrome); }
 .station-board-workspace.is-dense .station-board-svg { min-width: 820px; }
+
+/* On a tall desktop the square board fits below the selected observation.
+   Use that room before introducing a second scrollbar around the SVG. */
+@media (min-width: 1024px) and (min-height: 900px) {
+  .station-board-map { max-height: min(940px, calc(100dvh - 112px)); }
+}

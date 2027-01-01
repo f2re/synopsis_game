@@ -1,0 +1,319 @@
+/* R12. Reuse the station's unscaled coast behind the telegraph room's glass.
+   The rain and light planes, reduced-motion preference and scientific drawing
+   are owned by the original components. */
+.blitz-console :is(.blitz-signal, .blitz-clock, .blitz-streak, .blitz-log, .kn01-code img) { display: none; }
+.blitz-console :is(.blitz-signal, .blitz-log, .kn01-code, .shift-heading) img { image-rendering: pixelated; }
+
+@media (min-width: 1024px) and (min-height: 560px) and (forced-colors: none) {
+  .blitz-console .workroom-backdrop[data-room=telegraph] .station-room-art__plane::before {
+    --blitz-coast: url('/hub/distant-ridges/horizon.png') calc(-216 * var(--unit)) calc(-64 * var(--unit)) / 100% 100% no-repeat;
+    image-rendering: pixelated;
+    background: linear-gradient(#071655b3 9%, #7647865c 26%, #ff874f6e 39%, transparent 47%),
+      var(--blitz-coast);
+    filter: saturate(1.45) contrast(1.16);
+  }
+  .blitz-console .workroom-backdrop[data-room=telegraph]:is([data-light=dawn],[data-light=golden_hour],[data-light=twilight]) .station-room-art__plane::before {
+    background: radial-gradient(ellipse 10% 13% at 30% 39%, #ffc05f96, transparent),
+      linear-gradient(#131756d4 10%, #91366b75 29%, #ff865073 41%, #64377359 49%, #182b738c 60%),
+      var(--blitz-coast);
+    filter: saturate(1.65) contrast(1.24);
+  }
+  .blitz-console .workroom-backdrop[data-room=telegraph][data-light=night] .station-room-art__plane::before {
+    background: linear-gradient(#090e3fbc 18%, #4542a368 42%, #11408096 60%),
+      var(--blitz-coast);
+    filter: brightness(.68) saturate(1.4);
+  }
+  .blitz-console .workroom-backdrop.station-room-art .station-room-art__interior {
+    filter: saturate(1.25) contrast(1.07);
+  }
+  .blitz-console .workroom-backdrop[data-room=telegraph] .telegraph-shore { opacity: 0; }
+
+  .blitz-console.workroom-screen.blitz-shell {
+    --case-edge: #6b95c4;
+    --metal: linear-gradient(#1b3a67, #0b1d40);
+    --paper: linear-gradient(125deg, #16325a 0, #0e2449 45%, #091834);
+    --ink: #e3eeff;
+    --ink-bold: #fff8df;
+    --ink-soft: #bed4f5;
+    --ocean: #74edc1;
+    --paper-rule: #486995;
+    --paper-shadow: inset 0 2px #7390b440, inset 0 -4px #050c2280, 0 0 0 2px #030e27,
+      0 6px #09132b, 0 16px 30px #03092466;
+    --clip: #ffcf73;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout :is(.blitz-question, .blitz-card) {
+    border-color: var(--case-edge);
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout :is(.blitz-card, .blitz-question)::before { content: none; }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-card .blitz-kicker,
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-card .blitz-rules dt { color: var(--clip); }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-result__score {
+    background: #07152e;
+    border-color: var(--case-edge);
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-review summary:hover {
+    background: #234774;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-review b[data-correct=false] { color: #ffb493; }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .shift-draft {
+    border-color: var(--clip);
+    color: var(--ink-soft);
+    background: #0b1c3df5;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .station-plot-hint { color: #354964; }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .blitz-notice[data-correct=false] { color: #ffbf9c; }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question :is(.blitz-number p, .blitz-notice:not([data-correct])) { color: var(--clip); }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .blitz-number > div {
+    background: #071832;
+    border-color: #668ec2;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .blitz-number > div:focus-within {
+    box-shadow: 0 0 0 2px #ffd477;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button {
+    background: linear-gradient(#204371, #10264e);
+    border-color: #577bae;
+    box-shadow: inset 0 -2px #071631;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button span {
+    background: #0b1c39;
+    color: #d0e4ff;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button:hover:enabled {
+    background: #2b5482;
+    border-color: #aed7ff;
+  }
+  /* Gold is the player's selection. Green belongs to accepted answers. */
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button.is-selected,
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button.is-selected:hover:enabled {
+    background: linear-gradient(#214b74, #123758);
+    border-color: var(--clip);
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button.is-selected span {
+    color: #081c34;
+    background: var(--clip);
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button:active:enabled {
+    box-shadow: var(--ui-control-pressed);
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .shift-primary:disabled {
+    color: #bfcee8;
+    background: #253c5b;
+    border-color: #4c6489;
+  }
+  .blitz-console.workroom-screen.blitz-shell :is(.blitz-layout, .blitz-topbar) :is(button,summary):focus-visible {
+    outline: 2px solid #ffdc87;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #061428;
+  }
+
+  /* The station plot has a regression test for subpixel hit areas at 1366px.
+     Its independently calibrated header, width, type and scroll stay in place. */
+  .blitz-console.workroom-screen.blitz-shell:not(:has([data-kind=stationPlot])) {
+    --workroom-desk-width: clamp(min(880px, 74vw), 66vw, 1180px);
+    --desk-inset: max(20px, 100% - 100vw + 3vw);
+    padding-top: clamp(20px, 50dvh - 365px, 156px);
+  }
+  .blitz-console.workroom-screen.blitz-shell:not(:has([data-kind=stationPlot])) > .blitz-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(204px, 16vw, 260px);
+    align-items: start;
+    gap: 18px;
+    margin-top: 18px;
+  }
+  .blitz-console.workroom-screen.blitz-shell:not(:has([data-kind=stationPlot])) .blitz-profile {
+    padding: 16px;
+    margin-top: 0;
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    gap: 10px;
+  }
+  .blitz-console .blitz-profile__portrait { align-self: center; }
+  .blitz-console .blitz-profile__details p { text-align: left; }
+  .blitz-console .blitz-profile__identity strong { font-size: 16px; }
+  .blitz-console .blitz-content { align-content: start; }
+  .blitz-console .blitz-profile .blitz-log {
+    display: grid;
+    gap: 6px;
+    padding: 0;
+    width: 100%;
+    margin: 0;
+    list-style: none;
+  }
+  .blitz-console:has([data-kind=stationPlot]) .blitz-profile .blitz-log { display: none; }
+  .blitz-console .blitz-log li {
+    display: grid;
+    grid-template-columns: 32px 1fr 32px;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    min-height: 42px;
+    color: #a4bde0;
+    background: #071934;
+    border: 2px solid #365781;
+    padding-inline: 6px;
+  }
+  .blitz-console .blitz-log li > span:first-child {
+    text-align: center;
+    background: #193963;
+    color: white;
+  }
+  .blitz-console .blitz-log li[data-state=current] { color: #ffe49b; border-color: #ffcb69; }
+  .blitz-console .blitz-log li[data-state=right] { color: #99ffd4; border-color: #467e7e; background: #0b343d; }
+  .blitz-console .blitz-log li[data-state=wrong] { color: #ffcfb9; border-color: #b76961; background: #481e29; }
+
+  .blitz-console.workroom-screen.blitz-shell > .blitz-topbar.is-active {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    gap: 16px;
+    padding: 8px 12px;
+    background: linear-gradient(#102a56,#091631);
+  }
+  .blitz-console.workroom-screen :is(.blitz-signal,.blitz-streak,.blitz-timer) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--clip);
+  }
+  .blitz-console .blitz-signal strong { font-size: 22px; }
+  .blitz-console .blitz-streak b { font-size: 20px; }
+  .blitz-console.workroom-screen .blitz-timer .blitz-clock {
+    display: block;
+    width: clamp(68px, 6vw, 116px);
+    height: 18px;
+    appearance: none;
+    border: 2px solid #5277a8;
+    background: #162a50;
+  }
+  .blitz-console .blitz-clock::-webkit-meter-bar { height: 100%; border: none; background: #162a50; border-radius: 0; }
+  .blitz-console .blitz-clock::-webkit-meter-optimum-value { background: var(--clip); }
+  .blitz-console .blitz-clock::-moz-meter-bar { background: var(--clip); }
+  .blitz-console .blitz-timer--ending .blitz-clock { --clip: #ff9166; }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .kn01-code {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: #ffe09b;
+    background: #07152e;
+    border-color: #52729d;
+    font-size: 32px;
+  }
+  .blitz-console .blitz-question .kn01-code img { display: block; }
+  .blitz-console .blitz-layout .blitz-question:not([data-kind=stationPlot]) h1 {
+    font-size: 26px;
+    line-height: 1.35;
+  }
+  .blitz-console .blitz-question:not([data-kind=stationPlot]) .blitz-notice {
+    padding: 8px 12px;
+    background: #071b36;
+    border-left: 4px solid currentColor;
+  }
+  .blitz-console .blitz-question[data-kind=choice] .shift-options { grid-template-columns: repeat(2, minmax(0,1fr)); }
+
+  /* The physical window frame is pixel-aligned when cropping wide rooms. */
+  @supports (width: round(up, 1px, 1px)) {
+    .blitz-console .workroom-backdrop[data-room=telegraph] .station-room-art__plane {
+      left: round(nearest, max(-20 * var(--unit), 100vw - 512 * var(--unit)), var(--unit));
+    }
+  }
+  .blitz-console.workroom-screen.blitz-shell:has([data-kind=stationPlot]) > .blitz-topbar.is-active {
+    gap: 12px;
+    padding: 8px 14px;
+  }
+  .blitz-console:has([data-kind=stationPlot]) .blitz-signal img {
+    width: 32px;
+    height: 32px;
+  }
+  .blitz-console .blitz-layout .blitz-profile__portrait {
+    border: 2px solid #789bd2;
+    box-sizing: content-box;
+    box-shadow: 0 0 0 2px #07152e;
+  }
+  .blitz-console .blitz-profile[data-correct=true] { --blitz-reaction: #76edbf; }
+  .blitz-console .blitz-profile[data-correct=false] { --blitz-reaction: #ffab86; }
+  .blitz-console .blitz-profile[data-correct] .blitz-profile__portrait {
+    border-color: var(--blitz-reaction);
+    box-shadow: 0 0 0 2px #07152e, 0 0 18px color-mix(in srgb, var(--blitz-reaction) 35%, transparent);
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-sequence-row {
+    background: #132f55;
+    border-color: #35577e;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-sequence-row:focus-within {
+    background: #224578;
+    border-color: #89b3ee;
+  }
+  @media (max-height: 860px) {
+    .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question[data-kind=sequence] {
+      padding-block: 12px;
+    }
+    .blitz-console .blitz-layout .blitz-question[data-kind=sequence] h1 {
+      font-size: 22px;
+      margin: 8px 0;
+    }
+    .blitz-console .blitz-question[data-kind=sequence] .blitz-notice { padding-block: 2px; }
+    .blitz-console .blitz-question .shift-sequence { gap: 4px; margin-top: 6px; }
+    .blitz-console .blitz-question .shift-sequence-row { padding-block: 0; }
+    .blitz-console .blitz-question[data-kind=sequence] .shift-primary { margin-top: 10px; }
+  }
+}
+
+/* A magnified copy of the group in a choice question is for large screens only. */
+.blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .kn01-code:where([data-magnified]) { display: none; }
+
+@media (min-width: 1500px) and (min-height: 900px) and (forced-colors: none) {
+  .blitz-console.workroom-screen.blitz-shell:has(.blitz-question:is([data-kind=choice],[data-kind=numeric],[data-kind=sequence])) {
+    --workroom-desk-width: min(70vw, 1366px);
+    --desk-inset: max(20px, 100% - 100vw + max(5vw, 50vw - 960px));
+    padding-top: clamp(20px, 100dvh - 880px, 156px);
+    padding-bottom: 20px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .kn01-code {
+    display: flex;
+    gap: 28px;
+    min-height: 144px;
+    font-size: 44px;
+    background:
+      linear-gradient(90deg, #051e4244, #071c40 31% 69%, #0a193744),
+      url('/hub/r09/architecture-ground.png') left -16px no-repeat,
+      url('/hub/r09/sky.png') center top / 1024px 154px no-repeat #0a1937;
+    border: 2px solid #6f95c5;
+    box-shadow: inset 0 0 0 4px #081931, inset 0 0 28px #020d25;
+    image-rendering: pixelated;
+  }
+  .blitz-console .blitz-question .kn01-code img { width: 96px; height: 96px; }
+  .blitz-console .blitz-question .kn01-code span {
+    text-shadow: 0 4px #593326, 0 0 20px #ffbf565c;
+    letter-spacing: 6px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question:is([data-kind=choice],[data-kind=numeric]) {
+    padding: 26px 32px;
+  }
+  .blitz-console .blitz-layout .blitz-question:is([data-kind=choice],[data-kind=numeric]) h1 {
+    font-size: 30px;
+    margin: 16px 0 20px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options {
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question .shift-options button {
+    font-size: 19px;
+    line-height: 1.4;
+    min-height: 100px;
+    padding: 12px 16px;
+    gap: 14px;
+  }
+  .blitz-console.workroom-screen.blitz-shell .blitz-layout .blitz-question:is([data-kind=choice],[data-kind=numeric]) > .shift-primary {
+    font-size: 20px;
+    min-height: 60px;
+  }
+  .blitz-console:not(:has([data-kind=stationPlot])) .blitz-profile .blitz-log { gap: 10px; }
+  .blitz-console:not(:has([data-kind=stationPlot])) .blitz-log li { min-height: 54px; }
+}
+
+/* Reserve the left seat without touching the calibrated station diagram. */
+@media (min-width: 1024px) and (max-width: 1190px) and (min-height: 560px) and (forced-colors: none) {
+  .blitz-console:not(:has([data-kind=stationPlot])) .blitz-signal img { width: 32px; height: 32px; }
+  .blitz-console.workroom-screen.blitz-shell:not(:has([data-kind=stationPlot])) > .blitz-topbar.is-active { gap: 8px; }
+}

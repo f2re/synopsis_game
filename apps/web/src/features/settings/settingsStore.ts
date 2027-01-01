@@ -5,6 +5,7 @@ export type AmbientWeatherMode = 'auto' | 'clear' | 'rain';
 export interface UserSettings {
   soundEnabled: boolean;
   musicEnabled: boolean;
+  studyMusic: boolean;
   masterVolume: number;
   musicVolume: number;
   sfxVolume: number;
@@ -24,6 +25,7 @@ export const HUB_SETTINGS_EVENT = 'hub:preferences-changed';
 export const DEFAULT_SETTINGS: Readonly<UserSettings> = Object.freeze({
   soundEnabled: false,
   musicEnabled: true,
+  studyMusic: false,
   masterVolume: 70,
   musicVolume: 35,
   sfxVolume: 65,
@@ -36,7 +38,7 @@ export const DEFAULT_SETTINGS: Readonly<UserSettings> = Object.freeze({
   pixelFont: true,
 });
 
-const booleanKeys = ['soundEnabled', 'musicEnabled', 'reducedMotion', 'highContrast', 'lowPower', 'integerScale', 'pixelFont'] as const;
+const booleanKeys = ['soundEnabled', 'musicEnabled', 'studyMusic', 'reducedMotion', 'highContrast', 'lowPower', 'integerScale', 'pixelFont'] as const;
 const volumeKeys = ['masterVolume', 'musicVolume', 'sfxVolume', 'ambientVolume'] as const;
 
 /** Unknown storage values are never spread into preferences or CSS. */

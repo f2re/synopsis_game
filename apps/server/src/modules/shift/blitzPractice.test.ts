@@ -387,3 +387,30 @@ test('журнал отделяет текущую смену, разбор и �
     assert.equal((await f.service.blitzLobby(user)).session?.id, round.id);
   } finally { await f.dispose(); }
 });
+
+test('личная дуэль сравнивает только собственные завершённые смены одного набора', async () => {
+  const f = await fixture();
+  try {
+    const owner = 'student-one';
+    await f.qualify('student-two');
+    assert.equal(f.service.practiceOverview(owner).challenge, undefined);
+    await f.qualify(owner);
+    const first = f.service.practiceOverview(owner).latest!;
+    assert.deepEqual(f.service.practiceOverview(owner).challenge, { best: first, previousBest: null });
+    await f.service.startBlitz(owner, DEFAULT_AVATAR, requestId());
+    await f.service.startShift(owner);
+    assert.deepEqual(f.service.practiceOverview(owner).challenge, { best: first, previousBest: null });
+    await f.qualify(owner);
+    const second = f.service.practiceOverview(owner).latest!;
+    assert.notEqual(first.shiftId, second.shiftId);
+    const best = second.correct > first.correct ? second : first;
+    assert.deepEqual(f.service.practiceOverview(owner).challenge, { best, previousBest: first });
+    const previous = f.service.practiceOverview('student-two');
+    assert.deepEqual(previous.challenge, { best: previous.latest, previousBest: null });
+    assert.throws(() => f.service.getResult('student-two', best.shiftId), { status: 404 });
+    await f.service.equipment.store.transaction(state => { state.shifts[first.shiftId].contentPack = 'previous-pack'; });
+    const snapshot = await readFile(f.storePath, 'utf8');
+    assert.deepEqual(f.service.practiceOverview(owner).challenge, { best: second, previousBest: null });
+    assert.equal(await readFile(f.storePath, 'utf8'), snapshot);
+  } finally { await f.dispose(); }
+});

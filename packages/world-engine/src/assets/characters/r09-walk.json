@@ -1,0 +1,77 @@
+{
+  "cycleDistancePx": 16,
+  "clips": {
+    "character.r01.observer.walk": {
+      "assetId": "character.r09.observer.walk",
+      "url": "/hub/characters/r09/observer-walk.png?v=00b9e8c422eb",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 8,
+      "durationsMs": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "facing": "right"
+    },
+    "npc.r01.field-worker.walk": {
+      "assetId": "character.r09.field-worker.walk",
+      "url": "/hub/characters/r09/field-worker-walk.png?v=027868048e03",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 8,
+      "durationsMs": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "facing": "right"
+    },
+    "npc.r01.map-worker.walk": {
+      "assetId": "character.r09.map-worker.walk",
+      "url": "/hub/characters/r09/map-worker-walk.png?v=f214c331b819",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 8,
+      "durationsMs": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "facing": "right"
+    },
+    "npc.r01.shift-worker.walk": {
+      "assetId": "character.r09.shift-worker.walk",
+      "url": "/hub/characters/r09/shift-worker-walk.png?v=dd07614bf622",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "frameCount": 8,
+      "durationsMs": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "facing": "right"
+    }
+  }
+}

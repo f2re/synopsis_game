@@ -32,6 +32,7 @@
 }
 .hub-account { justify-self: start; min-width: 0; max-width: min(100%, 324px); }
 .hub-topbar__actions { justify-self: end; }
+.hub-sound[aria-pressed="true"] { color: var(--hub-gold-light); }
 .hub-icon-button, .hub-profile-button, .hub-login, .station-pan-controls button {
   margin: 0;
   display: flex;
@@ -175,7 +176,15 @@
   .hub-dock__button:not(.hub-dock__primary) strong { font-size: 13px; }
   .hub-dock__button:not(.hub-dock__primary) img { width: 28px !important; height: 28px !important; }
 }
-@media (min-width: 374px) and (max-width: 760px) {
+@media (max-width: 349px) {
+  .hub-topbar { gap: 4px; }
+  .hub-topbar__actions, .hub-account { gap: 0; padding-inline: 0; }
+  .hub-login { padding-inline: 3px; font-size: 15px; }
+}
+@media (min-width: 761px) and (max-width: 850px) {
+  .station-time { display: none; }
+}
+@media (min-width: 420px) and (max-width: 760px) {
   .hub-station-title { display: block; align-self: center; }
   .hub-station-title strong { font-size: 21px; letter-spacing: 1px; }
   .hub-station-title span, .hub-station-title strong::before, .hub-station-title strong::after { display: none; }
@@ -260,3 +269,5 @@
   color: white; border-color: #fff2b7; background: #215198; box-shadow: 0 0 0 2px #102347, 0 0 12px #fff4ac;
 }
 .station-door:active .station-sign__face { transform: translateY(2px); }
+
+.hub-dock__quick, .hub-dock__hall, .station-meter { display: none; }

@@ -1,0 +1,113 @@
+.hub-dialog:has(.training-hall) {
+  width: min(1036px, calc(100vw - 32px));
+  background: #071934;
+  border-color: #6590bd;
+  box-shadow: 0 0 0 3px #030c1b, 0 20px 48px #0009, inset 0 2px #c5e3ff57;
+}
+.hub-dialog:has(.training-hall) .hub-dialog__header { padding: 8px 16px 12px; align-items: center; }
+.hub-dialog:has(.training-hall) .hub-dialog__header > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 16px; }
+.hub-dialog:has(.training-hall) .hub-dialog__body { padding: 0 0 6px; }
+.training-hall { color: #f5f7ff; text-align: center; font: 16px/1.4 var(--font-pixel-ui); overflow-wrap: anywhere; }
+.training-hall .hall-stage {
+  display: grid; align-content: center; justify-items: center; padding: 16px 24px; gap: 14px;
+  isolation: isolate; background: #27366a; border-block: 2px solid #5b7cb4;
+  position: relative;
+}
+.training-hall .hall-stage::before {
+  content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 17% 53% at center, #ffc45e99, #ffaa3822 52%, transparent),
+    linear-gradient(120deg, #0c4768aa 5%, #58aafc36 17%, transparent 24%),
+    linear-gradient(240deg, #8f2638a6 5%, #ffa56b33 17%, transparent 24%),
+    linear-gradient(#10123344, transparent 58%, #07122abf),
+    url(/hub/r09/night-architecture-ground.png) center 24px / 1024px auto no-repeat,
+    url(/hub/r09/night-sky.png) center top / 1024px auto no-repeat;
+  image-rendering: pixelated;
+}
+.training-hall h3 { margin: 0; padding: 4px 30px; font: 26px/1.35 var(--font-pixel-ui); color: #ffdfa2;
+  background: linear-gradient(180deg,#273f69,#091936);
+  border: 2px solid #dfa05a; box-shadow: inset 0 2px #ffebcb55, 0 3px #071124; text-shadow: 0 2px #0a1024; }
+.training-hall button {
+  box-sizing: border-box; margin: 0; min-width: 44px; min-height: 44px; cursor: pointer; font: inherit;
+  color: #f8fcff; transition: border-color .12s; background: linear-gradient(#204679,#102750);
+  padding: 8px 20px; border: 2px solid #5277ad; box-shadow: 0 3px #061229, inset 0 2px #bce1ff23;
+}
+.training-hall button:hover { border-color: #c1e8ff; }
+.training-hall button:active { transform: translateY(2px); box-shadow: inset 0 2px #08101b80; }
+.training-hall button:focus-visible { outline: 3px solid #ffe98c; outline-offset: 2px; }
+.training-hall .hall-primary {
+  background: linear-gradient(#ffe79d, #ffc753 62%, #ed923b);
+  color: #182443; box-shadow: inset 0 2px #fff0bf, 0 3px #83432e; border-color: #ffe095; font-size: 19px;
+}
+.training-hall .hall-primary:hover { background: #ffe396; border-color: #fff7cd; }
+.hall-message { padding: 24px; }
+.hall-message p { margin: 0 0 16px; }
+.hall-cup { width: 128px; height: 128px; background: url(/ui/icons/icon_trophy_gold_128.png) center / contain no-repeat;
+  image-rendering: pixelated; filter: drop-shadow(0 4px #231729); }
+.hall-scores { display: grid; width: 100%; max-width: 930px; grid-template-columns: 1fr 112px 1fr; align-items: center; }
+.hall-scores .hall-cup { justify-self: center; width: 96px; height: 96px; }
+.training-hall .hall-side {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px; text-align: left;
+  background: linear-gradient(110deg,#20478c,#10214de8); min-width: 0; min-height: 108px;
+  border: 2px solid #58aeff; box-shadow: 0 3px #06132e, inset 0 2px #d3f4ff42; --lamp: #5de4ff;
+}
+.training-hall .hall-side:last-child { background: linear-gradient(110deg,#421f3dee,#893440); border-color: #ff9377; --lamp: #ffc568; }
+.hall-side img { image-rendering: pixelated; }
+.hall-side > img, .hall-side > .saved-avatar-portrait { flex-shrink: 0; }
+.hall-side__legend { display: grid; gap: 10px; flex: 1; }
+.hall-side strong { color: var(--lamp); font: 32px/1.25 var(--font-pixel-ui); white-space: nowrap; }
+.hall-side small { color: #ecf2ff; font-size: 18px; }
+.hall-meter { display: flex; height: 10px; gap: 3px; }
+.hall-meter i { flex: 1; background: #08112e; }
+.hall-meter i[data-lit=true] { background: var(--lamp); box-shadow: 0 0 6px var(--lamp); }
+.training-hall .hall-side[aria-pressed=true], .training-hall button.hall-side:hover { border-color: #ffe193; box-shadow: 0 0 0 2px #6c451e, 0 0 14px #ffb63180; }
+.hall-summary { margin: 0; color: #fff1d2; background: #04142ceb; padding: 6px 16px; }
+.hall-summary b { color: #ffc856; font-weight: normal; }
+.hall-rules { margin: 16px auto; width: min(640px, 92%); }
+.hall-review { width: min(880px, 94%); margin: 14px auto; text-align: left; }
+.hall-review__top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 8px; color: #b5d9fa; }
+.hall-review h4 { margin: 0; font: 18px/1.4 var(--font-pixel-ui); }
+.hall-tape { display: grid; grid-template-columns: repeat(10, minmax(44px,1fr)); gap: 8px; }
+.training-hall .hall-tape button { padding: 6px 4px; font-size: 16px; }
+.hall-tape button span { margin-left: 4px; color: #ffb996; }
+.hall-tape button[data-correct=true] span { color: #7cf7cc; }
+.training-hall .hall-tape button[aria-pressed=true] { border-color: #ffd473; box-shadow: inset 0 -3px #f4b357; }
+.hall-answer { padding: 12px 16px; background: #0e274d; border-bottom: 2px solid #315a92; margin-top: 10px; }
+.hall-answer p { margin: 0; color: #dbe9ff; }
+.hall-answer p + p { margin-top: 6px; }
+.hall-answer strong { font-weight: normal; color: #fff; }
+.hall-answer span { color: #ffb992; }
+.hall-answer span[data-correct=true] { color: #86efce; }
+.hall-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 6px 16px; }
+.training-hall .hall-limit { margin: 8px 16px; font-size: 14px; color: #acbfdf; }
+@media (max-width: 890px) {
+  .hall-scores { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hall-scores .hall-cup { display: none; }
+  .training-hall .hall-side { padding: 8px; gap: 8px; }
+  .hall-side > img, .hall-side > .saved-avatar-portrait { display: none; }
+}
+@media (max-width: 630px) {
+  .training-hall .hall-stage { padding: 14px 8px; }
+  .training-hall h3 { padding-inline: 14px; font-size: 20px; }
+  .training-hall .hall-side { flex-direction: column; min-height: 0; text-align: center; }
+  .hall-side__legend { width: 100%; }
+  .hall-review__top { flex-wrap: wrap; }
+  .hall-tape { grid-template-columns: repeat(5,minmax(44px,1fr)); }
+  .hall-actions { align-items: stretch; flex-direction: column; }
+}
+
+.hall-modes {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px,100%),1fr));
+  gap: 10px; padding: 4px 16px 16px;
+}
+.training-hall .hall-modes button {
+  display: grid; gap: 3px; padding: 10px;
+  color: #d8ebff; background: linear-gradient(120deg, #214f91, #0a2047 83%);
+  border: 2px solid #6199e5; box-shadow: inset 0 2px #ceedff2e, 0 3px #020919;
+}
+.training-hall .hall-modes button + button {
+  color: #ffeaca; background: linear-gradient(120deg, #74323d, #361930 83%); border-color: #d58469;
+}
+.training-hall .hall-modes button:hover { border-color: #ffe2a1; filter: brightness(1.25); }
+.training-hall .hall-modes strong { font-size: 21px; color: white; }
+.training-hall .hall-modes span { font-size: 15px; }

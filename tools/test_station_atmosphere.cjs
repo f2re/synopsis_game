@@ -55,6 +55,24 @@ assert.equal(policy.ambientWeatherAt('auto', 660_000), 'clear');
 assert.equal(policy.ambientWeatherAt('auto', 1_200_000), 'rain');
 assert.equal(policy.ambientWeatherAt('rain', 0), 'rain');
 assert.equal(policy.ambientWeatherAt('clear', 500_000), 'clear');
+assert.equal(s.normalizeSettings({ studyMusic: 'yes' }).studyMusic, false);
+const scoring = { ...audible, studyMusic: true };
+const quietScore = policy.atmospherePolicy(scoring, 'study', true, true);
+assert.equal(quietScore.music, true);
+assert.equal(quietScore.indoorAmbient, false);
+assert.ok(quietScore.musicGain > 0 && quietScore.musicGain < policy.atmospherePolicy(scoring, 'home', true, true).musicGain);
+for (const change of [{ musicEnabled: false }, { musicVolume: 0 }, { soundEnabled: false }]) {
+ assert.equal(policy.atmospherePolicy({ ...scoring, ...change }, 'study', true, true).music, false);
+}
+const breakPolicy = (changes = {}, visible = true, unlocked = true, surface = 'study') =>
+ policy.atmospherePolicy({ ...audible, ...changes }, surface, visible, unlocked, true);
+assert.equal(breakPolicy().music, true, 'Briefings and completed reports restore the score');
+assert.equal(breakPolicy({ musicEnabled: false }).indoorAmbient, true);
+assert.equal(breakPolicy({ ambientVolume: 0 }).indoorAmbient, false);
+for (const result of [breakPolicy({}, false), breakPolicy({}, true, false), breakPolicy({ soundEnabled: false }),
+ breakPolicy({}, true, true, 'silent')]) {
+ assert.ok(!result.music && !result.indoorAmbient && !result.audible, 'A report cannot override visibility, gesture, mute or exit');
+}
 const gate = {}, dispatched = [];
 vm.runInNewContext(transpile(root + 'atmosphere/audioGate.ts'), { exports: gate, window: { dispatchEvent: e => dispatched.push(e) }, CustomEvent: class { constructor(type) { this.type = type; } } });
 gate.unlockAudioFromGesture({ isTrusted: false }); assert.equal(gate.isAudioUnlocked(), false);
@@ -85,6 +103,9 @@ context.currentTime += .2;
 for (const oscillator of oscillators) if (oscillator.endAt <= context.currentTime) { oscillator.onended?.(); oscillators.delete(oscillator); }
 assert.equal(music.activeVoiceCount, 0, 'Faded voices disconnect and release within 120 ms');
 const beforePause = oscillatorStarts; context.currentTime += 1; assert.equal(oscillatorStarts, beforePause);
-music.start(true); assert.equal(timers.size, 1); music.stop(); assert.equal(timers.size, 0);
+const startsBeforeEconomy = oscillatorStarts;
+music.start(true); assert.equal(timers.size, 1);
+assert.equal(oscillatorStarts - startsBeforeEconomy, 2, 'A resumed low power phrase starts with only bass and melody');
+music.stop(); assert.equal(timers.size, 0);
 const unavailable = new musicExports.StationMusic(() => null); unavailable.start(); assert.equal(unavailable.running, false);
 console.log(`PASS station atmosphere: typed storage migration/clamping, blocked storage, system reduced motion, gesture gate, hidden/exit policy, ambient ownership, decorative weather cycle; 500-second music scheduler, peak ${peakVoices}/${musicExports.MUSIC_MAX_VOICES} voices, singleton timer, stop/restart and delayed callback.`);

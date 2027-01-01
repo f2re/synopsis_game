@@ -3,6 +3,8 @@ export const SCREEN_TITLES: Record<string, string> = {
   '/': 'Станция', '/campus': 'Станция', '/library': 'Библиотека', '/archive': 'Читальный зал',
   '/help': 'Помощь', '/settings': 'Настройки', '/codebook': 'Справочник КН-01',
   '/shift': 'Учебная смена', '/blitz': 'Блиц-практика', '/profile/avatar': 'Персонаж и инвентарь',
+  '/course': 'Карта курса КН-01',
+  '/fronts': 'Фронты на карте', '/duel': 'Синоптическая дуэль', '/cup': 'Кубок группы',
   '/level-one': 'Первый уровень',
   '/rewards': 'Награды',
   '/exit': 'Выход из игры', '/admin': 'Управление группами', '/arena-tv': 'Большой экран',
@@ -11,10 +13,11 @@ export const SCREEN_TITLES: Record<string, string> = {
 
 export function screenSurface(path: string): 'home' | 'campus' | 'library' | 'help' | 'settings' | 'study' | 'silent' {
   if (path === '/' || path === '/campus') return 'campus';
-  if (path === '/library' || path === '/codebook' || path === '/archive' || path === '/rewards') return 'library';
+  if (path === '/profile/avatar' || path === '/library' || path === '/codebook' || path === '/archive' || path === '/rewards') return 'library';
   if (path === '/help') return 'help';
   if (path === '/settings') return 'settings';
-  if (path === '/shift' || path === '/blitz' || path === '/level-one') return 'study';
+  if (path === '/fronts' || path === '/duel' || path === '/cup') return 'study';
+  if (path === '/shift' || path === '/blitz' || path === '/level-one' || path === '/course') return 'study';
   return 'silent';
 }
 
@@ -50,6 +53,7 @@ export function pageReturnPath(location: string, previous: unknown): string {
   const search = location.slice(path.length);
   const from = typeof previous === 'string' ? previous : '';
   const source = from.split('?')[0];
+  if (path === '/course' && from === '/rewards') return from;
   // A saved receipt is read-only. Never allow a bare /shift here: it starts practice.
   if ((path === '/rewards' || location === '/profile/avatar?section=badges') &&
       isShiftReportPath(from)) return from;

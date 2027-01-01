@@ -39,6 +39,15 @@ function createRuntime(withContext) {
  a.setMuted(false); a.playHubOutdoorAmbient(false,0); const loops=fallback.elements.slice(1); assert.equal(loops.length,2,'Hub must activate both canonical ambient beds');
  a.setVolume('ambient',0); assert.ok(loops.every(x=>x.volume===0),'Ambient slider applies immediately to HTMLAudio beds');
  a.setMuted(true); a.stopAmbient(0); assert.ok(loops.every(x=>x.paused&&x.muted),'Ambient fallback must stop and mute');
+ const dark=createRuntime(false), station=dark.audio;
+ station.setMuted(false); station.playHubOutdoorAmbient(false,0);
+ station.playNightAmbient(0,true);
+ assert.ok(dark.elements[0].paused, 'The night bed replaces daytime wind');
+ assert.equal(dark.elements[1].volume,.25*station.getVolume('ambient'), 'Shore volume follows the night mix');
+ assert.equal(dark.elements.filter(el=>!el.paused).length,3,'Rain, shore and night air');
+ station.playNightAmbient(0,false);
+ assert.equal(dark.elements.filter(el=>!el.paused).length,2,'Stopping rain leaves two beds');
+ station.stopAmbient(0);
  const web=createRuntime(true), b=web.audio, resolvers=[];
  b.loadBuffer=()=>new Promise(resolve=>resolvers.push(resolve));
  b.addAmbientLayer('audio.ambient.wind-trees',.4,0,0); assert.equal(web.frames.size,1,'Active full-motion ambience has one LFO callback');

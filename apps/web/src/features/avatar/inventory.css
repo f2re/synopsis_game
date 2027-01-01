@@ -367,13 +367,13 @@
 .inventory-saved-portrait p { margin-top: 8px !important; color: var(--inventory-muted); font-size: 16px; line-height: 1.5; }
 .inventory-directions .inventory-segment { font-size: 16px !important; }
 .inventory-preview-hint { font-size: 16px; }
-#inventory-panel > .inventory-subtitle { padding: 12px 16px 6px; }
-#inventory-panel > .inventory-slots { padding: 0 16px 12px; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.inventory-loadout > .inventory-subtitle { padding: 12px 16px 6px; }
+.inventory-loadout > .inventory-slots { padding: 0 16px 12px; grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .inventory-profile-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; margin-top: 16px; padding: 16px; border: 2px solid var(--inventory-line); background: var(--inventory-deep); }
 .inventory-profile-summary + .equipment-ledger { margin: 16px 0 0; }
 .inventory-profile-summary .inventory-saved-portrait, .inventory-profile-summary .equipment-summary { margin: 0; padding: 0; border: 0; grid-column: auto; }
 @media (max-width: 1000px) {
-  #inventory-panel > .inventory-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .inventory-loadout > .inventory-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .inventory-profile-summary { grid-template-columns: minmax(0, 1fr); }
@@ -400,3 +400,1049 @@
 .equipment-badge.is-locked .equipment-badge__art { background: #36515b; }
 .equipment-badge.is-unlocked:not(.is-equipped) .equipment-badge__art { box-shadow: 0 0 16px #f2c75c26; }
 @media (max-width: 760px) { .inventory-header-actions { width: 100%; justify-content: space-between; } .inventory-header-actions > button { flex: 1; } }
+
+.inventory-loadout[data-section="appearance"], .inventory-tab-art { display: none; }
+.inventory-result-count button {
+  min-height: 44px;
+  color: var(--inventory-gold-light);
+  font-size: 16px;
+  background: none;
+  border: 0;
+  margin-left: 10px;
+  text-decoration: underline;
+}
+.inventory-result-count button:hover:enabled { color: white; }
+.inventory-result-count button:active:enabled { color: var(--inventory-gold); }
+.inventory-slot__art { position: relative; }
+.inventory-slot:not(.has-item) img { filter: grayscale(1); opacity: .32; }
+.inventory-slot-empty {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  background: #10213e;
+  color: #badeff;
+  font: 16px/18px var(--font-pixel-ui);
+}
+
+/* Shared fitting controls. Comparing never changes the draft. */
+.inventory-fitting__tools, .inventory-appearance-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inventory-fitting__tools { margin-bottom: 10px; }
+.inventory-fitting__tools h2 { margin-bottom: 0 !important; }
+.inventory-compare[aria-pressed="true"], .inventory-preset[aria-pressed="true"] {
+  color: var(--inventory-gold-light);
+  border-color: var(--inventory-gold);
+}
+
+/* Use the room only once. Its lamp, rug, character and shadow share an anchor
+   while the equipment panel scrolls independently in the app viewport. */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .inventory-screen {
+    --fitting-width: clamp(356px, calc(100vw - 850px), 46vw);
+    --room-width: max(115vw, 195dvh);
+    --wardrobe-centre: calc(var(--fitting-width) * .5);
+    --foot-line: 78dvh;
+    --fitting-scale: 1;
+    --inventory-deep: #0a1932;
+    --inventory-panel: #152e50;
+    --inventory-line: #41638a;
+    --inventory-edge: #88b9dd;
+    --inventory-muted: #bfdaee;
+    --inventory-gold: #ffbf5b;
+    --inventory-gold-light: #ffe5aa;
+    padding: clamp(12px, 2.5dvh, 32px) clamp(12px, 2vw, 38px) 36px var(--fitting-width);
+    background-color: #101c2c;
+    /* The cool recess follows the shoulders. The lamp and the pool of light
+       on the rug stay in the room, under the unmodified character canvas. */
+    background-image: linear-gradient(180deg, transparent 84dvh, #101c2c 94dvh),
+      radial-gradient(ellipse calc(126px * var(--fitting-scale)) calc(152px * var(--fitting-scale))
+        at var(--wardrobe-centre) calc(var(--foot-line) - 190px * var(--fitting-scale)), #0b1936c2 14%, #09182f9c 50%, transparent 100%),
+      radial-gradient(ellipse 14dvh 21dvh at var(--wardrobe-centre) 12dvh, #ffc3665e, transparent 85%),
+      radial-gradient(ellipse calc(134px * var(--fitting-scale)) calc(28px * var(--fitting-scale))
+        at var(--wardrobe-centre) var(--foot-line), #ffca812b 18%, transparent 96%),
+      linear-gradient(90deg, #0a121b12 25%, #0c1c2d28 47%, #0b1d326e 90%),
+      url('/assets/ui/equipment/wardrobe-room.png');
+    background-attachment: fixed;
+    background-size: cover, cover, cover, cover, cover, var(--room-width) auto;
+    background-repeat: no-repeat;
+    background-position: center, center, center, center, center, calc(var(--wardrobe-centre) - var(--room-width) * .282) calc(var(--foot-line) - var(--room-width) * .48);
+  }
+  @supports (width: round(down, 5px, 2px)) {
+    .inventory-screen {
+      --fitting-width: round(down, clamp(356px, calc(100vw - 850px), 46vw), 2px);
+      --foot-line: round(nearest, 78dvh, 1px);
+    }
+  }
+  .inventory-shell { max-width: 1080px; }
+  .inventory-workspace { display: block; }
+  .inventory-shell .inventory-observer {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: var(--fitting-width);
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: 1fr auto auto;
+    justify-items: center;
+    align-items: center;
+    padding: 0 12px max(12px, 2dvh);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .inventory-fitting { align-self: stretch; width: 100%; margin: 0; }
+  .inventory-fitting__tools {
+    position: absolute;
+    top: clamp(12px, 2.5dvh, 32px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 16px);
+    flex-wrap: nowrap;
+    gap: 16px;
+    padding: 6px 6px 6px 16px;
+    background: #0c1e3bf5;
+    border: 2px solid #856542;
+    box-shadow: inset 0 2px #fcd9985c, 0 4px #170d0acc;
+  }
+  .inventory-fitting__tools .inventory-fitting__label { color: var(--inventory-gold-light); }
+  .inventory-compare { padding: 6px 10px; }
+  .inventory-shell .inventory-fitting__stage {
+    --fitting-rug-y: calc(var(--foot-line) - 16dvh);
+    position: absolute;
+    top: 16dvh;
+    left: 0;
+    width: 100%;
+    height: 70dvh;
+    min-height: 0;
+    background: none;
+    border: 0;
+  }
+  .inventory-shell .inventory-fitting__stage:focus-visible { outline-offset: -6px; }
+  .inventory-shell .inventory-fitting__stage:has(.avatar-preview)::before {
+    content: "";
+    position: absolute;
+    width: calc(118px * var(--fitting-scale));
+    height: calc(18px * var(--fitting-scale));
+    top: var(--fitting-rug-y);
+    left: 50%;
+    transform: translate(-50%, -45%);
+    background: radial-gradient(ellipse, #0a0d20e8 0%, #130d1aa0 43%, transparent 70%);
+  }
+  /* Variable-width canvas, drawn at 2× and enlarged about its foot pivot.
+     Presentation sizes are exactly 2×, 3× or 4×, never stretched by the grid. */
+  .inventory-shell .avatar-preview { transform: scale(var(--fitting-scale)); }
+  .inventory-shell .inventory-fitting__state {
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    padding: 4px 12px;
+    background: #1b1722e8;
+    border: 0;
+  }
+  .inventory-preview-placeholder { width: min(350px,100%); background: #0b1c2ee8; }
+  .inventory-preview-controls {
+    width: min(424px,100%);
+    background: #0b1b35f7;
+    padding: 6px;
+    border: 2px solid #8e7352;
+    box-shadow: inset 0 2px #f8e1b447, 0 4px #120e0ebf;
+  }
+  .inventory-directions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .inventory-segment { background: linear-gradient(#203e67, #162e4e); }
+  .inventory-segment[aria-pressed="true"] {
+    background: #22446e;
+    box-shadow: inset 0 -4px var(--inventory-gold);
+  }
+  .inventory-preview-hint {
+    color: #f5eee1;
+    padding: 6px 12px 0;
+    text-shadow: 0 2px 1px #140d0a, 0 0 4px #140d0a;
+  }
+
+  .inventory-header, .inventory-main, .inventory-footer, .inventory-profile-summary, .equipment-ledger {
+    border: 2px solid var(--inventory-line);
+    background: linear-gradient(145deg, #183761fa, #0a1c38f7 72%);
+    box-shadow: inset 0 2px #accbc42b, 0 0 0 2px #081320, 0 4px #071221ad, 0 12px 24px #07122142;
+  }
+  .inventory-header {
+    gap: 12px;
+    padding: 10px 16px;
+    margin-bottom: 0;
+    border-bottom: 0;
+    background: #0b1d39f7;
+    box-shadow: inset 0 2px #accbc42b, 0 0 0 2px #081320;
+  }
+  .inventory-heading { gap: 12px; }
+  .inventory-heading h1 { font-size: 32px; color: #fff0ce; }
+  .inventory-heading .saved-avatar-portrait {
+    background: #263f51;
+    box-shadow: 0 0 0 2px #aa8354, 0 0 0 4px #091524;
+  }
+  .inventory-header-actions { flex-shrink: 0; }
+  .inventory-header:not(:has(+ .inventory-entry-context)) {
+    margin-bottom: 12px;
+    border-bottom: 2px solid var(--inventory-line);
+  }
+  .inventory-header-actions button { padding: 6px 10px; }
+  .inventory-entry-context {
+    margin: 0 0 14px !important;
+    padding: 0 16px 12px;
+    max-width: none;
+    background: #0b1d39f7;
+    border: solid var(--inventory-line);
+    border-width: 0 2px 2px;
+    box-shadow: 0 2px 0 2px #081320;
+    font-family: var(--font-pixel-dense);
+  }
+  .inventory-main { overflow: visible; }
+  .inventory-tabs {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 0;
+    padding: 0;
+    background: var(--inventory-deep);
+  }
+  .inventory-tab {
+    justify-content: center;
+    padding: 8px;
+    min-height: 50px;
+    border: 0;
+    background: none;
+    color: var(--inventory-muted);
+    font-size: 16px !important;
+  }
+  .inventory-tab + .inventory-tab { border-left: 2px solid #35527b; }
+  .inventory-tab-art { display: block; }
+  .inventory-tab > span { color: var(--inventory-gold); font-size: 16px; }
+  .inventory-tab.is-active {
+    color: #24182a;
+    background: linear-gradient(#ffdb79, #ffb345);
+    box-shadow: inset 0 -4px #e78c3b, inset 0 2px #fff2ae;
+  }
+  .inventory-tab.is-active > span { color: #563320; }
+  .inventory-tab:not(.is-active):hover:enabled { background: #244d7c; color: white; }
+  .inventory-tab.is-active:hover:enabled { background: #ffdf8e; }
+  .inventory-screen .inventory-tab.is-active:focus-visible { outline-color: #301e2e; }
+  .inventory-screen .inventory-tab:focus-visible { outline-offset: -6px; }
+  .inventory-appearance { gap: 14px; padding: 16px 20px 20px; }
+  .inventory-appearance-tools .inventory-button { padding: 6px 12px; }
+  .inventory-appearance-section h2, .inventory-presets h2 { color: #efe3c5; font-size: 16px; }
+  .inventory-appearance-section__heading { margin-bottom: 6px; }
+  .inventory-appearance-section--hair .inventory-appearance-options { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .inventory-appearance-option, .inventory-preset, .inventory-slot, .inventory-category {
+    justify-content: center;
+    text-align: center;
+    min-height: 48px;
+    padding: 6px;
+    background: linear-gradient(#203f6a, #122a4a);
+    border-color: var(--inventory-line);
+    box-shadow: inset 0 2px #adc9d11a, 0 2px #061321;
+  }
+  .inventory-appearance-option { position: relative; }
+  .inventory-appearance-option > span[aria-hidden] {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: 14px;
+  }
+  .inventory-appearance-section--hair .inventory-appearance-option {
+    flex-direction: column;
+    gap: 4px;
+    font-family: var(--font-pixel-dense);
+  }
+  .inventory-appearance-option.is-selected, .inventory-preset[aria-pressed="true"] {
+    background: linear-gradient(#574542, #2f2c3d);
+    border-color: #e7b369;
+    color: #ffe7b8;
+    box-shadow: inset 0 2px #fee2a340, 0 2px #061321;
+  }
+  .inventory-appearance-option:hover:not(:disabled), .inventory-preset:hover:not(:disabled), .inventory-slot:hover:not(:disabled) {
+    border-color: #f0c579;
+    background: #29517d;
+  }
+  .inventory-swatch {
+    width: 28px;
+    height: 28px;
+    border: 2px solid #0c1f2a;
+    box-shadow: inset -4px -4px #100b1644, inset 2px 2px #fff6;
+    margin-right: 4px;
+  }
+  .inventory-presets, .inventory-footer { grid-template-columns: minmax(0,1fr); }
+  .inventory-presets {
+    display: grid;
+    padding: 14px 20px 20px;
+    border-top: 2px solid #385466;
+    background: #0a1c2a70;
+    gap: 8px;
+  }
+  .inventory-presets > div {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+  }
+  .inventory-preset { gap: 6px; font-family: var(--font-pixel-dense); }
+  .inventory-preset img { flex-shrink: 0; }
+  .inventory-footer {
+    margin-top: 14px;
+    display: grid;
+    padding: 14px 18px;
+    gap: 10px;
+  }
+  .inventory-save-state {
+    display: flex;
+    gap: 8px 12px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  .inventory-footer__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.25fr;
+    gap: 8px;
+  }
+  .inventory-footer__actions:not(:has(.inventory-continue)) { grid-template-columns: 1fr 1fr; }
+  .inventory-footer__actions button { padding: 8px; }
+  .inventory-notice { margin: 0 !important; padding: 0 8px; border: 0; }
+  .inventory-footer__actions button.inventory-button--primary:enabled { background: linear-gradient(#ffdb8a, #f0b458); color: #291d12; border-color: #ffdb8a; }
+  .inventory-footer__actions button.inventory-button--primary:hover:enabled { background: #ffe2a4; }
+  .inventory-detail { gap: 8px; align-content: start; }
+  .inventory-slot__art { width: 36px; height: 36px; }
+  .inventory-slot__art img { width: 32px; height: 32px; }
+  .inventory-item-grid { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); }
+  .inventory-item-scroll { max-height: clamp(218px, calc(100dvh - 510px), 438px); }
+  .inventory-item__name, .inventory-item__state { font-family: var(--font-pixel-dense); font-size: 16px; }
+  .inventory-item__state { line-height: 20px; }
+  .inventory-item__art { height: 64px; }
+  .inventory-item {
+    padding: 6px;
+    gap: 2px;
+    grid-template-rows: 64px auto minmax(20px,auto);
+    background: radial-gradient(ellipse at 50% 18%, #264978, #102444 78%);
+    box-shadow: inset 0 2px #6ba5d439, 0 2px #061024;
+  }
+  .inventory-item__name { align-self: center; }
+  .inventory-item__state { align-self: end; }
+  .inventory-item.is-equipped::after { width: 8px; height: 8px; background: #73e3c0; box-shadow: 0 0 0 2px #092039; }
+  .inventory-item.is-equipped .inventory-item__state { color: #8cf3d0; }
+  .inventory-item.is-selected {
+    background: radial-gradient(ellipse at 50% 0%, #5d5560, #18294b 78%);
+    box-shadow: inset 0 0 0 2px #ffb85229, inset 0 2px #ffe9a8, 0 0 8px #ffbf5b33;
+  }
+  .inventory-item:hover:enabled { border-color: #a1e3ff; background-color: #214471; }
+  .inventory-detail__art { min-height: 130px; background: radial-gradient(ellipse, #2a5382, #0d213e); }
+  .inventory-detail > p, .inventory-item-facts,
+  .inventory-tool-effect :is(span,strong,p), .inventory-reward-condition p {
+    font-family: var(--font-pixel-dense); font-size: 16px; line-height: 1.25;
+  }
+  .inventory-tool-effect, .inventory-reward-condition { padding: 6px 8px; gap: 4px; }
+  .inventory-detail__actions .inventory-button { font-family: var(--font-pixel-dense); }
+  .inventory-item-facts { display: none; }
+  .inventory-detail__note { font-size: 16px !important; }
+  .inventory-category-bar { gap: 6px; margin-bottom: 6px; }
+  .inventory-search { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+  .inventory-search span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .inventory-equipped-filter, .inventory-category, .inventory-category > span, .inventory-search input,
+  .inventory-result-count { font: 16px/1.25 var(--font-pixel-dense); }
+  .inventory-result-count { padding: 4px 6px 0; }
+  .inventory-result-count button { margin-block: 0; }
+  .inventory-result-count button:focus-visible { outline-offset: -6px; }
+  .inventory-category.is-active { background: #254779; }
+  .inventory-detail__actions .inventory-button--primary:enabled { color: #251b18; background: linear-gradient(#ffdb81, #ffb74f); border-color: #ffdf86; }
+  .inventory-detail__actions .inventory-button--primary:hover:enabled { background: #ffe094; }
+  .inventory-detail__actions .inventory-button--primary:focus-visible:enabled { outline-color: var(--inventory-gold-light); }
+  .inventory-category { padding: 4px 8px; min-height: 44px; }
+  .inventory-profile-summary { grid-template-columns: minmax(210px, 1fr) minmax(0,1.6fr); }
+  .inventory-profile-summary .inventory-saved-portrait { grid-template-columns: 80px minmax(0,1fr); }
+  .equipment-ledger { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .equipment-ledger > p { grid-column: 1 / -1; border-top: 1px solid var(--inventory-line); display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .equipment-ledger > div:nth-child(3) { border: 0; }
+}
+@media (min-width:1024px) and (min-height:700px) {
+  .inventory-screen { --fitting-scale: 1.5; }
+}
+@media (min-width:1320px) and (min-height:940px), (min-width:1440px) and (min-height:884px) {
+  .inventory-screen { --fitting-scale: 2; }
+}
+@media (min-width:1320px) and (min-height:940px) {
+  .inventory-appearance { padding: 22px 24px; gap: 20px; }
+  .inventory-appearance-section--hair .inventory-hairstyle-thumbnail { width: 88px; height: 88px; }
+  .inventory-presets { padding: 16px 24px 20px; }
+}
+@media (min-width: 1024px) and (max-height: 838px) {
+  .inventory-preview-hint { display: none; }
+  .inventory-header { padding-block: 8px; }
+  .inventory-heading h1 { font-size: 24px; }
+  .inventory-appearance { padding: 8px 14px; gap: 6px; }
+  .inventory-appearance-section__heading { margin-bottom: 2px; }
+  .inventory-appearance-option { min-height: 44px; }
+  .inventory-presets { padding: 6px 14px 10px; gap: 4px; }
+  .inventory-footer { margin-top: 10px; padding: 8px 12px; gap: 6px; }
+  .inventory-entry-context { margin-bottom: 10px !important; padding-bottom: 8px; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .inventory-heading h1 { font-size: 20px; }
+  .inventory-header-actions { font-family: var(--font-pixel-dense); }
+  .inventory-appearance-option, .inventory-footer__actions, .inventory-preset { font-family: var(--font-pixel-dense); }
+  .inventory-swatch { width: 20px; height: 24px; margin-right: 0; }
+  .inventory-appearance-option > span[aria-hidden] { display: none; }
+  .inventory-directions .inventory-segment { font-family: var(--font-pixel-dense); }
+}
+
+/* Place the eight real slots beside the body when both rails clear the
+   widest clothing and companion. The empty corridor keeps turn keys usable. */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .inventory-screen { --fitting-width: clamp(484px, calc(100vw - 836px), 44vw); }
+  @supports (width: round(down, 5px, 2px)) {
+    .inventory-screen { --fitting-width: round(down, clamp(484px, calc(100vw - 836px), 44vw), 2px); }
+  }
+  .inventory-main:has(#inventory-panel:not([hidden])) .inventory-presets { padding-block: 8px; }
+  .inventory-main:has(#inventory-panel:not([hidden])) .inventory-presets h2 {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .inventory-loadout, .inventory-loadout[data-section="appearance"] {
+    display: block;
+    position: fixed;
+    top: clamp(86px, calc(50dvh - 300px), 22dvh);
+    left: 0;
+    width: var(--fitting-width);
+    pointer-events: none;
+  }
+  .inventory-loadout .inventory-subtitle { display: none; }
+  .inventory-loadout > .inventory-slots {
+    --rail-width: clamp(80px, 6.25vw, 114px);
+    grid-template-columns: repeat(2, var(--rail-width));
+    grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column;
+    justify-content: space-between;
+    padding: 0 clamp(12px, calc((var(--fitting-width) - 480px) * .22), 12%);
+    gap: 8px;
+  }
+  .inventory-loadout .inventory-slot {
+    pointer-events: auto;
+    position: relative;
+    align-content: center;
+    padding: 4px;
+    gap: 0;
+    color: #d2e3fd;
+    background: radial-gradient(ellipse at 50% 35%, #294f76f7, #091a32fb 80%);
+    border: 2px solid #7098c5;
+    box-shadow: inset 0 2px #adcffe24, inset 0 -2px #020d27, 0 0 0 2px #091427, 0 6px 0 #110f1b70;
+    font: 16px/1.25 var(--font-pixel-dense) !important;
+  }
+  .inventory-slot__art, .inventory-slot__art img { width: 64px; height: 64px; }
+  .inventory-loadout .inventory-slot.has-item { color: #fff6e7; }
+  .inventory-loadout .inventory-slot:hover:enabled { color: white; border-color: #ffe0a4; background: #254779; }
+  .inventory-loadout .inventory-slot[aria-pressed="true"] { color: #ffe0a4; border-color: #ffc96b; background: linear-gradient(#584230, #22273b); }
+  .inventory-loadout .inventory-slot:focus-visible { outline: 2px solid #ffe4a4; outline-offset: 3px; }
+}
+@media (min-width: 1260px) and (min-height: 660px) and (max-height: 753px) {
+  .inventory-slot__art { height: 56px; }
+  .inventory-slot__art img { position: absolute; top: -4px; left: 0; }
+  .inventory-loadout .inventory-slot { padding-block: 2px; }
+}
+@media (min-width: 1260px) and (min-height: 900px) {
+  .inventory-loadout .inventory-slot { padding: 6px; }
+}
+/* The 64px icons have 8 transparent pixels on each edge. Only double
+   them once there is room for the companion's full 59px × 4 envelope. */
+@media (min-width: 1700px) and (min-height: 840px) {
+  .inventory-loadout > .inventory-slots {
+    --rail-width: 120px;
+    padding-inline: clamp(12px, calc(var(--fitting-width) * .5 - 370px), 12%);
+    row-gap: clamp(8px, 1.4dvh, 20px);
+  }
+  .inventory-loadout, .inventory-loadout[data-section="appearance"] { top: calc(50dvh - 300px); }
+  .inventory-slot__art { width: 104px; height: 100px; overflow: hidden; }
+  .inventory-slot__art img { position: absolute; top: -14px; left: -12px; width: 128px; height: 128px; max-width: none; }
+}
+@media (min-width: 1200px) and (max-height: 999px) {
+  .inventory-catalog-layout { grid-template-columns: minmax(0,1fr) 208px; padding: 10px 14px; gap: 10px; }
+  .inventory-detail { gap: 6px; padding: 0 0 0 12px; }
+  .inventory-detail__art { min-height: 80px; }
+  .inventory-detail__art img { width: 64px; height: 64px; }
+  .inventory-detail h2 { font-size: 18px; }
+  .inventory-detail__note { display: none; }
+  .inventory-category-bar { font-family: var(--font-pixel-dense); }
+  .inventory-result-count { display: flex; align-items: center; gap: 8px; }
+  .inventory-tool-effect p { display: none; }
+  .inventory-reward-condition { margin: 0; }
+  .inventory-reward-condition p { margin-top: 0 !important; }
+  .inventory-presets { gap: 6px; padding: 8px 14px; }
+  .inventory-catalog-layout:has(.inventory-empty) { grid-template-columns: minmax(0,1fr); }
+}
+@media (min-width: 1200px), (min-width: 1024px) and (min-height: 560px) {
+  .inventory-item__state, .inventory-item__effect { display: none; }
+  .inventory-item { grid-template-rows: 64px auto; padding: 4px; gap: 0; }
+  .inventory-item__name { line-height: 18px; }
+  .inventory-item.is-equipped::after {
+    content: "✓"; width: 18px; height: 18px; color: #092039;
+    font: 16px/18px var(--font-pixel-dense);
+  }
+  .inventory-item.is-reward-locked .inventory-item__art { background: transparent; }
+  .inventory-item.is-reward-locked .inventory-item__art img { filter: grayscale(.82); opacity: .68; }
+  /* The compact card has no caption for its lock state. */
+  .inventory-item.is-reward-locked::before, .inventory-item.is-reward-locked::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+  .inventory-item.is-reward-locked::before {
+    width: 6px;
+    height: 6px;
+    border: 2px solid #ffcf89;
+    border-bottom: 0;
+    right: 10px;
+    top: 6px;
+  }
+  .inventory-item.is-reward-locked::after {
+    width: 14px;
+    height: 10px;
+    right: 8px;
+    top: 12px;
+    background: #ffcf89;
+  }
+}
+
+/* Two or three whole rows, including the focus ring. */
+@media (min-width: 1200px) and (min-height: 700px) and (max-height: 753px) {
+  .inventory-item-scroll { max-height: 212px; }
+  .inventory-item { grid-template-rows: 52px minmax(36px, auto); padding-block: 2px; }
+  .inventory-item__art { height: 52px; place-content: center; }
+}
+@media (min-width: 1200px) and (min-height: 754px) and (max-height: 999px) {
+  .inventory-item-scroll { max-height: 244px; }
+  .inventory-item { grid-template-rows: 64px minmax(36px, auto); }
+}
+@media (min-width: 1200px) and (min-height: 874px) and (max-height: 999px) {
+  .inventory-item-scroll { max-height: 364px; }
+}
+@media (min-width: 1200px) and (min-height: 1000px) {
+  .inventory-item { grid-template-rows: 80px minmax(36px, auto); padding-block: 8px; }
+  .inventory-item-scroll { max-height: 436px; }
+}
+
+@media (min-width: 1260px) and (max-height: 758px) {
+  .inventory-entry-context { font-size: 14px; padding-bottom: 4px; margin-bottom: 6px !important; }
+  .inventory-footer { padding-block: 6px; margin-top: 8px; }
+  .inventory-header { padding-block: 6px; }
+}
+
+/* R04. The equipment on the bench is real user gear. Raster figures retain
+   their integral scale and pivot, independent of the size of the room. */
+.inventory-counters, .inventory-screen .inventory-lamp { display: none; }
+.inventory-fitting__stage { cursor: grab; touch-action: pan-y; user-select: none; }
+.inventory-fitting__stage:active { cursor: grabbing; }
+.inventory-preview-hint { text-align: center; }
+@media (min-width: 1024px) and (min-height: 560px) {
+  .inventory-screen {
+    --inventory-line: #476b99;
+    --inventory-edge: #b5e4ff;
+    --inventory-text: #f4f8ff;
+    --inventory-gold-light: #ffe79b;
+    --room-light: #ffbb5b36;
+    --room-shade: #0c143000;
+    --foot-line: round(nearest, 78dvh, 1px);
+    background-color: #172340;
+    background-image:
+      radial-gradient(ellipse 22% 50% at var(--wardrobe-centre) 40%, var(--room-light), transparent),
+      linear-gradient(90deg,var(--room-shade),transparent 81%),
+      linear-gradient(0deg,#1617368f,transparent 14%),
+      var(--r14-inventory, url('/assets/ui/equipment/wardrobe-room.png'));
+    background-position: center, center, center, 25% 76%;
+    background-size: cover;
+  }
+  .inventory-screen[data-lamp=off] {
+    --room-light: #244aa020;
+    --room-shade: #081743a6;
+  }
+  .inventory-screen .inventory-lamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    font-family: var(--font-pixel-dense);
+  }
+  .inventory-lamp[aria-pressed=true] svg { color: #ffcb5f; filter: drop-shadow(0 1px 5px #ff9a37aa); }
+  .inventory-lamp[aria-pressed=true] { border-color: #ffc064; color: #ffde83; }
+  .inventory-screen .inventory-fitting__tools {
+    z-index: 1;
+    padding: 0;
+    gap: 8px;
+    background: none;
+    box-shadow: none;
+    border: 0;
+  }
+  .inventory-fitting__tools .inventory-fitting__label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  .inventory-screen .inventory-compare {
+    font-family: var(--font-pixel-dense);
+    text-shadow: 0 1px #000a;
+  }
+  .inventory-screen .inventory-compare:disabled { opacity: 1; background: #0d1938e8; color: #b8bfd0; border-color: #4d5980; }
+  .inventory-screen .inventory-fitting__stage:has(.avatar-preview)::before {
+    width: calc(142px * var(--fitting-scale));
+    height: calc(26px * var(--fitting-scale));
+    background: radial-gradient(ellipse, #080520f5 8%,#170f24b0 34%,transparent 70%);
+  }
+  .inventory-screen .avatar-preview {
+    filter:
+            drop-shadow(-1px -1px 0 #ffd273ce) drop-shadow(1px 0 0 #70b7ffaa) drop-shadow(2px 4px 0 #150e1c77);
+  }
+  .inventory-screen[data-lamp=off] .avatar-preview { filter: drop-shadow(1px -1px 0 #a3d8ff) drop-shadow(-2px 2px 0 #0a1e45aa); }
+  .inventory-screen .inventory-fitting__state {
+    right: auto;
+    color: #fff3d2;
+    background: #0d1936ef;
+    border: 1px solid #aa946b;
+    padding: 2px 10px;
+  }
+  .inventory-preview-controls { border-color: #7993b9; background: #091830f5; }
+  .inventory-segment[aria-pressed=true] { color: #241d21; background: linear-gradient(#ffe390,#ffb449); box-shadow: inset 0 2px #fff5ad, inset 0 -3px #bd642a; }
+  .inventory-screen .inventory-loadout .inventory-slot {
+    border-color: #7096bd;
+    background: radial-gradient(ellipse at 50% 25%,#24467cef,#081535f7 81%);
+  }
+  .inventory-screen .inventory-slot:not(.has-item) img { opacity: .55; filter: saturate(.9); }
+  .inventory-slot .inventory-slot-empty { color: #8ae4ff; background: #082742; border: 1px solid #69a4cc; line-height: 16px; }
+  .inventory-screen .inventory-loadout .inventory-slot.has-item { border-color: #aad8f6; }
+  .inventory-screen .inventory-loadout .inventory-slot:is(:hover:enabled,[aria-pressed=true]) {
+    border-color: #ffda83;
+    box-shadow: inset 0 0 12px #ffb02f4d,0 0 0 2px #16152e,0 0 10px #f8b237;
+  }
+  .inventory-screen .inventory-tabs { gap: 7px; padding: 7px 9px 0; background: #081732; }
+  .inventory-screen .inventory-tab {
+    border: 2px solid #557ea9;
+    border-bottom: 0;
+    background: linear-gradient(#17395e, #0a1830);
+    box-shadow: inset 0 1px #b3f2ff33;
+    color: #f2f8ff;
+    min-height: 46px;
+    padding: 5px 4px;
+  }
+  .inventory-screen .inventory-tab.is-active {
+    background: linear-gradient(#ffe289, #ffb435);
+    color: #231629;
+    border-color: #ffde7f;
+    box-shadow: inset 0 2px #ffffbc,inset 0 -2px #da7a28,0 -2px 12px #ffba5170;
+  }
+  .inventory-tab-art, .inventory-slot.has-item img, .inventory-item:not(.is-reward-locked) img,
+  .inventory-detail:not(.is-reward-locked) img, .inventory-preset img {
+    filter: saturate(1.45) contrast(1.1) brightness(1.16) drop-shadow(0 3px 0 #030f2699);
+  }
+  .inventory-main, .inventory-footer { background: linear-gradient(125deg,#173965fb,#0b2245fb 38%,#05152dfa); }
+  .inventory-screen :is(.inventory-item,.inventory-appearance-option,.inventory-preset,.inventory-slot,.inventory-tab,.inventory-segment,.inventory-category,.inventory-button) { border-radius: 6px; }
+  .inventory-screen :is(.inventory-main,.inventory-header,.inventory-footer,.inventory-preview-controls,.inventory-profile-summary,.equipment-ledger) { border-radius: 10px; }
+  .inventory-screen :is(.inventory-item,.inventory-appearance-option,.inventory-preset) {
+    background: radial-gradient(ellipse at 50% 18%,#30568a,#183554 80%);
+    color: #f3f9ff;
+    border-color: #52749b;
+    box-shadow: inset 0 1px #b2e7ff36,0 2px #03102a80;
+  }
+  .inventory-screen :is(.inventory-item,.inventory-appearance-option,.inventory-preset):hover:enabled {
+    background: radial-gradient(ellipse at 50% 0%,#396ea2,#183766 89%);
+    border-color: #80d8ff;
+  }
+  .inventory-screen :is(.inventory-item,.inventory-appearance-option,.inventory-preset):is(.is-selected,[aria-pressed=true]) {
+    background: radial-gradient(ellipse at 50% 8%,#625367,#1a3050 82%);
+    border-color: #ffd47b;
+    color: #fff6cc;
+    box-shadow: inset 0 1px #fff2b9, inset 0 0 10px #ffbf4c55,0 0 6px #ffcf6288;
+  }
+  .inventory-screen .inventory-item[data-shelf]::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    width: 10px;
+    height: 10px;
+    transform: rotate(45deg);
+    border: 1px solid #061633;
+    background: #51beff;
+    box-shadow: inset 2px 2px #bff3ff,1px 1px #040e23;
+    pointer-events: none;
+  }
+  .inventory-screen .inventory-item[data-shelf=gear]::before { background:#53eab3; }
+  .inventory-screen .inventory-item[data-shelf=companion]::before { background:#ec82ff; }
+  .inventory-screen .inventory-item.is-reward-locked::before { left: auto; transform: none; box-shadow: none; background: none; width: 6px; height: 6px; border: 2px solid #ffcf89; border-bottom: 0; top: 6px; }
+  .inventory-screen .inventory-item.is-reward-locked::after { z-index: 1; }
+  .inventory-screen .inventory-item.is-equipped::after { color: #063441; background: #5bf9b9; }
+  .inventory-screen .inventory-category { color: #d0dffa; background: #102847; }
+  .inventory-screen .inventory-category.is-active { background: #214976; color: #ffeac1; }
+  .inventory-screen .inventory-category:hover:enabled { background: #23568c; }
+}
+
+@media (min-width: 1024px) and (min-height: 560px) {
+  .inventory-screen {
+    --fitting-width: clamp(484px, calc(100vw - 772px), 46vw);
+    --workshop-width: max(105vw, calc(100dvh * 1672 / 941));
+    --workshop-height: calc(var(--workshop-width) * 941 / 1672);
+    --workshop-left: min(-4.5vw, calc(var(--fitting-width) - var(--workshop-width) * .423));
+    --workshop-top: calc((100dvh - var(--workshop-height)) * .76);
+    background-size: cover, cover, cover, var(--workshop-width) var(--workshop-height);
+    background-position: center, center, center, var(--workshop-left) var(--workshop-top);
+    padding: 8px max(2.4vw, (100vw - var(--fitting-width) - 1080px)) 28px var(--fitting-width);
+  }
+  @supports (width: round(down, 5px, 2px)) {
+    .inventory-screen { --fitting-width: round(down, clamp(484px, calc(100vw - 772px), 46vw), 2px); }
+  }
+  .inventory-screen .inventory-header {
+    margin: 0 0 14px calc(2vw - var(--fitting-width));
+    padding: 6px 12px;
+    gap: 16px;
+    background: linear-gradient(95deg,#0e2045fa,#112c5bf2 45%,#0b1c40f9);
+    border: 1px solid #668abe;
+    box-shadow: inset 0 1px #b0d7fb4d,inset 0 -2px #0a1125,0 4px 0 #07112691;
+  }
+  .inventory-header .inventory-heading h1 { color: #fff; font-size: 24px; }
+  .inventory-header .inventory-heading .inventory-eyebrow { display: block; font: 16px/1.1 var(--font-pixel-dense); }
+  .inventory-counters {
+    display: flex;
+    justify-content: space-evenly;
+    align-items: center;
+    flex: 1 0 auto;
+    color: #d6e6ff;
+    font: 16px/1.25 var(--font-pixel-dense);
+  }
+  .inventory-counters > div { display: flex; gap: 8px; align-items: center; padding-left: clamp(8px,1.5vw,26px); border-left: 1px solid #557aa7; }
+  .inventory-counters span { display: grid; grid-template-columns: auto auto; gap: 4px 12px; align-items: center; }
+  .inventory-counters b { color: white; font-weight: normal; }
+  .inventory-counters progress {
+    height: 9px;
+    width: 100%;
+    grid-column: 1 / -1;
+    appearance: none;
+    border: 1px solid #4c76ae;
+    background: #1e4077;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .inventory-counters progress::-webkit-progress-bar { background: #1e4077; }
+  .inventory-counters progress::-webkit-progress-value { background: #ffbd57; }
+  .inventory-counters > div:nth-child(2) progress::-webkit-progress-value { background: #51a8ff; }
+  .inventory-counters progress::-moz-progress-bar { background: #ffbd57; }
+  .inventory-counters > div:nth-child(2) progress::-moz-progress-bar { background: #51a8ff; }
+  .inventory-screen .inventory-entry-context {
+    background: #0c2348f5;
+    padding: 4px 12px;
+    border: 1px solid #486b97;
+    margin: 0 0 8px !important;
+    border-radius: 6px;
+    color: #cbddfb;
+    line-height: 1.2;
+  }
+  .inventory-screen .inventory-fitting__tools { top: max(79px, 11dvh); }
+  .inventory-screen .inventory-loadout { top: max(136px, 17dvh); }
+  .inventory-screen .inventory-loadout > .inventory-slots {
+    /* Reserve the character’s full arm span at 4×, including on 16:10 displays. */
+    --arm-clearance: calc(var(--fitting-width) * .5 - var(--rail-width) - 76px * var(--fitting-scale) - 8px);
+    padding-inline: max(10px, min(clamp(48px, calc((var(--fitting-width) - 390px) * .52), 18%), var(--arm-clearance))) 4%;
+    row-gap: 6px; }
+  .inventory-screen .inventory-loadout .inventory-slot { padding: 3px; }
+  .inventory-screen .inventory-slot__art { height: clamp(42px, calc(10dvh - 32px), 88px); overflow: hidden; place-content: center; }
+  .inventory-screen .inventory-slot__art img { position: static; }
+  .inventory-catalog-layout {
+    grid-template-columns: minmax(0,1fr);
+    padding: 5px 12px;
+    gap: 4px;
+  }
+  .inventory-catalog {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 4px;
+    align-items: center;
+  }
+  .inventory-catalog > :is(.inventory-empty,.equipment-inline-error,.inventory-item-scroll,.inventory-category-bar) { grid-column: 1 / -1; }
+  .inventory-screen .inventory-category-bar { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0; }
+  .inventory-screen .inventory-category { font-family: var(--font-pixel-dense); min-height: 44px; padding: 4px; }
+  .inventory-screen .inventory-filter-bar { display: grid; grid-template-columns: minmax(150px, 1fr) auto; gap: 12px; }
+  .inventory-screen .inventory-result-count { padding: 0 6px; }
+  .inventory-screen .inventory-item-grid { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; }
+  .inventory-detail {
+    grid-template-columns: 72px minmax(0,1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    background: #081d3cc9;
+    padding: 6px;
+    border: 1px solid #41658e;
+    border-radius: 6px;
+  }
+  .inventory-detail > :is(.inventory-eyebrow,.inventory-detail__note) { display: none; }
+  .inventory-detail .inventory-detail__art {
+    grid-area: 1 / 1 / span 2 / 2;
+    min-height: 68px;
+    border-radius: 6px;
+  }
+  .inventory-detail .inventory-detail__art img { width: 64px; height: 64px; }
+  .inventory-detail h2 { grid-column: 2; align-self: end; font-size: 18px; }
+  .inventory-detail > p { grid-column: 2; align-self: start; }
+  .inventory-detail > :is(.inventory-reward-condition,.inventory-tool-effect) { grid-column: 1 / -1; margin: 0; }
+  .inventory-detail .inventory-detail__actions { display: grid; grid-area: 1 / 3 / 3 / 4; grid-template-columns: repeat(2, auto); gap: 8px; }
+  .inventory-detail .inventory-detail__actions .inventory-button { padding: 6px 10px; }
+  .inventory-detail__actions .inventory-button:only-child { grid-column: 1 / -1; }
+  .inventory-screen .inventory-presets { padding: 8px 12px; }
+  .inventory-screen .inventory-footer { margin-top: 8px; padding: 8px 12px; gap: 4px; }
+  .inventory-screen .inventory-save-state { font: 16px/1.25 var(--font-pixel-dense); }
+  .inventory-screen .inventory-footer__actions button { font-family: var(--font-pixel-dense); }
+}
+@media (min-width:1260px) and (max-height:810px) {
+  .inventory-counters > div:nth-child(3) { display: none; }
+}
+@media (min-width: 1024px) and (min-height: 838px) {
+  .inventory-screen .inventory-item { grid-template-rows: 98px minmax(40px,auto); padding-block: 4px; }
+  .inventory-screen .inventory-item__art { height: 98px; overflow: hidden; place-content: center; }
+  .inventory-screen .inventory-item__art img { width: 128px; height: 128px; max-width: none; }
+  .inventory-screen .inventory-item-scroll { max-height: 320px; }
+  .inventory-screen .inventory-header { margin-bottom: clamp(12px,3dvh,36px); }
+  .inventory-screen .inventory-item__name { font-size: 18px; line-height: 20px; }
+}
+
+@media (min-width: 1024px) and (min-height: 560px) and (max-height: 837px) {
+  .inventory-screen .inventory-presets { padding-block: 4px; }
+  .inventory-screen .inventory-footer { padding-block: 5px; margin-top: 6px; }
+  .inventory-screen .inventory-header { margin-bottom: 6px; }
+  .inventory-screen .inventory-entry-context { margin-bottom: 4px !important; }
+  .inventory-screen .inventory-item { grid-template-rows: 52px minmax(36px,auto); padding-block: 2px; }
+  .inventory-screen .inventory-item__art { height: 52px; place-content: center; }
+  .inventory-screen .inventory-item-scroll { max-height: 212px; }
+  .inventory-screen .inventory-detail { padding-block: 2px; }
+}
+@media (min-width:1024px) and (min-height:560px) and (max-height:731px) {
+  .inventory-screen .inventory-shell { display: flex; flex-direction: column; }
+  .inventory-screen .inventory-entry-context { order: 1; }
+  .inventory-screen .inventory-footer { margin-top: 4px; }
+  .inventory-screen .inventory-item { grid-template-rows: 46px minmax(34px,auto); }
+  .inventory-screen .inventory-item__name { line-height: 17px; }
+  .inventory-screen .inventory-item-scroll { max-height: 196px; }
+  .inventory-screen .inventory-detail .inventory-detail__art { min-height: 52px; }
+  .inventory-screen .inventory-detail .inventory-detail__art img { width: 48px; height: 48px; }
+  .inventory-screen .inventory-loadout { top:129px; }
+}
+
+/* The station dog opens the real companion catalogue. Only use this target
+   at room scales where the complete dog is clear of the avatar and rails. */
+.inventory-screen .inventory-dog { display: none; }
+@media (min-width: 1320px) and (min-height: 740px) and (min-aspect-ratio: 8/5) and (max-aspect-ratio: 2/1) {
+  .inventory-screen .inventory-dog {
+    display: grid;
+    place-items: start center;
+    position: fixed;
+    top: calc(var(--workshop-top) + var(--workshop-height) * .644);
+    left: calc(var(--workshop-left) + var(--workshop-width) * .339);
+    width: calc(var(--workshop-width) * .067);
+    height: calc(var(--workshop-height) * .15);
+    padding: 0;
+    background: none;
+    border: 0;
+    filter: drop-shadow(0 2px 0 #21112099);
+  }
+  .inventory-dog span {
+    visibility: hidden;
+    color: white;
+    background: #091e40;
+    padding: 4px 8px;
+    border: 1px solid #ffd77d;
+    border-radius: 4px;
+    font: 16px/1.25 var(--font-pixel-dense);
+    transform: translateY(-84%);
+    pointer-events: none;
+  }
+  .inventory-dog:is(:focus-visible,:hover):enabled span { visibility: visible; }
+  .inventory-dog:active:enabled span { color: #ffdc81; transform: translateY(-76%); }
+}
+
+/* Keep a full, selectable row of tools above the fold on classroom laptops. */
+@media (min-width:1024px) and (min-height:560px) and (max-width:1259px) {
+  .inventory-screen { --fitting-width: clamp(414px, calc(100vw - 646px), 42vw); }
+  .inventory-counters > div:nth-child(3) { display: none; }
+  @supports (width: round(down, 5px, 2px)) {
+    .inventory-screen { --fitting-width: round(down, clamp(414px, calc(100vw - 646px), 42vw), 2px); }
+  }
+  .inventory-screen .inventory-shell { display: flex; flex-direction: column; }
+  .inventory-screen .inventory-entry-context { order: 1; }
+  .inventory-screen .inventory-footer__actions button { padding: 2px; }
+  .inventory-counters > div { padding-left: 6px; gap: 4px; }
+  .inventory-counters img { width: 32px; height: 32px; }
+  .inventory-screen .inventory-header { gap: 8px; padding-inline: 8px; }
+  .inventory-header .inventory-heading h1 { font-size: 20px; }
+  .inventory-screen .inventory-loadout > .inventory-slots { --rail-width: 72px; padding-inline: 10px; }
+  .inventory-screen .inventory-loadout .inventory-slot { font-size: 14px !important; }
+  .inventory-screen .inventory-item-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .inventory-screen .inventory-detail .inventory-detail__actions { grid-template-columns: 1fr; }
+  .inventory-screen .inventory-presets > div { gap: 4px; }
+  .inventory-screen .inventory-preset { gap: 2px; padding-inline: 2px; }
+  .inventory-screen .inventory-tab { gap: 4px; }
+  .inventory-screen .inventory-category { gap: 4px; }
+  .inventory-screen .inventory-filter-bar { gap: 4px; }
+  .inventory-screen .inventory-slot__art img { width: 64px; height: 64px; }
+}
+@media (min-width:1024px) and (min-height:560px) and (max-height:659px) {
+  .inventory-screen .inventory-slot__art, .inventory-screen .inventory-slot__art img { width: 32px; height: 32px; }
+  .inventory-screen .inventory-loadout .inventory-slot { padding: 1px; }
+  .inventory-screen .inventory-loadout > .inventory-slots { row-gap: 4px; }
+  .inventory-screen .inventory-item-scroll { max-height: 100px; }
+  .inventory-screen .inventory-save-state:has(> strong:only-child) { display: none; }
+  .inventory-screen .inventory-fitting__tools { top: 76px; }
+}
+
+@media (min-width:1024px) and (min-height:560px) and (max-width:1139px) {
+  .inventory-counters > div:nth-child(2) { display: none; }
+  .inventory-screen .inventory-footer__actions:has(.inventory-continue) { grid-template-columns: 1fr 1.1fr 1.1fr; }
+  .inventory-header .inventory-heading .inventory-eyebrow { display: none; }
+}
+
+/* The same five looks are within reach while browsing clothing or hair. */
+.inventory-characters {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(44px,1fr));
+  gap: 5px;
+}
+.inventory-character {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-width: 44px;
+  min-height: 48px;
+  border: 2px solid #7096bd;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 80%, #42689a, #101f45);
+  box-shadow: inset 0 2px #c5f1ff40, 0 0 0 2px #09172d, 0 4px #090d20a6;
+}
+.inventory-character:hover:enabled { border-color: #b8f5ff; background: #34649b; }
+.inventory-character[aria-pressed=true] {
+  border-color: #ffdb78;
+  background: radial-gradient(ellipse at 50% 80%, #ffbf51, #724057);
+  box-shadow: inset 0 2px #fff0ac, 0 0 0 2px #472536, 0 0 12px #ffbd43cc;
+}
+.inventory-character:active:enabled { transform: translateY(2px); }
+.inventory-character:disabled { opacity: .65; }
+.inventory-fitting__state strong { color: #ffdb78; font-weight: normal; }
+.inventory-fitting__tools .inventory-compare svg { display: none; }
+@media (min-width:1024px) and (min-height:560px) {
+  .inventory-screen .inventory-fitting__tools { top: max(76px, 9dvh); gap: 12px; }
+  .inventory-screen .inventory-fitting__tools .inventory-button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    background-color: #0b1c38;
+  }
+  .inventory-fitting__tools .inventory-compare svg { display: block; }
+  .inventory-fitting__tools .inventory-button span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@media (min-width:1260px) and (min-height:780px) {
+  .inventory-character .inventory-hairstyle-thumbnail { width: 56px; height: 56px; }
+  .inventory-characters { gap: 8px; }
+}
+@media (max-width:1023px), (max-height:559px) {
+  .inventory-screen, .inventory-fitting__stage {
+    background-image: linear-gradient(#07122415, #07122425), var(--r14-inventory, url('/assets/ui/equipment/wardrobe-room.png'));
+  }
+  .inventory-fitting__stage { background-position: center, 14% 76%; background-size: cover, auto 106%; }
+  .inventory-characters { order: 1; width: 100%; }
+  .inventory-compare { font-family: var(--font-pixel-dense); }
+  .inventory-screen .inventory-fitting__tools { justify-content: center; }
+  .inventory-screen .inventory-fitting__label { display: none; }
+  .inventory-screen .inventory-fitting__tools .inventory-button { width: 100%; }
+  .inventory-screen .inventory-character .inventory-hairstyle-thumbnail { width: min(100%,44px); height: auto; }
+}
+@media (max-width:1023px), (max-height:559px) {
+  .inventory-screen .inventory-header {
+    border-color: #557ba7;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    background: #091937f5;
+  }
+  .inventory-screen .inventory-entry-context {
+    background: #091937ed;
+    padding: 5px 8px;
+    margin-bottom: 10px !important;
+    color: #dfedff;
+    font: 14px/1.35 var(--font-pixel-dense);
+  }
+  .inventory-screen .inventory-observer { background: #0d2042f5; border-color: #557ba7; border-radius: 8px; }
+  .inventory-screen .inventory-heading h1 { font-size: 20px; }
+  .inventory-screen .inventory-header-actions button,
+  .inventory-screen .inventory-directions .inventory-segment { font: 14px/1.35 var(--font-pixel-dense) !important; padding-inline: 2px; }
+  .inventory-screen .inventory-directions { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .inventory-screen .inventory-fitting__stage {
+    /* Keep the dog to the right of the player as the view narrows. */
+    background-size: cover, auto 440px;
+    background-position: center, min(0px,calc(50% + 205px)) 85%;
+    image-rendering: pixelated;
+  }
+  .inventory-screen .avatar-preview { filter: drop-shadow(1px 1px 0 #081a37) drop-shadow(0 4px 3px #19102acc); }
+  .inventory-preview-hint { display: none; }
+  .inventory-screen .inventory-tab.is-active, .inventory-screen .inventory-segment[aria-pressed=true] {
+    color: #241d21;
+    background: linear-gradient(#ffe390,#ffb449);
+    box-shadow: inset 0 2px #fff5ad, inset 0 -3px #bd642a;
+  }
+}
+@media (min-width:761px) and (max-height:559px) {
+  .inventory-shell { display: flex; flex-direction: column; }
+  .inventory-screen .inventory-entry-context { order: 1; }
+  .inventory-screen .inventory-observer { position: sticky; top: 4px; padding: 6px; }
+  .inventory-screen .inventory-fitting, .inventory-screen .inventory-fitting__tools { margin-bottom: 6px; }
+  .inventory-screen .inventory-fitting__stage {
+    --fitting-rug-y: 147px;
+    min-height: 175px;
+    background-size: cover, auto 238px;
+    background-position: center, calc(50% + 127px) 70%;
+  }
+  .inventory-screen .inventory-fitting__stage .avatar-preview { transform: scale(.5); }
+  .inventory-screen .inventory-fitting__state { font: 14px/1.25 var(--font-pixel-dense); padding: 2px; }
+  .inventory-screen .inventory-fitting__tools { gap: 4px; }
+  .inventory-screen .inventory-fitting__tools .inventory-compare { min-height: 44px; padding-block: 2px; }
+}
+@media (max-width:760px) and (min-height:540px) {
+  .inventory-screen .inventory-main { overflow: visible; }
+  .inventory-mirror {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: 70px minmax(0,.9fr) minmax(0,1.1fr);
+    align-items: center;
+    gap: 6px;
+    padding: 2px 6px;
+    background: radial-gradient(ellipse 100px 76px at 44px 70%, #465b85, #0b1c38);
+    box-shadow: 0 3px #050f22;
+  }
+  .inventory-mirror canvas { width: 70px; height: 90px; }
+  .inventory-screen .inventory-mirror button { padding-inline: 3px; font: 14px/1.35 var(--font-pixel-dense); }
+  .inventory-main > :not(.inventory-mirror) :is(button,input) { scroll-margin-top: 104px; }
+}
+@media (max-width:1023px), (max-height:559px) {
+  .inventory-screen .inventory-appearance-option {
+    position: relative;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    font: 14px/1.35 var(--font-pixel-dense);
+  }
+  .inventory-appearance-option > span[aria-hidden] { position: absolute; top: 0; right: 2px; }
+  .inventory-screen .inventory-appearance-option.is-selected { background: #253955; }
+}

@@ -45,11 +45,110 @@ const weather = load('scenes/hub/r01Environment.ts');
 const manifestFile = root + 'assets/hub/r09-manifest.json';
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 const nightKeys = new Map(manifest.assets.filter(asset => asset.role === 'night-light').map(asset => [asset.dayKey, asset.key]));
+const lighting = load('scenes/hub/r09Light.ts', { phaser, './r09SceneModel': sceneModel, './r09Horizon': load('scenes/hub/r09Horizon.ts') });
+// Exercise the same procedural atlas used by a real browser, with a recording
+// context so the test does not need a native canvas implementation.
+const interiors = load('scenes/hub/r12Interiors.ts', { phaser });
+{
+  let canvas, refreshes = 0, removed = false, painted = 0, commands = 0;
+  const regions = [], pictures = [];
+  const ctx = {
+    beginPath() {}, clip() {}, save() {}, restore() {}, translate() {}, clearRect() {},
+    rect(u, v, w, h) { assert.ok(u >= 0 && v >= 0 && u + w <= canvas.width && v + h <= canvas.height); },
+    fillRect(...p) { assert.ok(p.every(Number.isInteger)); assert.match(this.fillStyle, /^#[\da-f]{6,8}$/i); painted++; },
+  };
+  const texture = {
+    add(id, index, u, v, w, h) {
+      for (const r of regions) assert.ok(u+w <= r.u || r.u+r.w <= u || v+h <= r.v || r.v+r.h <= v, id + ': atlas frames overlap');
+      regions.push({ id, u, v, w, h });
+    },
+    getContext: () => ctx, setFilter(value) { assert.equal(value, phaser.Textures.FilterMode.NEAREST); },
+    refresh() { refreshes++; },
+  };
+  const layer = new interiors.StationInteriors({
+    game: { canvas: { ownerDocument: { createElement: () => (canvas = { getContext: () => ctx }) } } },
+    textures: { addCanvas: () => texture, remove() { removed = true; } },
+    add: {
+      graphics: () => ({ setDepth() { return this; }, clear() { commands++; return this; },
+        fillStyle() { return this; }, fillRect(...p) { assert.ok(p.every(n => Number.isInteger(n * 2))); return this; }, destroy() {} }),
+      image(x, y, key, id) {
+        const image = { id, x, y, setDepth() { return this; }, setScale(f) { assert.equal(f, .5); return this; },
+          setOrigin() { return this; }, setVisible(v) { this.visible = v; return this; },
+          setPosition(a, b) { this.x = a; this.y = b; }, setAlpha() {}, destroy() { this.destroyed = true; } };
+        pictures.push(image);
+        return image;
+      },
+    },
+  });
+  assert.equal(pictures.length, 6);
+  assert.ok(canvas.width * canvas.height * 4 <= 608 * 1024);
+  const day = sceneModel.r09PhaseStyle('day', false);
+  layer.light(day, false, false);
+  layer.light(day, false, false);
+  assert.ok(painted > 1000);
+  const probe = pictures.find(p => p.id === 'sonde');
+  layer.update(0, false);
+  const from = [probe.x, probe.y];
+  layer.update(1600, false);
+  assert.notDeepEqual([probe.x, probe.y], from);
+  layer.update(1600, true);
+  layer.update(2000, true);
+  assert.equal(commands, 3);
+  assert.deepEqual([probe.x, probe.y], from);
+  assert.equal(refreshes, 1, 'Lighting is cached while motion advances');
+  layer.light(sceneModel.r09PhaseStyle('day', true), true, false);
+  assert.equal(probe.visible, false);
+  layer.light(sceneModel.r09PhaseStyle('night', false), false, true);
+  assert.equal(probe.visible, false);
+  assert.equal(refreshes, 3);
+  layer.destroy();
+  assert.ok(removed && pictures.every(p => p.destroyed));
+}
+
 const { HubR09Layer } = load('scenes/hub/HubR09Layer.ts', {
   phaser, '../../assets/hub/r09-manifest.json': manifest, '../../bridge/WorldBridge': { worldBridge: bridge },
   '../../runtime/uiPreferences': preferences, './HubVegetationWindLayer': windLayer,
+  './r09Light': lighting, './r12Interiors': interiors,
   './r01Environment': weather, './r09ActorLayout': actorLayout, './r09SceneModel': sceneModel,
 });
+
+// The stage painter consumes native rows, independent of Phaser and screen size.
+function paint(plane, x, y, phase, wet = false, rgb = [51, 72, 114]) {
+  const rgba = new Uint8ClampedArray([...rgb, 255, 15, 16, 17, 0, ...rgb, 143]);
+  lighting.lightStationPlane(rgba, 3, 1, plane, [x, y], 2, phase, wet);
+  assert.deepEqual([...rgba.slice(3, 8)], [255, 15, 16, 17, 0], 'No light outside the silhouette');
+  assert.equal(rgba[11], 143, 'Keep partial coverage as authored');
+  return [...rgba.slice(0, 3)];
+}
+for (const plane of ['sky', 'architecture-ground', 'foreground-occluder', 'water']) {
+  for (const phase of ['day', 'dawn', 'twilight', 'golden_hour', 'night', 'white_nights']) {
+    const sample = paint(plane, 314, 78, phase);
+    paint(plane, 314, 78, phase, true);
+    assert.deepEqual(sample, paint(plane, 314, 78, phase), 'No random drift when returning to a phase');
+  }
+}
+assert.ok(paint('architecture-ground', 115, 220, 'night')[0] > paint('architecture-ground', 149, 220, 'night')[0] + 30);
+assert.deepEqual(paint('sky', 351, 62, 'day', false, [21, 72, 142]), [21, 72, 142], 'Aerial keeps its silhouette');
+assert.ok(paint('sky', 312, 62, 'golden_hour', false, [192, 232, 255])[1] > paint('sky', 312, 62, 'golden_hour', true, [192, 232, 255])[1]);
+
+// The ridge traverses both native plates. Compare displayed channels after
+// the two Phaser tints, allowing one rounding step at their shared edge.
+for (const phase of ['day', 'dawn', 'twilight', 'golden_hour', 'night', 'white_nights']) {
+  for (const wet of [false, true]) {
+    const sky = wet ? sceneModel.R09_RAIN_TINTS.sky : 0xffffff;
+    const ground = phase === 'night' ? (wet ? sceneModel.R09_RAIN_TINTS.scenery : 0xffffff)
+      : sceneModel.r09PhaseStyle(phase, wet).scenery;
+    for (const [x, y] of [[393, 57], [403, 61], [424, 57], [430, 47], [449, 61]]) {
+      const display = (plane, tint) => paint(plane, x, y, phase, wet, [128, 178, 212])
+        .map((value, c) => Math.round(value * ((tint >> (16 - c * 8)) & 255) / 255));
+      const top = display('sky', sky), base = display('architecture-ground', ground);
+      assert.ok(top.every((value, c) => Math.abs(value - base[c]) <= 1),
+        `Mismatched ridge at ${x},${y} in ${phase}, wet=${wet}`);
+    }
+  }
+}
+const faces = Array.from({ length: 40 }, (_, n) => paint('architecture-ground', 408 + n, 56, 'day').join(','));
+assert.ok(new Set(faces).size >= 8, 'Rock faces retain sun, shadow and atmospheric depth');
 
 function makeScene() {
   const objects = [], masks = [], filters = [], registry = new Map([['world.pixelRatio', 1], ['ui.world_visible', true]]);
@@ -188,15 +287,12 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.equal(scene.cameras.main.round, false);
   assert.equal(scene.game.renderer.config.backgroundColor.rgb, 0x101e25);
   assert.equal(scene.cameras.main.background, undefined, 'WebGL does not paint a second full-frame background');
-  assert.equal(scene.masks.length, 3, 'Cloud, stars and water have distinct reviewed masks');
-  const clouds = manifest.assets.filter(asset => asset.role === 'clouds').map(asset => ({ asset, image: scene.objects.find(value => value.key === asset.key) }));
+  assert.equal(scene.masks.length, 0, 'WebGL must not depend on unsupported GeometryMask');
+  const clouds = manifest.assets.filter(asset => asset.role === 'clouds').map(asset => ({ asset, slices: scene.objects.filter(value => value.key === asset.key) }));
   assert.equal(clouds.length, 1, 'Only the reviewed small cloud island is movable');
-  for (const { asset, image } of clouds) {
-    assert.equal(image.y, asset.originalSceneXY[1]); assert.ok(!image.scale || image.scale.every(value => value === 1));
-    assert.deepEqual(image.mask.source.rectangles, manifest.domains.cloudClip.rowSpans.map(([y, left, right]) => [left, y, right - left, 1]),
-      'Cloud motion uses the exact end-exclusive traced corridor, not the coarse sky outline');
-    assert.notEqual(image.mask, scene.objects.find(value => value.depth === .25).mask, 'Clouds do not borrow the stars/sky mask');
-    assert.notEqual(image.mask, scene.objects.find(value => value.depth === 1.5).mask, 'Clouds do not borrow the water mask');
+  for (const { asset, slices } of clouds) {
+    assert.equal(slices.filter(image => image.visible).length, 1, 'The unobstructed wisp uses a single visible crop');
+    assert.ok(slices.every(image => image.y === asset.originalSceneXY[1] && (!image.scale || image.scale.every(value => value === 1))));
   }
 
   const initialCamera = first.camera;
@@ -225,7 +321,7 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.deepEqual(fixed.map(value => [value.key, value.x, value.y]), coordinates, 'Environmental motion never translates the buildings or ground');
   const movingClouds = manifest.assets.filter(asset => asset.role === 'clouds' && asset.motionReady === true).length;
   if (movingClouds) assert.ok(snapshot().motion.cloudOffsets.some(value => value !== 0), 'Accepted movable cloud islands travel');
-  for (const { asset, image } of clouds) assert.equal(image.y, asset.originalSceneXY[1], 'Cloud motion stays in its authored native rows');
+  for (const { asset, slices } of clouds) assert.ok(slices.every(image => image.y === asset.originalSceneXY[1]), 'Cloud motion stays in its authored native rows');
   assert.ok(snapshot().motion.waterFrame > 0);
 
   layer.setWeather({ mode: 'rain', animate: true }); assert.equal(layer.getEnvironment().rainDrops, 72);
@@ -236,7 +332,11 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.equal(layer.getEnvironment().rainDrops, 0);
   bridge.emit('ui:world_visible', true);
   const beforeResume = snapshot().motion.clockMs;
-  for (let tick = 0; tick < 10; tick++) layer.update(5_000);
+  const framesBeforeResume = snapshot().motion.foliage.paintedFrames;
+  layer.update(5_000);
+  assert.equal(snapshot().motion.foliage.paintedFrames, framesBeforeResume + 1, 'First wind paint is observable after returning');
+  assert.equal(snapshot().motion.clockMs - beforeResume, 100);
+  for (let tick = 1; tick < 10; tick++) layer.update(5_000);
   assert.equal(snapshot().motion.clockMs - beforeResume, 1000, 'Resume clamps each oversized delta to 100ms');
 
   scene.events.emit('ui:preferences', { reducedMotion: true });
@@ -258,7 +358,7 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.deepEqual(geometry(), beforeNightGeometry, 'The relight keeps positions, scale, occlusion and source crops');
   const scenery = scene.objects.find(value => value.key === nightKeys.get(architecture.key));
   assert.equal(scenery.tint, sceneModel.R09_RAIN_TINTS.scenery, 'Rain only modulates the approved night plate');
-  assert.equal(clouds[0].image.visible, false, 'The original wisp is already inside the approved night sky');
+  assert.ok(clouds[0].slices.every(image => !image.visible), 'The original wisp is already inside the approved night sky');
   assert.equal(scene.objects.find(value => value.depth === .25).rectangles.length, 0, 'The approved night sky has no extra procedural stars');
   for (let frame = 0; frame < 100; frame++) layer.update(100);
   assert.ok(snapshot().motion.cloudOffsets.every(value => value === 0), 'The previous moving cloud stays detached from the night render at late times');
@@ -266,7 +366,7 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.ok(lit.every(image => image.tint === 0xffffff), 'Clear night plates are never tinted twice');
   layer.applyDayPhase('day');
   assert.deepEqual(lit.map(value => value.key), dayKeys, 'Day returns to the original textures');
-  assert.equal(clouds[0].image.visible, true);
+  assert.equal(clouds[0].slices.filter(image => image.visible).length, 1);
   assert.ok(snapshot().motion.cloudOffsets.some(value => value !== 0), 'The daytime cloud resumes its route');
   assert.equal(scene.objects.length, created, 'Lighting never adds render objects');
 
@@ -277,6 +377,44 @@ for (let cycle = 0; cycle < 3; cycle++) {
   assert.equal(scene.events.count(), 0); assert.equal(scene.scale.count(), 0); assert.equal(bridgeEvents.count(), 0);
   rows.push({ cycle: cycle + 1, objects: created, masks: scene.masks.length, remainingListeners: bridgeEvents.count(), movingClouds, stepReceiver });
 }
+
+// Follow the wisp all the way through the mast, conifers and wrap. Every
+// expected texel must appear in exactly one crop, even at the split rows.
+const clipScene = makeScene(), clipLayer = new HubR09Layer(clipScene);
+const wisp = manifest.assets.find(asset => asset.role === 'clouds');
+const slices = clipScene.objects.filter(image => image.key === wisp.key);
+const glints = clipScene.objects.find(object => object.depth === 1.5);
+const offsets = new Set();
+let glintCount = 0;
+for (let second = 0; second < 1000; second++) {
+  for (let frame = 0; frame < 10; frame++) clipLayer.update(100);
+  const [offset] = clipScene.registry.get('world.station').motion.cloudOffsets;
+  const start = wisp.originalSceneXY[0] + offset;
+  offsets.add(offset);
+  const expected = new Set();
+  for (const [y, left, right] of manifest.domains.cloudClip.rowSpans) {
+    for (let x = Math.max(start, left); x < Math.min(start + wisp.width, right); x++) expected.add(y * 512 + x);
+  }
+  for (const slice of slices.filter(image => image.visible)) {
+    const [x0, y0, width, height] = slice.crop;
+    assert.equal(slice.x, start);
+    assert.ok(x0 >= 0 && y0 >= 0 && x0 + width <= wisp.width && y0 + height <= wisp.height);
+    for (let y = y0; y < y0 + height; y++) for (let x = x0; x < x0 + width; x++) {
+      assert.ok(expected.delete((y + slice.y) * 512 + x + slice.x), 'No duplicated or forbidden cloud texels');
+    }
+  }
+  assert.equal(expected.size, 0, 'No gaps in the approved drift corridor');
+  for (const [x, y, width, height] of glints.rectangles) {
+    assert.equal(height, 1);
+    assert.ok(manifest.domains.water.rowSpans.some(([row, left, right]) => row === y && left <= x && x + width <= right),
+      'Even a partial glint stays inside the reviewed water row');
+    glintCount++;
+  }
+}
+assert.equal(offsets.size, 512 + wisp.width);
+assert.ok(glintCount > 0);
+clipLayer.destroy();
+assert.ok(clipScene.objects.every(object => object.destroyed === 1));
 
 // The shipping Scene supplies native frame timestamps. Deliberately inflated
 // Phaser deltas must not make scenery or the returned actor interval run fast.

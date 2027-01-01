@@ -500,7 +500,11 @@ async function checkMapTabVisibility(page, positions, evidence) {
       }
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       const target = node.querySelector('.station-slot-target');
+      const picker = node.closest('.station-board-workspace')?.querySelector('.station-board-selected');
+      const map = node.closest('.station-board-map');
+      const pickerTop = picker?.getBoundingClientRect().top, mapBottom = map?.getBoundingClientRect().bottom;
       return {
+        boardVisible: !picker || !map || (pickerTop >= -1 && mapBottom <= innerHeight + 1),
         label: node.getAttribute('aria-label'), active: document.activeElement === node, focusVisible: node.matches(':focus-visible'),
         activeTag: document.activeElement?.tagName, activeClass: document.activeElement?.getAttribute('class'),
         activeLabel: document.activeElement?.getAttribute('aria-label'), bounds: box(rect),
@@ -508,7 +512,7 @@ async function checkMapTabVisibility(page, positions, evidence) {
         centerQuery: { belongsToPosition: node.contains(hit), tag: hit?.tagName, className: hit?.getAttribute('class') },
       };
     });
-    const visible = focus.active && focus.frames.every(frame => frame.containsFocusedShape) && focus.centerQuery.belongsToPosition;
+    const visible = focus.active && focus.boardVisible && focus.frames.every(frame => frame.containsFocusedShape) && focus.centerQuery.belongsToPosition;
     if (evidence) evidence.report.cases.push({ name: `all-${evidence.phase}-map-tab-${page.viewportSize().width}-${index + 1}`, viewport: page.viewportSize(), ...focus, visible });
     if (!visible && evidence?.capture) await evidence.capture(page, `all-${evidence.phase}-map-tab-failure-${page.viewportSize().width}-${index + 1}`);
     assert.ok(visible, `Map position ${index + 1}: keyboard focus remains visible inside every scrolling frame: ${JSON.stringify(focus)}`);
@@ -560,7 +564,9 @@ async function fillTask(page, task, evidence) {
     const labels = await positions.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
     assert.equal(new Set(labels).size, labels.length, 'Each position has a distinct geometrical name');
     for (let index = 0; index < task.payload.observations.length; index++) {
-      await observations.nth(index).click();
+      if (!board || !index) await observations.nth(index).click();
+      else assert.equal(await observations.nth(index).getAttribute('aria-pressed'), 'true',
+        'The board selects the next unplaced observation without leaving the map');
       const position = positions.nth(index % task.payload.slots.length);
       if (index === 0) await pressWithoutPageScroll(page, position); else await clickSvgPosition(page, position, evidence);
       assert.ok((await position.getAttribute('aria-label')).endsWith(`: ${task.payload.observations[index].label}`), 'The intended position receives the selected observation');
@@ -676,6 +682,42 @@ async function checkInventory({page, base, viewport, report, capture, token}) {
   const tabs = page.getByRole('tablist', { name: 'Раздел персонажа' });
   await tabs.getByRole('tab', { name: /^Инвентарь/ }).focus();
   await page.keyboard.press('End'); assert.equal(await page.getByRole('tab', { name: 'Внешность', exact: true }).getAttribute('aria-selected'), 'true');
+  if (viewport.width >= 1024) {
+    const button = name => page.getByRole('button', { name, exact: true });
+    const body = page.locator('canvas[data-avatar-renderer="editor-static"]');
+    const preview = () => body.getAttribute('data-avatar-key');
+    const original = await preview();
+    for (const [label, direction] of [['Слева', 'left'], ['Сзади', 'up'], ['Справа', 'right'], ['Спереди', 'down']]) {
+      await button(label).click();
+      assert.equal(await body.getAttribute('data-avatar-direction'), direction);
+      const scale = await body.evaluate(node => node.getBoundingClientRect().width / node.width);
+      assert.ok(Number.isInteger(scale) && scale >= 2, 'Desktop preview uses integer texel scaling');
+    }
+    await button('Спереди').press('ArrowLeft');
+    assert.equal(await body.getAttribute('data-avatar-direction'), 'left');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await preview(), original);
+    for (const label of ['В центре', 'После смены', 'В архиве', 'На площадке']) {
+      await button(label).click();
+      assert.equal(await button(label).getAttribute('aria-pressed'), 'true');
+    }
+    const fitted = await preview();
+    await button('Скрыть головной убор').click();
+    const uncovered = await preview();
+    assert.notEqual(uncovered, fitted);
+    await button('Вернуть головной убор').click();
+    assert.equal(await preview(), fitted);
+    await button('Случайная внешность').click();
+    const suggested = await preview();
+    assert.notEqual(suggested, uncovered);
+    await button('Сравнить с профилем').press('Enter');
+    assert.equal(await preview(), original);
+    await button('Вернуть примерку').press('Enter');
+    assert.equal(await preview(), suggested);
+    await button('Отменить изменения').click();
+    assert.equal(await preview(), original);
+    report.cases.push({ name: `all-fitting-${viewport.width}`, angles: 4, outfits: 4, previewComparison: true, headwearToggle: true });
+  }
   const appearance = page.locator('.inventory-appearance-option');
   for (let i = 0; i < await appearance.count(); i++) { await appearance.nth(i).click(); assert.equal(await appearance.nth(i).getAttribute('aria-pressed'), 'true'); }
   await capture(page, `all-inventory-appearance-${viewport.width}`);
@@ -685,7 +727,47 @@ async function checkInventory({page, base, viewport, report, capture, token}) {
   await categories.first().click();
   await exerciseScrollbar(page, page.locator('.inventory-item-scroll'), report, `all-inventory-catalog-scroll-${viewport.width}`);
   const items = page.locator('.inventory-item');
-  if (viewport.width === 1366) for (let i = 0; i < await items.count(); i++) { await items.nth(i).click(); assert.equal(await items.nth(i).getAttribute('aria-pressed'), 'true'); }
+  if (viewport.width === 1366) {
+    const slots = page.locator('.inventory-slot');
+    const prefixes = ['headwear.', 'top.', 'bottom.', 'footwear.', 'backpack.', 'held.', 'badge.', 'companion.'];
+    assert.equal(await slots.count(), prefixes.length);
+    for (let i = 0; i < await slots.count(); i++) {
+      await slots.nth(i).click();
+      assert.ok(await page.locator('.inventory-item[aria-pressed="true"]').count());
+      const ids = await items.evaluateAll(nodes => nodes.map(node => node.dataset.inventoryId));
+      assert.ok(ids.length && ids.every(id => id.startsWith(prefixes[i])), 'Each slot shows only items it can use');
+    }
+    await page.getByRole('button', { name: 'Вся категория', exact: true }).click();
+    await categories.first().click();
+    await items.first().focus();
+    for (const [key, index] of [['ArrowRight', 1], ['End', await items.count() - 1], ['Home', 0]]) {
+      await page.keyboard.press(key);
+      assert.ok(await items.nth(index).evaluate(node => node === document.activeElement && node.getAttribute('aria-pressed') === 'true'));
+    }
+    const wear = page.locator('.inventory-detail__actions .inventory-button--primary');
+    const remove = page.locator('.inventory-detail__actions button').filter({ hasText: /^(Снять|Убрать из рук|Оставить на станции)$/ });
+    let locked = 0, worn = 0, removed = 0;
+    for (let i = 0; i < await items.count(); i++) {
+      const item = items.nth(i);
+      await item.click();
+      assert.equal(await item.getAttribute('aria-pressed'), 'true');
+      if (await item.getAttribute('data-reward-locked') === 'true') {
+        assert.ok(await wear.isDisabled());
+        locked++;
+        continue;
+      }
+      if (await wear.isEnabled()) await wear.click();
+      assert.match(await item.getAttribute('class'), /is-equipped/);
+      worn++;
+      if (await remove.count()) {
+        await remove.click();
+        assert.doesNotMatch(await item.getAttribute('class'), /is-equipped/);
+        removed++;
+      }
+    }
+    assert.ok(worn && removed);
+    report.cases.push({ name: 'all-inventory-equipment', slots: await slots.count(), worn, locked, removed });
+  }
   await page.getByLabel('Найти предмет', { exact: true }).fill('неттакогопредмета');
   await page.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click();
   await page.getByRole('checkbox', { name: 'На персонаже', exact: true }).check();
@@ -774,6 +856,22 @@ async function checkInventory({page, base, viewport, report, capture, token}) {
   await back.click(); await page.locator('.hub-screen').waitFor();
   report.cases.push({ name: `all-inventory-controls-${viewport.width}`, everyCategory: true, everyAppearanceOption: true, everyItemDescription: viewport.width === 1366, emptyReset: true, equippedFilter: true, tabArrows: true, unsavedExit: true, discardExit: true, discardedServerPortraitUnchanged: true });
 }
+// Verify the actual form and server task after navigation, not just storage.
+async function resumeShiftDraft(page, task, shiftId, viaStation = false) {
+  if (viaStation) {
+    await page.getByRole('button', { name: 'Сдать смену', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'На станцию', exact: true }).click();
+    await page.locator('.hub-screen').waitFor();
+  }
+  const starting = page.waitForResponse(response => pathOf(response) === '/api/shifts' && response.request().method() === 'POST');
+  if (viaStation) await page.getByRole('button', { name: /Продолжить смену/ }).click();
+  else await page.reload();
+  const resumed = await (await starting).json();
+  assert.equal(resumed.shiftId, shiftId);
+  assert.equal(resumed.task.instanceId, task.instanceId);
+  await page.locator('.shift-resumed').filter({ hasText: 'Восстановлен черновик' }).waitFor();
+}
+
 async function checkShift({page, base, viewport, report, capture}) {
   if (viewport.width === 1366) {
     let stalled;
@@ -806,6 +904,11 @@ async function checkShift({page, base, viewport, report, capture}) {
   await mentor.click();
   const panel = page.locator('.shift-mentor-panel');
   const tabs = panel.getByRole('tab');
+  await panel.locator('header button:focus').waitFor();
+  assert.ok(await tabs.first().evaluate(tab => {
+    const bounds = tab.getBoundingClientRect();
+    return bounds.top >= 0 && bounds.bottom <= window.innerHeight;
+  }), 'The notebook opens with a visible topic, including near the end of the screen');
   for (let i = 0; i < await tabs.count(); i++) { await tabs.nth(i).click(); assert.equal(await tabs.nth(i).getAttribute('aria-selected'), 'true'); }
   await tabs.last().press('Home'); assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
   await tabs.first().press('End'); assert.equal(await tabs.last().getAttribute('aria-selected'), 'true');
@@ -833,7 +936,35 @@ async function checkShift({page, base, viewport, report, capture}) {
     const referenceButton = page.locator('.shift-assistance__button').filter({ hasText: 'Открыть справку' });
     if (!reference && await referenceButton.count() && await referenceButton.isEnabled()) {
       await afterClick(page, referenceButton, `/api/shifts/${id}/reference`); reference = true;
-      await page.getByRole('heading', { name: 'Справка к заданию', exact: true }).waitFor();
+      const referenceTitle = page.getByRole('heading', { name: 'Справка к заданию', exact: true });
+      await referenceTitle.waitFor();
+      assert.ok(await referenceTitle.evaluate(node => node === document.activeElement), 'The guide receives focus when it opens');
+    }
+    if (answered === 1 && task.response.kind === 'numeric') {
+      const input = page.getByLabel('Числовой ответ', { exact: true });
+      await input.focus();
+      await input.selectText();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await input.evaluate(node => node === document.activeElement), 'A delayed reference must not steal focus from the answer');
+      await page.keyboard.type('-1,6');
+      assert.equal(await input.inputValue(), '-1,6', 'The entered number replaces the old value');
+      await resumeShiftDraft(page, task, id, true);
+      assert.equal(await input.inputValue(), '-1,6', 'Return from station preserves a decimal entry');
+      report.cases.push({ name: `shift-resume-entry-${viewport.width}`, sameTask: true });
+    }
+    if (task.response.kind === 'stationBoard' && task.payload.observations.length === 16) {
+      const positions = page.locator('.station-board-slot');
+      await pressWithoutPageScroll(page, positions.first());
+      const firstLabel = await positions.first().getAttribute('aria-label');
+      assert.ok(firstLabel.endsWith(': ' + task.payload.observations[0].label));
+      await resumeShiftDraft(page, task, id);
+      assert.equal(await positions.first().getAttribute('aria-label'), firstLabel);
+      assert.equal(await page.locator('.station-board-observations .is-placed').count(), 1);
+      assert.equal(await page.locator('.station-board-observations button').nth(1).getAttribute('aria-pressed'), 'true');
+      await page.locator('.station-board-observations button').first().click();
+      await page.getByRole('button', { name: 'Снять выбранное наблюдение', exact: true }).click();
+      assert.equal(await page.locator('.station-board-observations .is-placed').count(), 0);
+      report.cases.push({ name: `shift-resume-board-${viewport.width}`, partialDiagram: true, nextObservation: true });
     }
     await fillTask(page, task, { report, capture, phase: 'shift' });
     if (task.response.kind === 'stationPlot' && viewport.width === 390) {
@@ -860,7 +991,13 @@ async function checkShift({page, base, viewport, report, capture}) {
       } else {
         await page.getByRole('button', { name: 'Повторить ответ · 1 заряд', exact: true }).click();
         if (!skippedRetry) {
-          if (task.response.kind === 'numeric') await page.getByLabel('Числовой ответ', { exact: true }).fill('51,2');
+          if (task.response.kind === 'numeric') {
+            const input = page.getByLabel('Числовой ответ', { exact: true });
+            await input.fill('51,2');
+            await resumeShiftDraft(page, task, id);
+            await page.getByRole('button', { name: 'Повторить ответ · 1 заряд', exact: true }).click();
+            assert.equal(await input.inputValue(), '51,2', 'Unsent retry survives a reload separately from the first answer');
+          }
           result = await afterClick(page, page.getByRole('button', { name: 'Перейти к разбору', exact: true }), `/api/shifts/${id}/reveal`);
           assert.equal(result.equipment.remaining.retry, 1, 'Leaving the second attempt does not spend its charge');
           if (task.response.kind === 'numeric') {
@@ -922,6 +1059,14 @@ async function checkShift({page, base, viewport, report, capture}) {
   await page.getByRole('button', { name: /К итогам смены/ }).first().click();
   await verifyReport();
   await final.getByRole('button', { name: 'На станцию', exact: true }).click();
+  // Completing practice must not replace the main action with a second Blitz link.
+  // A first level still in progress may legitimately take priority.
+  await page.locator('.hub-dock__primary:enabled').waitFor();
+  // The extra shortcut belongs to station-desktop.css. Compact layouts use Activities.
+  if (viewport.width >= 1024 && viewport.height >= 560) {
+    await page.locator('.hub-dock__quick').getByText('Блиц', { exact: true }).waitFor();
+  }
+  assert.doesNotMatch(await page.locator('.hub-dock__primary strong').innerText(), /^(К блицу|Итоги блица)$/);
   await page.getByRole('button', { name: 'Журнал занятий', exact: true }).click();
   await page.getByRole('button', { name: /Разбор последней смены/ }).click();
   await verifyReport();
@@ -949,6 +1094,29 @@ async function checkBlitz({page, base, viewport, report, capture}) {
   let count = 0;
   while (state.status === 'active' && state.task && count++ < 8) {
     await page.getByRole('heading', { name: state.task.question, exact: true }).waitFor();
+    if (count === 1 && state.task.response.kind === 'numeric') {
+      const field = page.locator('#blitz-number');
+      const send = page.getByRole('button', { name: 'Отправить ответ', exact: true });
+      // The card can change offsetParent as its entrance animation finishes.
+      // Measure the actual gap reserved for validation, independent of scroll.
+      const fieldGap = () => send.evaluate(button => Math.round(button.getBoundingClientRect().top -
+        document.getElementById('blitz-number').getBoundingClientRect().bottom));
+      await field.focus();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const before = await fieldGap();
+      for (const draft of ['−', '-', '-0,', '3.']) {
+        await field.fill(draft);
+        assert.equal(await field.getAttribute('aria-invalid'), 'false');
+        assert.equal(await send.isDisabled(), true);
+        assert.equal(await fieldGap(), before);
+      }
+      await field.blur();
+      assert.equal(await field.getAttribute('aria-invalid'), 'true');
+      await field.fill('5,,2');
+      assert.equal(await field.getAttribute('aria-invalid'), 'true');
+      assert.equal(await fieldGap(), before);
+      await field.fill('');
+    }
     await fillTask(page, state.task, { report, capture, phase: 'blitz' });
     const submit = page.getByRole('button', { name: 'Отправить ответ', exact: true });
     await submit.scrollIntoViewIfNeeded();

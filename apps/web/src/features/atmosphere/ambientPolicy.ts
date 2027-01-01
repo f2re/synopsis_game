@@ -11,12 +11,14 @@ export function ambientWeatherAt(mode: AmbientWeatherMode, timeMs: number): Ambi
   return phase >= 480 && phase < 660 ? 'rain' : 'clear';
 }
 
-export function atmospherePolicy(settings: UserSettings, surface: AtmosphereSurface, visible: boolean, unlocked: boolean) {
+export function atmospherePolicy(settings: UserSettings, surface: AtmosphereSurface, visible: boolean, unlocked: boolean, studyBreak = false) {
+  const focused = surface === 'study' && !studyBreak;
   const audible = settings.soundEnabled && settings.masterVolume > 0 && visible && unlocked && surface !== 'silent';
   return {
     audible,
-    music: audible && settings.musicEnabled && settings.musicVolume > 0 && surface !== 'study',
-    indoorAmbient: audible && settings.ambientVolume > 0 && surface !== 'campus' && surface !== 'study',
+    music: audible && settings.musicEnabled && settings.musicVolume > 0 && (!focused || settings.studyMusic),
+    musicGain: (settings.musicVolume / 100) * (focused ? 0.55 : 1),
+    indoorAmbient: audible && settings.ambientVolume > 0 && surface !== 'campus' && !focused,
     campusOwnsAmbient: surface === 'campus',
   };
 }

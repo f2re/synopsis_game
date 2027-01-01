@@ -9,11 +9,24 @@ export type R09ViewMode = 'overview' | 'detail';
 export const R09_ENTRANCES = [
   { id: 'codepost', label: 'Кодовый пост', x: 228, y: 175, state: 'active' },
   { id: 'archive', label: 'Архив', x: 317, y: 211, state: 'available' },
-  { id: 'cartography', label: 'Карты и анализ', x: 86, y: 192, state: 'locked' },
-  { id: 'radar', label: 'Радар', x: 75, y: 115, state: 'locked' },
-  { id: 'lab', label: 'Аэрология', x: 363, y: 151, state: 'locked' },
-  { id: 'hall', label: 'Турнирный зал', x: 449, y: 213, state: 'locked' },
+  { id: 'cartography', label: 'Карты и анализ', x: 86, y: 192, state: 'available' },
+  { id: 'radar', label: 'Радар', x: 75, y: 115, state: 'available' },
+  { id: 'lab', label: 'Аэрология', x: 363, y: 151, state: 'available' },
+  { id: 'hall', label: 'Турнирный зал', x: 449, y: 213, state: 'available' },
 ] as const;
+
+// Threshold centres on the new 1024×576 plates, in half-resolution world units.
+const QUAY_DOORS = {
+  codepost: [234, 170], archive: [318, 204], cartography: [83, 179],
+  radar: [110, 100], lab: [397, 137], hall: [441, 204],
+} as const;
+
+export function stationDoors(quay: boolean) {
+  return quay ? R09_ENTRANCES.map(entry => {
+    const [x, y] = QUAY_DOORS[entry.id];
+    return { ...entry, x, y };
+  }) : R09_ENTRANCES;
+}
 
 // Facade centres, in the same 512×288 artwork as the door thresholds.
 // Sign widths follow the painted fascia until text legibility takes priority.
@@ -41,10 +54,12 @@ const positive = (value: number, fallback: number) => Number.isFinite(value) && 
 const RADAR_DOME_TOP = 22;
 const FRACTIONAL_CAMERA_BIAS = .1;
 const TOUCH_TARGET_SIZE = 44;
+// Planted soles of the east colleague on the archive terrace (r09CrowdPlan).
+const ARCHIVE_FOOT_Y = 222;
 const LOWER_ENTRANCE_Y = Math.max(...R09_ENTRANCES.map(({ y }) => y));
 
 /** Both views share one camera and the original terrace coordinates. */
-export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRatio = 1, requestedMode?: R09ViewMode, requestedCenterX?: number): R09Viewport {
+export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRatio = 1, requestedMode?: R09ViewMode, requestedCenterX?: number, quay = false): R09Viewport {
   const width = Math.max(1, Math.round(positive(bufferWidth, 512)));
   const height = Math.max(1, Math.round(positive(bufferHeight, 288)));
   const ratio = positive(pixelRatio, 1);
@@ -74,16 +89,36 @@ export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRati
   // Keep the low eastern doorway reachable above the phone's two-row dock.
   const doorClearance = (safeBottom + TOUCH_TARGET_SIZE / 2) * ratio;
   const minimumPortraitZoom = portrait ? doorClearance / (R09_SOURCE_HEIGHT - LOWER_ENTRANCE_Y) : 0;
-  const zoom = mode === 'detail' ? Math.max(1, Math.ceil(cover), Math.ceil(minimumPortraitZoom * 2) / 2) : cover;
+  // Architecture and people share two texels per scene unit. A whole
+  // physical pitch therefore requires an even zoom, not just an integer.
+  // Allow modest overscan but never cut away the doors to force it.
+  const desktop = cssWidth >= 1000 && cssHeight >= 600 && !portrait;
+  const even = Math.ceil(cover / 2) * 2;
+  const fit = Math.min(width / R09_SOURCE_WIDTH, height / R09_SOURCE_HEIGHT);
+  const overview = desktop && fit >= even * .9 ? even : cover;
+  const nextEven = 2 * (Math.floor(overview / 2) + 1);
+  const detail = desktop && fit >= nextEven * .6 ? nextEven :
+    Math.max(1, Math.ceil(cover), Math.ceil(minimumPortraitZoom * 2) / 2, desktop ? Math.floor(overview) + 1 : 0);
+  const zoom = mode === 'overview' ? overview : detail;
   const visibleWidth = width / zoom, visibleHeight = height / zoom;
   const desiredX = requestedCenterX !== undefined && Number.isFinite(requestedCenterX) ? requestedCenterX : portrait ? 228 : 256;
   const westEdge = visibleWidth / 2;
-  const portraitY = Math.max(170, LOWER_ENTRANCE_Y - visibleHeight / 2 + doorClearance / zoom);
-  const desiredY = portrait ? portraitY : cssHeight <= 560 ? (desiredX <= westEdge + 1 ? 165 : 190) : 144;
+  const portraitY = Math.max(170, (quay ? QUAY_DOORS.hall[1] : LOWER_ENTRANCE_Y) - visibleHeight / 2 + doorClearance / zoom);
+  // In a shallow close-up the new radar and laboratory sit higher. Move the
+  // whole camera, never the hit targets, to clear both rows of controls.
+  const west = desiredX <= westEdge + 1;
+  const shortCenter = quay ? (west ? 148 : 174) : (west ? 165 : 190);
+  const desiredY = portrait ? portraitY : cssHeight <= 560 ? shortCenter : 144;
   const x = clamp(desiredX, visibleWidth / 2, R09_SOURCE_WIDTH - visibleWidth / 2);
   // A landscape cover projects the whole authored width when it can. Keep
   // the radar's roof in the upper frame and let the dock overlay lower paving.
-  const top = mode === 'overview' ? safeTop * ratio - RADAR_DOME_TOP * zoom : height / 2 - desiredY * zoom;
+  // Keep the southernmost door and the colleagues' feet above the console
+  // when a detail view is taller than the screen. Panning is horizontal only.
+  const detailTop = height / 2 - desiredY * zoom;
+  const lowerEdge = height - (safeBottom + 24) * ratio - LOWER_ENTRANCE_Y * zoom;
+  const shadowEdge = height - (safeBottom + 8) * ratio - ARCHIVE_FOOT_Y * zoom;
+  const top = mode === 'overview' ? safeTop * ratio - RADAR_DOME_TOP * zoom :
+    desktop ? Math.min(detailTop, lowerEdge, shadowEdge) : detailTop;
   // Avoid a binary fraction here. At 1914 px, a 1/8 px bias places
   // the y=224 foreground edge exactly at the center of a backing pixel.
   const bias = Number.isInteger(zoom) ? 0 : FRACTIONAL_CAMERA_BIAS;
@@ -99,10 +134,10 @@ export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRati
     canPanLeft: left > 1 / zoom, canPanRight: right < R09_SOURCE_WIDTH - 1 / zoom };
 }
 
-export function r09Pan(viewport: R09Viewport, direction: 'left' | 'right'): R09Viewport {
+export function r09Pan(viewport: R09Viewport, direction: 'left' | 'right', quay = false): R09Viewport {
   if (!(direction === 'left' ? viewport.canPanLeft : viewport.canPanRight)) return viewport;
   return r09Viewport(viewport.bufferWidth, viewport.bufferHeight, viewport.pixelRatio, viewport.mode,
-    viewport.centerX + (direction === 'left' ? -1 : 1) * viewport.visibleSourceBounds[2] * .68);
+    viewport.centerX + (direction === 'left' ? -1 : 1) * viewport.visibleSourceBounds[2] * .68, quay);
 }
 
 // Reserve the right-hand camera panel with a small margin at every zoom.
@@ -113,14 +148,14 @@ function cameraPanel(viewport: R09Viewport) {
 
 /** Off-camera doors are absent from the hit map, not clamped onto a different
  * building. The panorama controls and route dock keep them reachable. */
-export function r09EntranceTargets(viewport: R09Viewport): WorldInteractionTarget[] {
+export function r09EntranceTargets(viewport: R09Viewport, quay = false): WorldInteractionTarget[] {
   const { cssWidth, cssHeight, pixelRatio, zoom, offsetX, offsetY } = viewport;
   const size = cssWidth > 1000 ? 48 : TOUCH_TARGET_SIZE;
   const top = viewport.safeTop;
   const bottom = viewport.safeBottom;
   const panel = cameraPanel(viewport);
   const targets: WorldInteractionTarget[] = [];
-  for (const entry of R09_ENTRANCES) {
+  for (const entry of stationDoors(quay)) {
     const x = Math.round((offsetX + entry.x * zoom) / pixelRatio - size / 2);
     const y = Math.round((offsetY + entry.y * zoom) / pixelRatio - size / 2);
     if (x < 6 || x + size > cssWidth - 6 || y < top || y + size > cssHeight - bottom) continue;
@@ -133,9 +168,9 @@ export function r09EntranceTargets(viewport: R09Viewport): WorldInteractionTarge
 
 /** A sign shares a Tab stop with its door. On short landscape screens the
  * threshold can fall below the console while its sign is still in view. */
-export function r09InteractionLayout(viewport: R09Viewport): WorldInteractionTarget[] {
+export function r09InteractionLayout(viewport: R09Viewport, quay = false): WorldInteractionTarget[] {
   const { cssWidth, cssHeight, pixelRatio, zoom, offsetX, offsetY, safeTop, safeBottom } = viewport;
-  const targets = r09EntranceTargets(viewport);
+  const targets = r09EntranceTargets(viewport, quay);
   const scale = zoom / pixelRatio;
   // Reserve the entire tap area, including transparent padding. On a phone
   // overview a short marker replaces the text rather than covering a door.
@@ -143,7 +178,14 @@ export function r09InteractionLayout(viewport: R09Viewport): WorldInteractionTar
   occupied.push(cameraPanel(viewport));
   for (const entry of R09_ENTRANCES) {
     const target = targets.find(({ id }) => id === entry.id);
-    const [cx, cy, w, minWidth] = SIGNS[entry.id];
+    const [cx, baseY, w, minWidth] = SIGNS[entry.id];
+    // A 44px strip projects onto more of the wall at a small scale. Reserve
+    // the upper edge of the dome and the lower trim of the tournament fascia.
+    const closeSigns = scale < 1.9;
+    const cy = !quay ? baseY :
+      entry.id === 'cartography' ? (closeSigns ? 130 : 126) :
+      closeSigns && entry.id === 'radar' ? 70 :
+      entry.id === 'hall' && scale < 2.75 ? (closeSigns ? 166 : 162) : baseY;
     const sx = Math.round((offsetX + cx * zoom) / pixelRatio);
     const sy = Math.round((offsetY + cy * zoom) / pixelRatio);
     const widths = [Math.round(clamp(w * scale, minWidth, 276)), minWidth, TOUCH_TARGET_SIZE];

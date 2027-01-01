@@ -16,9 +16,15 @@ import { PixelScrollArea } from '../features/ui/PixelScrollArea';
 type StationView = { mode: 'overview' | 'detail'; canPanLeft: boolean; canPanRight: boolean };
 
 /** The world receives aggregate presence; the account portrait belongs to React. */
+const entranceAction: Record<string, string> = {
+  codepost: 'Выбрать занятие КН-01', hall: 'Дуэль, кубок группы и разбор смен', archive: 'Библиотека и читальный зал',
+  lab: 'Карточки высотного анализа', radar: 'Карточки облаков и осадков', cartography: 'Фронты на карте и карточки',
+};
+
 export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stationViewport = useRef<HTMLDivElement>(null);
+  const [sunset, setSunset] = useState(false);
   const [showR08] = useState(() => new URLSearchParams(window.location.search).get('stationArt') === 'r08');
   const hoveredBuilding = useRef<string | null>(null);
   const [targets, setTargets] = useState<WorldInteractionTarget[]>([]);
@@ -57,6 +63,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
     let modalOpen = false;
     let rendererReady = true;
     let activeScene = 'hub';
+    let night: boolean | undefined;
     let disposed = false;
     worldAudio.setMuted(!preferences.soundEnabled || !isAudioUnlocked() || document.hidden);
     const game = createWorldGame({ parent: host, stationArt: showR08 ? 'r08' : undefined });
@@ -104,10 +111,15 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       if (activeScene === 'archive') {
         worldAudio.playArchiveAmbient(450);
         if (weatherRef.current === 'rain') worldAudio.addAmbientLayer('audio.ambient.rain-soft', .18, 0, 800);
+      } else if (night === undefined) {
+        // The scene publishes the solar phase after textures and lights are ready.
+        return;
+      } else if (night) {
+        worldAudio.playNightAmbient(900, weatherRef.current === 'rain');
       } else worldAudio.playHubOutdoorAmbient(weatherRef.current === 'rain', 450);
-      if (preferences.reducedMotion || preferences.lowPower || activeScene !== 'hub') {
+      if (night || preferences.reducedMotion || preferences.lowPower || activeScene !== 'hub') {
         worldAudio.stopHubAtmosphereSchedule();
-      } else worldAudio.startHubAtmosphereSchedule();
+      }
     };
     applyAudioRef.current = applyAudio;
 
@@ -149,7 +161,6 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
         activeScene = scene;
         applyPreferences(preferences);
         applyInput();
-        applyAudio();
         host.dataset.scene = scene;
         const viewport = stationViewport.current;
         if (viewport && scene === 'hub') viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
@@ -171,6 +182,11 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       worldBridge.on<{lightingMode: string; phase: string; weather?: string; rainDrops?: number; rainAnimated?: boolean}>('world:environment_mode', (environment) => {
         host.dataset.lightingMode = environment.lightingMode;
         host.dataset.phase = environment.phase;
+        const nextNight = environment.phase === 'night';
+        if (night !== nextNight) {
+          night = nextNight;
+          applyAudio();
+        }
         if (environment.weather !== undefined) host.dataset.renderedWeather = environment.weather;
         if (environment.rainDrops !== undefined) host.dataset.rainDrops = String(environment.rainDrops);
         if (environment.rainAnimated !== undefined) host.dataset.rainAnimated = String(environment.rainAnimated);
@@ -180,7 +196,32 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
     const handleStoredPreferences = (event: Event) => {
       applyPreferences((event as CustomEvent<WorldUiPreferences>).detail ?? readHubPreferences());
     };
+    // On tab return Chromium can leave a running Phaser loop waiting for
+    // paint. Give the existing frame priority. Only a stalled foreground
+    // gets one extra browser frame, never a second game loop or a manual tick.
+    let resumeTimer: number | undefined;
+    let resumeFrame: number | undefined;
+    const cancelResume = () => {
+      if (resumeTimer !== undefined) window.clearTimeout(resumeTimer);
+      if (resumeFrame !== undefined) window.cancelAnimationFrame(resumeFrame);
+      resumeTimer = resumeFrame = undefined;
+    };
+    const checkResume = () => {
+      const frame = game.loop.frame;
+      const waiting = () => !disposed && !document.hidden && rendererReady &&
+        game.loop.running && game.loop.frame === frame;
+      resumeTimer = window.setTimeout(() => {
+        resumeTimer = undefined;
+        if (!waiting()) return;
+        resumeFrame = window.requestAnimationFrame(() => {
+          resumeFrame = undefined;
+          // Discard the stalled interval if this paint precedes Phaser's frame.
+          if (waiting()) game.loop.resetDelta();
+        });
+      }, 250);
+    };
     const handleVisibility = () => {
+      cancelResume();
       const visible = !document.hidden && rendererReady;
       game.registry.set('ui.world_visible', visible);
       worldBridge.emit('ui:world_visible', visible);
@@ -188,6 +229,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       // frame on a tab switch can stall Chromium until another frame is requested.
       if (!rendererReady) game.loop.sleep();
       else if (visible && !game.loop.running) game.loop.wake();
+      else if (visible) checkResume();
       applyInput();
       applyWeather();
       applyAudio();
@@ -240,6 +282,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
 
     return () => {
       disposed = true;
+      cancelResume();
       applyAudioRef.current = null;
       applyWeatherRef.current = null;
       publishPresenceRef.current = null;
@@ -281,7 +324,7 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
           key={target.id}
           type="button"
           aria-label={`${target.label}. ${target.state === 'locked' ? 'Модуль готовится' : 'Открыть'}`}
-          title={target.label}
+          title={stationView && target.state !== 'locked' ? entranceAction[target.id] ?? target.label : target.label}
           data-building-id={target.signOnly ? undefined : target.id}
           data-facade-id={target.sign ? target.id : undefined}
           data-entrance-state={target.state}
@@ -316,7 +359,16 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       ))}
       {stationView && (
         <div className="station-pan-controls" role="group" aria-label="Вид станции">
-          <button type="button" className="station-pan-controls__view" data-station-view-mode={stationView.mode}
+          {!showR08 && new URLSearchParams(window.location.search).get('stationArt') !== 'r09' &&
+            <button type="button" className="station-sunset" aria-pressed={sunset} aria-label="Закатная панорама"
+              title={sunset ? 'Вернуть освещение по времени станции' : 'Показать площадь на закате'}
+              onClick={() => { worldBridge.emit('ui:quay_sunset', !sunset); setSunset(!sunset); }}>
+              <svg width="28" height="24" viewBox="0 0 28 24" aria-hidden="true" shapeRendering="crispEdges">
+                <path fill="#ffb445" d="M6 15v-5h3V8h2V6h6v2h2v2h3v5zM13 0h2v4h-2zM4 4h2v2H4zM22 4h2v2h-2zM0 11h4v2H0zM24 11h4v2h-4z"/>
+                <path fill="#fff3ba" d="M1 15h26v2H1zM5 19h18v2H5zM11 22h6v2h-6z"/>
+              </svg>
+            </button>}
+          <button type="button" className="station-pan-controls__view"  data-station-view-mode={stationView.mode}
             aria-label={stationView.mode === 'overview' ? 'Приблизить' : 'Вся станция'}
             title={stationView.mode === 'overview' ? 'Приблизить' : 'Вся станция'}
             onClick={() => worldBridge.emit('ui:station_view', stationView.mode === 'overview' ? 'detail' : 'overview')}>

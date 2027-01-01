@@ -32,6 +32,7 @@ const api = {
 };
 const { AvatarEditor } = load('apps/web/src/features/avatar/AvatarEditor.tsx', {
   '../../api': { api }, '@synopsis/world-engine': { worldAudio: { play() {} } },
+  './LiveHero': { LiveHero: 'LiveHero' },
   './AvatarPreview': { AvatarPreview: 'StaticFitting' }, './SavedAvatarPortrait': portraitModule,
   './AvatarOptionGrid': { AvatarAppearance: 'AvatarAppearance', AvatarOptionGrid: 'AvatarOptionGrid' },
   './avatarOptions': options, './avatarDraft': drafts, './inventory.css': {},
@@ -44,7 +45,7 @@ const user = (id, example = original) => ({ id, displayName: id, groupId: 'Revie
   createdAt: '2026-11-21T00:00:00Z', avatar: { ...example.avatar }, avatarPortrait: { ...example.avatarPortrait } });
 const label = (node) => text(node).replace(/\s+/g, ' ').trim();
 const button = (runner, name) => nodes(runner.output).find((node) => node.type === 'button' && label(node) === name);
-const fitting = (runner) => nodes(runner.output).find((node) => node.type === 'StaticFitting').props.avatar;
+const fitting = (runner) => nodes(runner.output).find((node) => node.type === 'StaticFitting' && !node.props.hairstyleThumbnail).props.avatar;
 const confirmed = (runner) => nodes(runner.output).find((node) => node.type === portraitModule.SavedAvatarPortrait).props.portrait;
 function chooseField(runner) { button(runner, 'На площадке').props.onClick(); runner.render(); }
 function clickContinue(runner) {

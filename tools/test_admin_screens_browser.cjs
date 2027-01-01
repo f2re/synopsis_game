@@ -252,6 +252,9 @@ async function checkPersonalCode({ base, browser, report, capture, viewport, stu
 
 async function checkAdminViewport({ base, browser, report, capture, adminCode, viewport }) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  // Headless Chromium can deny clipboard writes even after a real click.
+  // Limit permission to this disposable context and its loopback test origin.
+  if (browser.browserType().name() === 'chromium') await context.grantPermissions(['clipboard-write'], { origin: base });
   await context.addInitScript(() => {
     if (!localStorage.getItem('synopsis_26063_settings')) localStorage.setItem('synopsis_26063_settings', JSON.stringify({ soundEnabled: false, lowPower: true }));
   });

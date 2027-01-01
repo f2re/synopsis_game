@@ -1,0 +1,12 @@
+{
+  "id": "office.mentor",
+  "source": "Original transparent WebP master generated from the station-r14 forecaster. Same bun, badge, white tee and blue cloud hoodie in all six poses. Chair restored separately on station-r14/02_blitz.webp.",
+  "file": "mentor.webp",
+  "grid": [3, 2],
+  "frame": [304, 304],
+  "pivot": [152, 284],
+  "deskAnchor": [132, 780],
+  "poses": ["typing", "blink", "explain", "consider", "approve", "celebrate"],
+  "timing": "DeskGuide.css, stepped poses with static reduced-motion and low-power alternatives",
+  "interaction": "none"
+}

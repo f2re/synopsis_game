@@ -11,9 +11,9 @@ import {
   type ShiftTask,
   type StationBoardPayload,
   type StationPlotPayload,
-  type TaskStep,
 } from '../../api';
 import { levelOneNumber, toggleLevelOneSign } from '../levelOne/levelOneModel';
+import { clearShiftDraft, emptyShiftDraft, readShiftDraft, saveShiftDraft, type ShiftDraft } from './shiftDraft';
 import { stationPositionLabel } from './stationPositionLabel';
 import { GAME_MARK } from '../../brand';
 import { PixelIcon, PixelProgressBar } from '../ui';
@@ -87,11 +87,12 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
   const [task, setTask] = useState<ShiftTask | null>(null);
   const [progress, setProgress] = useState({ answered: 0, correct: 0, current: 1, total: 0 });
   const [contentStatus, setContentStatus] = useState('');
-  const [numeric, setNumeric] = useState('');
-  const [choiceIndex, setChoiceIndex] = useState<number | null>(null);
-  const [steps, setSteps] = useState<TaskStep[]>([]);
-  const [placements, setPlacements] = useState<Record<string, string>>({});
-  const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<ShiftDraft>(() => emptyShiftDraft());
+  const { numeric, choiceIndex, steps, placements, selectedStationId } = draft;
+  const [draftRestored, setDraftRestored] = useState(false);
+  function updateDraft(patch: Partial<ShiftDraft>) {
+    setDraft(current => ({ ...current, ...patch }));
+  }
   const [feedback, setFeedback] = useState<ShiftAnswerResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -103,14 +104,23 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
   const [openingReference, setOpeningReference] = useState(false);
   const [resumed, setResumed] = useState(false);
   const requestInFlight = useRef(false);
-  const firstAttempt = useRef<{
-    numeric: string; choiceIndex: number | null; placements: Record<string, string>; selectedStationId: string | null;
-  } | null>(null);
+  const firstAttempt = useRef<ShiftDraft | null>(null);
   const answerInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const retryHeading = useRef<HTMLHeadingElement>(null);
   const referenceHeading = useRef<HTMLHeadingElement>(null);
+  const focusNewReference = useRef(false);
+
+  // Move focus in the commit that opens the guide. A later animation
+  // frame could steal focus between selecting a number and typing its replacement.
+  // A reference restored with an unfinished shift must not take focus.
+  useLayoutEffect(() => {
+    if (reference && focusNewReference.current) {
+      focusNewReference.current = false;
+      referenceHeading.current?.focus();
+    }
+  }, [reference]);
   const number = levelOneNumber(numeric);
   const invalidNumber = Boolean(numeric.trim()) && number === null && !/^[+−-]$/.test(numeric.trim());
 
@@ -122,6 +132,10 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
       .then((started) => {
         if (!active) return;
         setShiftId(started.shiftId);
+        const restored = readShiftDraft(started.shiftId, started.task, started.retryAvailable);
+        firstAttempt.current = restored?.first ?? null;
+        setDraft(restored?.draft ?? emptyShiftDraft(started.task));
+        setDraftRestored(Boolean(restored));
         setTask(started.task);
         setProgress(started.progress);
         setContentStatus(started.contentStatus);
@@ -138,14 +152,10 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
   }, []);
 
   useEffect(() => {
-    setNumeric('');
-    setChoiceIndex(null);
-    setSteps(task?.payload?.steps ? [...task.payload.steps] : []);
-    setPlacements({});
-    setSelectedStationId(null);
-    setFeedback(null);
-    setReference((current) => current?.instanceId === task?.instanceId ? current : null);
-  }, [task?.instanceId]);
+    if (task && shiftId && !feedback) {
+      saveShiftDraft(shiftId, task, draft, retryOffered || attempt === 2, firstAttempt.current);
+    }
+  }, [task, shiftId, draft, retryOffered, attempt, feedback]);
 
   // A previous answer can leave the page scrolled far down a map. Start
   // the next question at its heading, without summoning a phone keyboard.
@@ -192,10 +202,10 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
     const target = index + direction;
     if (target < 0 || target >= steps.length) return;
     moveTarget.current = button;
-    setSteps((current) => {
-      const next = [...current];
+    setDraft(current => {
+      const next = [...current.steps];
       [next[index], next[target]] = [next[target], next[index]];
-      return next;
+      return { ...current, steps: next };
     });
   }
 
@@ -205,10 +215,13 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
     setEquipment(result.equipment);
     onProgressChanged?.(result.progress, result.equipment.assistedTasks);
     setResumed(false);
+    setDraftRestored(false);
     if (result.status === 'retry-offered') {
+      firstAttempt.current = draft;
       setRetryOffered(true);
       return;
     }
+    clearShiftDraft(shiftId);
     setRetryOffered(false);
     setFeedback(result);
     onAnswerEvaluated?.({
@@ -229,7 +242,8 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
       reward: result.reward,
     });
     try {
-      worldAudio.play(result.feedback.correct ? 'audio.feedback.synoptic-chime' : 'audio.feedback.mistake-thud');
+      worldAudio.play(result.feedback.correct ? 'audio.feedback.synoptic-chime' : 'audio.feedback.mistake-thud',
+        { volume: result.feedback.correct ? 0.35 : 0.5 });
     } catch { /* Feedback remains readable without sound. */ }
     const bridge = createCodePostBridge();
     bridge.triggerStamp(result.feedback.correct ? 'ПРИНЯТО' : 'ПРОВЕРИТЬ');
@@ -264,8 +278,8 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
     setOpeningReference(true); setError('');
     try {
       const result = await api.shiftReference(shiftId, task.instanceId);
+      focusNewReference.current = true;
       setReference(result); setEquipment(result.equipment);
-      window.requestAnimationFrame(() => referenceHeading.current?.focus());
       onProgressChanged?.(progress, result.equipment.assistedTasks);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Не удалось открыть справку. Попробуйте ещё раз.');
@@ -275,9 +289,6 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
   }
 
   function beginRetry() {
-    // Revealing without submitting a second answer grades the original submission.
-    // After a reload the local fields are empty, which also clears any new draft.
-    firstAttempt.current = { numeric, choiceIndex, placements, selectedStationId };
     setAttempt(2); setRetryOffered(false); setError('');
     window.requestAnimationFrame(() => answerInput.current?.focus());
   }
@@ -287,13 +298,17 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
     requestInFlight.current = true; setSubmitting(true); setError('');
     try {
       const result = await api.revealShiftAnswer(shiftId, task.instanceId);
-      const original = firstAttempt.current;
-      if (original) {
-        setNumeric(original.numeric);
-        setChoiceIndex(original.choiceIndex);
-        setPlacements(original.placements);
-        setSelectedStationId(original.selectedStationId);
-      }
+      // Reveal grades the first submission, never an edited retry. Rebuild
+      // the diagram from the server even after returning from another tab.
+      const original = firstAttempt.current ?? emptyShiftDraft(task);
+      const details = result.feedback.details;
+      setDraft({
+        ...original,
+        selectedStationId: details?.selectedStationId ?? original.selectedStationId,
+        placements: details?.components
+          ? Object.fromEntries(details.components.flatMap(item => item.submittedSlotId ? [[item.observationId, item.submittedSlotId]] : []))
+          : original.placements,
+      });
       acceptAnswerResult(result);
     }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось открыть разбор.'); }
@@ -307,11 +322,7 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
       // Clear the previous answer in the same render batch as the new question.
       // An effect alone can briefly combine a new task with the old explanation.
       setFeedback(null);
-      setNumeric('');
-      setChoiceIndex(null);
-      setSteps(nextTask.payload?.steps ? [...nextTask.payload.steps] : []);
-      setPlacements({});
-      setSelectedStationId(null);
+      setDraft(emptyShiftDraft(nextTask));
       setError('');
       firstAttempt.current = null;
       setAttempt(1);
@@ -396,7 +407,9 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
         </button>
       </header>
 
-      {resumed && <p className="shift-resumed" role="status">Продолжена ваша незавершённая смена. Задание, снаряжение и оставшиеся заряды восстановлены.</p>}
+      {(resumed || draftRestored) && <p className="shift-resumed" role="status">
+        {draftRestored ? 'Продолжаем смену. Восстановлен черновик ответа из этой вкладки.' : 'Продолжаем смену. Снаряжение и оставшиеся заряды восстановлены.'}
+      </p>}
 
       <section className="shift-stage">
         <article key={task.instanceId} className={`shift-card ${wideTask ? 'shift-card-wide' : ''}`} data-task-kind={task.response.kind}>
@@ -413,9 +426,9 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
               <label htmlFor="shift-number">{attempt === 2 ? 'Повторная попытка' : 'Числовой ответ'}</label>
               <div>
                 <button type="button" className="shift-sign" aria-label="Изменить знак числа" disabled={answerBlocked}
-                  onClick={() => { setNumeric(toggleLevelOneSign); answerInput.current?.focus(); }}>±</button>
+                  onClick={() => { updateDraft({ numeric: toggleLevelOneSign(numeric) }); answerInput.current?.focus(); }}>±</button>
                 <input id="shift-number" ref={answerInput} disabled={answerBlocked} inputMode="decimal" maxLength={80} autoComplete="off"
-                  value={numeric} onChange={event => setNumeric(event.target.value)}
+                  value={numeric} onChange={event => updateDraft({ numeric: event.target.value })}
                   onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && canSubmit) void submit(); }}
                   aria-label="Числовой ответ" aria-describedby="shift-number-hint" aria-invalid={invalidNumber} />
                 {unit && <b>{unit}</b>}
@@ -426,7 +439,7 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
 
           {!feedback && !retryOffered && task.response.kind === 'choice' && (
             <div className="shift-options" role="radiogroup" aria-label="Варианты ответа" onKeyDown={handleRadioGroupKeyDown}>
-              {(task.payload?.options ?? []).map((option, index) => <button key={option.id} disabled={answerBlocked} type="button" role="radio" tabIndex={!answerBlocked && (choiceIndex ?? task.payload?.options?.[0]?.id) === option.id ? 0 : -1} aria-checked={choiceIndex === option.id} className={choiceIndex === option.id ? 'is-selected' : ''} onClick={() => setChoiceIndex(option.id)}><span aria-hidden="true">{index + 1}</span>{option.label}</button>)}
+              {(task.payload?.options ?? []).map((option, index) => <button key={option.id} disabled={answerBlocked} type="button" role="radio" tabIndex={!answerBlocked && (choiceIndex ?? task.payload?.options?.[0]?.id) === option.id ? 0 : -1} aria-checked={choiceIndex === option.id} className={choiceIndex === option.id ? 'is-selected' : ''} onClick={() => updateDraft({ choiceIndex: option.id })}><span aria-hidden="true">{index + 1}</span>{option.label}</button>)}
             </div>
           )}
 
@@ -455,9 +468,9 @@ export function ShiftWorkspace({ mentorButton, onJournalLoaded, onExit, onAnswer
             </div>
           )}
 
-          {stationPlot && task.payload?.observations && task.payload?.slots && <StationPlotTask payload={task.payload as StationPlotPayload} placements={placements} onChange={setPlacements} disabled={answerBlocked} results={feedback?.feedback.details?.components} />}
-          {stationBoard && task.payload?.observations && task.payload?.slots && task.payload?.stations && task.payload?.canvas && <StationBoardTask payload={task.payload as StationBoardPayload} placements={placements} onChange={setPlacements} disabled={answerBlocked} results={feedback?.feedback.details?.components} />}
-          {findError && task.payload?.observations && task.payload?.stations && task.payload?.canvas && <FindErrorTask payload={task.payload as FindErrorPayload} selectedStationId={selectedStationId} onSelect={setSelectedStationId} disabled={answerBlocked} feedback={feedback?.feedback.details} />}
+          {stationPlot && task.payload?.observations && task.payload?.slots && <StationPlotTask payload={task.payload as StationPlotPayload} placements={placements} onChange={placements => updateDraft({ placements })} disabled={answerBlocked} results={feedback?.feedback.details?.components} />}
+          {stationBoard && task.payload?.observations && task.payload?.slots && task.payload?.stations && task.payload?.canvas && <StationBoardTask payload={task.payload as StationBoardPayload} placements={placements} onChange={placements => updateDraft({ placements })} disabled={answerBlocked} results={feedback?.feedback.details?.components} />}
+          {findError && task.payload?.observations && task.payload?.stations && task.payload?.canvas && <FindErrorTask payload={task.payload as FindErrorPayload} selectedStationId={selectedStationId} onSelect={selectedStationId => updateDraft({ selectedStationId })} disabled={answerBlocked} feedback={feedback?.feedback.details} />}
 
           {retryOffered && <section className="shift-retry" aria-labelledby="shift-retry-title"><h2 ref={retryHeading} tabIndex={-1} id="shift-retry-title">Попробовать ещё раз?</h2><p>Первая попытка неверна. Потратьте один заряд повтора, чтобы решить задание ещё раз, или откройте разбор. Заряд расходуется при проверке повторного ответа.</p><div><button type="button" className="shift-primary" disabled={submitting || openingReference} onClick={beginRetry}>Повторить ответ · 1 заряд</button><button type="button" className="shift-assistance__button" disabled={submitting || openingReference} onClick={() => void reveal()}>{submitting ? 'Открываем…' : 'Показать разбор'}</button></div></section>}
           {attempt === 2 && !feedback && !retryOffered && <p className="shift-retry-note">Повторная попытка · исправление поможет разобраться, но не заменит результат первой попытки. <button type="button" disabled={submitting || openingReference} onClick={() => void reveal()}>Перейти к разбору</button></p>}

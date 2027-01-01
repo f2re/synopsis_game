@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import build_hub_r09 as exporter
+import build_r09_walk_actors as walkers
 
 
 class StationExportContract(unittest.TestCase):
@@ -23,6 +24,31 @@ class StationExportContract(unittest.TestCase):
         mutate(spec)
         with self.assertRaisesRegex(ValueError, message):
             exporter.build_outputs(spec)
+
+    def test_walk_strips_match_native_costumes_and_planted_shoes(self):
+        walkers.build(check=True)
+        spec = json.loads((walkers.SOURCE / "walk-poses.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(spec["actors"]), 4)
+        directory = walkers.ROOT / walkers.PUBLIC
+        for actor in spec["actors"]:
+            name = actor["name"] + "-walk.png"
+            with (
+                self.subTest(strip=name),
+                Image.open(directory / name) as sheet,
+                Image.open(directory.parent / name) as original,
+            ):
+                self.assertEqual(sheet.size, (8 * 32, 48))
+                torso = (0, 0, 32, actor["waistY"] + 1)
+                costume = original.crop(torso).tobytes()
+                poses = set()
+                for index, feet in enumerate(spec["steps"]):
+                    frame = sheet.crop((index * 32, 0, (index + 1) * 32, 48))
+                    poses.add(frame.tobytes())
+                    self.assertEqual(frame.crop(torso).tobytes(), costume)
+                    for offset, sole in feet:
+                        if sole == 45:
+                            self.assertEqual(frame.getpixel((16 + offset, sole))[3], 255)
+                self.assertEqual(len(poses), 8)
 
     def test_native_source_roundtrip_and_deterministic_bytes(self):
         first, manifest = exporter.build_outputs(copy.deepcopy(self.source))

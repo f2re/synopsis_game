@@ -1,0 +1,40 @@
+{
+  "id": "station.r11.walk",
+  "source": "assets/manifests/characters.r01.json",
+  "provenance": "Station R02 SpriteCook wardrobe, editable Aseprite idle cels. Hand-authored gait and clothing adjustments at native resolution.",
+  "scene": "station.r09",
+  "layer": "actors",
+  "interactive": false,
+  "frame": [32, 48],
+  "pivot": [16, 46],
+  "facing": "right",
+  "durationMs": 60,
+  "cycleDistancePx": 16,
+  "supportX": [20, 19, 18, 17, 16, 15, 14, 13],
+  "swingSole": [[12,45], [11,44], [11,43], [12,42], [14,42], [16,43], [18,44], [19,44]],
+  "kneeLead": [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 2, 1],
+  "weight": [0, 1, 1, 1, 0, 0, 0, 0],
+  "sleeveSwing": [-4,-4,-3,-2,-1,1,2,3,4,4,3,2,1,-1,-2,-3],
+  "costumes": {
+    "observer": {
+      "hem": 26, "hip": 15, "bootHeight": 4, "holds": "notebook",
+      "ink": "07070e", "shade": "191c28", "cloth": "2c313c", "boot": "3c2b28", "leather": "533e37",
+      "sleeve": "424357", "fold": "2f2e40"
+    },
+    "field-worker": {
+      "hem": 28, "hip": 16, "bootHeight": 6, "sleeveY": 14,
+      "ink": "0a080a", "shade": "23262e", "cloth": "353a41", "boot": "3c261f", "leather": "60463b",
+      "sleeve": "7b7157", "fold": "524a39", "cuff": "3f382b", "hand": "d29d75", "handDark": "805a44"
+    },
+    "map-worker": {
+      "hem": 27, "hip": 14, "bootHeight": 4, "holds": "chart",
+      "ink": "09080a", "shade": "2d2c30", "cloth": "424146", "boot": "3c2b29", "leather": "5d443b",
+      "sleeve": "4e6163", "fold": "36474d"
+    },
+    "shift-worker": {
+      "hem": 27, "hip": 16, "bootHeight": 4, "sleeveY": 16,
+      "ink": "0c0c0f", "shade": "38363a", "cloth": "4f4e50", "boot": "362b29", "leather": "604f4e",
+      "sleeve": "435157", "fold": "2d393f", "cuff": "182227", "hand": "e4b08c", "handDark": "b98566"
+    }
+  }
+}

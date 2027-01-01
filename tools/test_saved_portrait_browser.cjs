@@ -188,10 +188,20 @@ async function runSavedPortraitChecks({ base, browser, report, capture, waitForC
       const c = document.querySelector('canvas[data-avatar-renderer="editor-static"]');
       return c && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((value, i) => i % 4 === 3 && value > 0);
     });
-    assert.equal(await page.locator('canvas').count(), 1);
+    assert.equal(await canvas.count(), 1, 'One fitting stage, separate from character thumbnails');
+    const characters = page.getByRole('group', { name: 'Выбор персонажа' }).getByRole('button');
+    assert.equal(await characters.count(), 5);
+    const variations = new Set();
+    for (const character of await characters.all()) {
+      await character.click();
+      assert.equal(await character.getAttribute('aria-pressed'), 'true');
+      variations.add(hash(await canvas.evaluate(node => node.toDataURL())));
+    }
+    assert.equal(variations.size, 5, 'Each character has a distinct fitting preview');
+    await page.getByRole('button', { name: 'Отменить изменения', exact: true }).click();
     const firstFrame = await canvas.evaluate(node => node.toDataURL());
     await page.waitForTimeout(400); // Observe several display frames without changing the fitting.
-    assert.equal(await canvas.evaluate(node => node.toDataURL()), firstFrame, 'Fitting is static, without autoplay');
+    assert.equal(await canvas.evaluate(node => node.toDataURL()), firstFrame, 'The fitting respects reduced motion');
     const directions = {};
     for (const [label, direction] of [['Слева', 'left'], ['Сзади', 'up'], ['Справа', 'right'], ['Спереди', 'down']]) {
       await page.getByRole('button', { name: label, exact: true }).click();
@@ -222,6 +232,22 @@ async function runSavedPortraitChecks({ base, browser, report, capture, waitForC
     await assertPortrait(page, '.inventory-saved-portrait .saved-avatar-portrait', initial, 80);
     const saved = await saveFromEditor(page); checkSaved(saved, FIELD);
     assert.notEqual(saved.avatarPortrait.sha256, initial.avatarPortrait.sha256);
+    assert.match(saved.avatarPortrait.sourceRevision, /^portrait-v1:station-r15:/);
+    const samePixels = await canvas.evaluate(async (node, png) => {
+      const image = new Image();
+      image.src = png;
+      await image.decode();
+      const crop = document.createElement('canvas');
+      crop.width = crop.height = 160;
+      const ctx = crop.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(node, 16, 0, 80, 80, 0, 0, 160, 160);
+      const expected = crop.toDataURL();
+      ctx.clearRect(0, 0, 160, 160);
+      ctx.drawImage(image, 0, 0);
+      return crop.toDataURL() === expected;
+    }, saved.avatarPortrait.pngDataUrl);
+    assert.ok(samePixels, 'The saved field outfit matches the fitting pixel for pixel');
     // Appearance and inventory are separate panels; inspect the saved clothes
     // through the real tab instead of waiting for an unmounted inventory slot.
     await page.getByRole('tab', { name: /^Инвентарь/ }).click();
