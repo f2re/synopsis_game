@@ -1,7 +1,15 @@
 import type { SessionUser } from '../../api';
 import { SavedAvatarPortrait } from '../avatar/SavedAvatarPortrait';
+import { LiveHero } from '../avatar/LiveHero';
 import { PixelIcon } from '../ui/PixelIcon';
 import type { ArenaPair, ArenaPlayer, ArenaRoom } from './contract';
+
+export function PlayerPortrait({ player, size = 80 }: { player?: ArenaPlayer; size?: 40 | 80 }) {
+  if (player?.avatar) return <LiveHero className="saved-avatar-portrait" avatar={player.avatar} portrait />;
+  // Journals created before the live stage can contain only the saved crop.
+  return <SavedAvatarPortrait size={size} portrait={player?.portrait}
+    missingLabel={player ? 'Портрет не выбран' : 'Место свободно'} />;
+}
 
 export const stage = { duel: 'Дуэль', semi: 'Полуфинал', final: 'Финал', teams: 'Команды' };
 export const squads = ['Гроза', 'Солнце'];
@@ -49,7 +57,7 @@ export function Dashboard({ pair, room, user, cup, now }: {
   const waiting = room?.status === 'waiting';
   const teams = room?.mode === 'teams';
   const entries: (ArenaPlayer | undefined)[] = pair && room ? pair.seats.map(i => room.players[i])
-    : room ? room.players : [{ name: user.displayName, portrait: user.avatarPortrait, left: false }];
+    : room ? room.players : [{ name: user.displayName, avatar: user.avatar, portrait: user.avatarPortrait, left: false }];
   const side = (index: 0 | 1) => {
     const player = entries[index];
     const local = room ? teams ? index === room.me % 2 : (pair?.seats[index] ?? index) === room.me : index === 0;
@@ -59,7 +67,7 @@ export function Dashboard({ pair, room, user, cup, now }: {
         player ? (local ? 'Ваш профиль' : 'В игре') : 'Свободное место';
     const possible = pair ? (teams ? 2 : 1) * pair.rounds : 0;
     return <div className={'arena-team ' + (index ? 'arena-red' : 'arena-blue')}>
-      {!teams && player?.portrait ? <SavedAvatarPortrait size={80} portrait={player.portrait} /> : <Crest side={index} />}
+      {!teams && (player?.avatar || player?.portrait) ? <PlayerPortrait player={player} /> : <Crest side={index} />}
       <div className="arena-team-name">
         <strong title={teams ? squads[index] : player?.name}>{teams ? squads[index] : player?.name || 'Соперник'}</strong>
         <small>{teams ? local ? 'Ваша команда' : 'Соперники' : (local && pair ? 'Вы · ' : '') + state}</small>
@@ -97,7 +105,7 @@ export function StationSide({ room, pair, side, openJournal }: { openJournal: ()
         const seat = pair.seats[index];
         const player = room.players[seat];
         return <div key={seat} className="arena-place" data-mine={room.me === seat} data-sent={pair.submitted[index]}>
-          {player.portrait ? <SavedAvatarPortrait size={80} portrait={player.portrait} /> : <span className="arena-seat" aria-hidden="true">{player.name.slice(0,1)}</span>}
+          {player.avatar || player.portrait ? <PlayerPortrait player={player} /> : <span className="arena-seat" aria-hidden="true">{player.name.slice(0,1)}</span>}
           <b title={player.name}>{player.name}</b>
           <small>{player.left ? 'Вышел' : pair.submitted[index] ? '✓ Принят' : seat === room.me ? 'Вы' : 'Решает'}</small>
         </div>;

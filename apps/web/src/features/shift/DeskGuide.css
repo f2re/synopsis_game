@@ -1,0 +1,88 @@
+.blitz-console:has(.blitz-timer--ending) { --mentor-cycle: mentor-hurry; }
+.desk-guide { pointer-events: none; display: none; }
+.desk-guide > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  background: url('../../../../../assets/source/environment/desk-guide/mentor.webp') 0 0 / 300% 200% no-repeat;
+  animation: mentor-study 6.4s step-end infinite;
+}
+.desk-guide[data-cue=explain] > i { background-position: 100% 0; animation-name: mentor-explain; }
+.desk-guide[data-cue=consider] > i { background-position: 0 100%; animation-name: mentor-consider; }
+.desk-guide[data-cue=hurry] > i { background-position: 100% 0; animation: mentor-hurry 4s step-end infinite; }
+.desk-guide[data-cue=correct] > i { background-position: 50% 100%; animation: mentor-approve 1.8s step-end, var(--mentor-cycle, mentor-study) 6.4s 1.8s step-end infinite; }
+.desk-guide[data-cue=review] > i { background-position: 0 100%; animation: mentor-review 2.4s step-end, var(--mentor-cycle, mentor-study) 6.4s 2.4s step-end infinite; }
+.desk-guide[data-cue=finish] > i { background-position: 100% 100%; animation: mentor-cheer 4s step-end infinite; }
+
+/* Each change selects a hand, face and torso pose on the same desk pivot. */
+@keyframes mentor-study {
+  0%, 33%, 90% { background-position: 0 0; }
+  31%, 88% { background-position: 50% 0; }
+  66% { background-position: 0 100%; }
+}
+@keyframes mentor-explain {
+  0%, 71% { background-position: 100% 0; }
+  43% { background-position: 0 0; }
+  69% { background-position: 50% 0; }
+}
+@keyframes mentor-consider {
+  0%, 58% { background-position: 0 100%; }
+  30% { background-position: 0 0; }
+  56% { background-position: 50% 0; }
+}
+@keyframes mentor-hurry {
+  0% { background-position: 100% 0; }
+  24% { background-position: 0 0; }
+  96% { background-position: 50% 0; }
+}
+@keyframes mentor-approve {
+  0%, 54% { background-position: 50% 100%; }
+  13% { background-position: 100% 100%; }
+  91% { background-position: 50% 0; }
+}
+@keyframes mentor-review {
+  0% { background-position: 0 100%; }
+  40% { background-position: 100% 0; }
+  94% { background-position: 50% 0; }
+}
+@keyframes mentor-cheer {
+  0% { background-position: 100% 100%; }
+  34% { background-position: 50% 100%; }
+}
+.workroom-screen > .workroom-backdrop[data-paused=true] ~ * .desk-guide > i,
+.workroom-screen > .workroom-backdrop[data-paused=true] ~ .desk-guide > i { animation: none; }
+
+/* Background and character use one 1672×941 plane. Keep the left seat on
+   screen at 4:3 and the tabletop in view on ultrawide monitors. */
+@media (min-width: 1024px) and (min-height: 560px) and (forced-colors: none) {
+  .workroom-screen:is(.front-room,.blitz-console) { --office-width: max(100vw, 1672 / 941 * 100dvh); }
+  .workroom-screen:is(.front-room,.blitz-console) .workroom-backdrop.station-room-art {
+    background-size: var(--office-width) auto;
+    background-position: left 76%;
+  }
+  .desk-guide--scene {
+    display: block;
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    overflow: hidden;
+  }
+  .desk-guide--scene > i {
+    position: absolute;
+    width: calc(var(--office-width) * 304 / 1672);
+    height: auto;
+    aspect-ratio: 1;
+    left: calc(var(--office-width) * -20 / 1672);
+    top: calc(76% + var(--office-width) * (496 - 941 * .76) / 1672);
+  }
+}
+@media (max-width: 1023px), (max-height: 559px) {
+  .desk-guide--compact { display: inline-block; width: 42px; height: 42px; flex: none; vertical-align: middle; }
+  .front-status h1 .front-cartography, .blitz-topbar .shift-heading .desk-guide + img { display: none; }
+  .front-status h1:has(.desk-guide) { gap: 4px; }
+  .blitz-topbar .blitz-timer .desk-guide { width: 30px; height: 30px; margin-block: -5px; }
+}
+@media (max-width: 369px), (forced-colors: active) {
+  .desk-guide--compact { display: none; }
+}

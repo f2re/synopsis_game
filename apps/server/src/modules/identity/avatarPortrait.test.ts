@@ -14,7 +14,11 @@ test('saved portrait is deterministic dressed RGBA8, 160 square, with exact near
   assert.deepEqual(await composeAvatarPortrait({ ...DEFAULT_AVATAR }), saved);
   assert.equal(saved.appearanceKey, avatarAppearanceKey(DEFAULT_AVATAR));
   const manifest = JSON.parse(await readFile(join(assetsRoot, 'manifest.json'), 'utf8')) as { revision: string };
-  assert.equal(saved.sourceRevision.split(':')[1], manifest.revision);
+  assert.equal(saved.sourceRevision, 'portrait-v1:station-r15:idle');
+  const legacy = await composeAvatarPortrait(DEFAULT_AVATAR, { assetsRoot });
+  assert.equal(legacy.sourceRevision.split(':')[1], manifest.revision);
+  assert.notEqual(legacy.sha256, saved.sha256);
+  assert.deepEqual(validateAvatarPortrait(legacy, DEFAULT_AVATAR), legacy);
   const image = decodeRgbaPng(portraitToPngBytes(saved));
   assert.equal(image.width, 160);
   assert.equal(image.height, 160);

@@ -1,65 +1,55 @@
-/* Static fitting renderer: deferred load disposal, stale draft rejection and one draw only. */
+/* The fitting now draws synchronously. Only the live match needs a clock. */
 'use strict';
 const assert = require('node:assert/strict');
-const { load, Runner, deferred, flush, nodes, text } = require('./ui_test_harness.cjs');
-const contract = load('packages/world-engine/src/runtime/modularAvatarManifest.ts');
-const pending = [], draws = [];
-const canvas = { getContext: () => ({}) };
-// The fitted canvas is positioned by the body's support point, including the
-// space reserved to its left for a companion. Keep that geometry in the double.
-const bounds = { width: 114, height: 144, bodyAt: [18, 0], childAt: [0, 76] };
-function composite(key, direction) {
-  return { key, direction, manifest: { revision: 'lifecycle-fixture' },
-    body: { canvas: {}, frame: { width: 96, height: 144, pivot: [48, 136] } }, companion: null };
-}
-const api = { ...contract, avatarPreviewBounds: () => bounds,
-  drawAvatarComposite(_ctx, composite, frame) { draws.push({ composite, frame }); },
-  modularAvatarCompositor: { acquireStatic(profile, direction) { const request = { ...deferred(), profile, direction }; pending.push(request); return request.promise; } },
+const { load, Runner, Events } = require('./ui_test_harness.cjs');
+const { DEFAULT_MODULAR_AVATAR: avatar } = load('packages/world-engine/src/runtime/modularAvatarManifest.ts');
+const draws = [], timers = new Set();
+const media = new Events(), document = new Events();
+document.documentElement = { dataset: {} };
+let observers = 0;
+const globals = {
+  matchMedia: () => media, document, performance: { now: () => 0 },
+  window: {
+    setTimeout(fn, ms) { assert.equal(ms, 125); timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  },
+  MutationObserver: class { observe() { observers++; } disconnect() { observers--; } },
 };
-const preview = load('apps/web/src/features/avatar/AvatarPreview.tsx', { '@synopsis/world-engine/avatar': api }, {}, '\nexports.StaticAvatarCanvas = StaticAvatarCanvas;');
-function resolve(request) {
-  const lease = { value: composite(`${contract.avatarProfileKey(request.profile)}:${request.direction}`, request.direction), releases: 0, release() { this.releases++; } };
-  request.resolve(lease); return lease;
+const art = { '../../../../../assets/source/characters/hero-r15/paintHero.mjs': {
+  heroRevision: 'test-revision', paintHero(ctx, profile, direction, pose, tick) { draws.push({ profile, direction, pose, tick }); },
+} };
+const { LiveHero } = load('apps/web/src/features/avatar/LiveHero.tsx', art, globals);
+const { AvatarPreview } = load('apps/web/src/features/avatar/AvatarPreview.tsx', { ...art, './LiveHero': { LiveHero } });
+const wrapper = new Runner(AvatarPreview, { avatar, onRigLoaded: revision => assert.equal(revision, 'test-revision') });
+assert.equal(wrapper.output.type, LiveHero);
+const runner = new Runner(LiveHero, wrapper.output.props, { effects: false });
+runner.hooks[0].value.current = { getContext: () => ({ canvas: {}, clearRect() {}, save() {}, restore() {}, translate() {}, scale() {} }) };
+runner.runEffects = true;
+runner.render();
+runner.render({ avatar: { ...avatar } });
+assert.equal(draws.length, 1);
+assert.equal(runner.output.props.style.left, 'calc(50% - 112px)');
+assert.equal(runner.output.props.style.top, 'calc(var(--fitting-rug-y) - 280px)');
+const changed = { ...avatar, top: 'top.hoodie' };
+for (const direction of ['up', 'left', 'right', 'down']) {
+  runner.render({ avatar: changed, direction });
+  assert.deepEqual(draws.at(-1), { profile: changed, direction, pose: 'idle', tick: 0 });
 }
-(async () => {
-  const profile = { ...contract.DEFAULT_MODULAR_AVATAR };
-  const runner = new Runner(preview.AvatarPreview, { avatar: profile });
-  runner.strictRemount();
-  assert.equal(pending.length, 2);
-  const obsolete = resolve(pending[0]); await flush(runner);
-  assert.equal(obsolete.releases, 1);
-  assert.match(text(runner.output), /Открываем примерку/);
-  const first = resolve(pending[1]); await flush(runner);
-  assert.equal(runner.output.type, preview.StaticAvatarCanvas);
-  const changed = { ...profile, top: 'top.hoodie' };
-  runner.render({ avatar: changed, direction: 'left' });
-  assert.equal(first.releases, 1);
-  assert.match(text(runner.output), /Открываем примерку/, 'A changed draft must not display an old composite under new controls');
-  const stale = pending[2];
-  runner.render({ avatar: profile, direction: 'up' });
-  const newer = pending[3];
-  const staleLease = resolve(stale); await flush(runner);
-  assert.equal(staleLease.releases, 1);
-  newer.reject(new Error('Atlas unavailable')); await flush(runner);
-  assert.match(text(runner.output), /Примерка недоступна/);
-  assert(!nodes(runner.output).some((node) => node.type === 'canvas' || node.type === 'img'), 'Load failure cannot invent a second persona');
-  runner.render({ avatar: profile, direction: 'right' });
-  const afterUnmount = pending[4];
-  runner.unmount();
-  const late = resolve(afterUnmount); await flush(runner);
-  assert.equal(late.releases, 1); assert.equal(runner.lateWrites, 0);
-
-  const staticCanvas = new Runner(preview.StaticAvatarCanvas, { composite: composite('first', 'down'), hairstyleThumbnail: false }, { effects: false });
-  staticCanvas.hooks[0].value.current = canvas;
-  staticCanvas.runEffects = true; staticCanvas.render();
-  assert.equal(draws.length, 1); assert.equal(draws[0].frame, 0);
-  assert.equal(staticCanvas.output.props.style.width, 228); assert.equal(staticCanvas.output.props.style.height, 288);
-  assert.equal(staticCanvas.output.props.style.left, 'calc(50% - 132px)', 'The support point, not the padded canvas center, aligns with the fitting rug');
-  assert.equal(staticCanvas.output.props.style.top, 'calc(var(--fitting-rug-y) - 272px)');
-  staticCanvas.render(); assert.equal(draws.length, 1, 'Unchanged fitting rerenders do not redraw or schedule');
-  staticCanvas.render({ composite: composite('second', 'up') });
-  assert.equal(draws.length, 2); assert.equal(draws[1].frame, 0);
-  staticCanvas.unmount();
-  // No window, timers, animation frame or observer was provided to either component.
-  console.log(JSON.stringify({ status: 'PASS', test: 'real static fitting components with deferred leases and hook doubles', checks: ['StrictMode stale load released', 'draft switch hides obsolete composite', 'late response disposal', 'neutral load failure', 'first frame drawn once at integer scale', 'no animation or observer APIs'], limits: 'Not a browser layout or artwork acceptance result.' }));
-})().catch((error) => { console.error(error); process.exitCode = 1; });
+assert.equal(draws.length, 5);
+function clean() { assert.equal(timers.size + media.count() + document.count() + observers, 0); }
+clean();
+runner.render({ fitting: false, pose: 'walk' });
+runner.strictRemount();
+assert.equal(timers.size, 1);
+assert.equal(observers, 1);
+assert.equal(draws.at(-1).pose, 'walk');
+media.matches = true; media.emit('change');
+assert.equal(timers.size, 0);
+media.matches = false; media.emit('change');
+assert.equal(timers.size, 1);
+document.hidden = true; document.emit('visibilitychange');
+assert.equal(timers.size, 0);
+document.hidden = false; document.emit('visibilitychange');
+assert.equal(timers.size, 1);
+runner.unmount(); wrapper.unmount(); clean();
+console.log('PASS: static fitting, four directions, live clock, hidden tab, reduced motion and cleanup');

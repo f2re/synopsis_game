@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AvatarPortrait } from '../identity/model.js';
+import type { AvatarPortrait, AvatarProfile } from '../identity/model.js';
 import { buildPracticeTask, loadPracticePack, reviewPracticeTask } from '../shift/practicePack.js';
 import { ShiftError } from '../shift/shiftService.js';
 
@@ -29,7 +29,7 @@ export async function arenaBank(contentRoot: string) {
 
 type Bank = Awaited<ReturnType<typeof arenaBank>>;
 type Tuple<T> = [T, T];
-type Player = { uid: string; name: string; portrait?: AvatarPortrait };
+type Player = { uid: string; name: string; avatar?: AvatarProfile; portrait?: AvatarPortrait };
 type Guess = { value: number } | { choiceIndex: number };
 export type Move = { uid: string; at: number } & (
   | { action: 'create' | 'join'; requestId: string; player: Player }
@@ -254,7 +254,7 @@ export class ArenaMatch {
     return {
       code: this.book.code, mode: this.book.mode, status: this.status, me, revision: this.revision,
       expiresAt: this.expiresAt, winner: this.winner,
-      players: this.players.map(({ name, portrait, left }) => ({ name, portrait, left })),
+      players: this.players.map(({ name, avatar, portrait, left }) => ({ name, avatar, portrait, left })),
       pairs: this.pairs.map(pair => {
         const { stage, seats, score, seconds, winner, reason, rounds } = pair;
         const own = seats.indexOf(me);

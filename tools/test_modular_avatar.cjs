@@ -41,6 +41,7 @@ const saves = [], savedUsers = [];
 const api = { equipment: async () => structuredClone(equipment), updateAvatar: (avatar) => { const request = { ...deferred(), avatar }; saves.push(request); return request.promise; } };
 const editor = load('apps/web/src/features/avatar/AvatarEditor.tsx', {
   '../../api': { api }, '@synopsis/world-engine': { worldAudio: { play() {} } },
+  './LiveHero': { LiveHero: 'LiveHero' },
   './AvatarPreview': { AvatarPreview: 'StaticFitting' }, './SavedAvatarPortrait': portraitModule,
   './AvatarOptionGrid': { AvatarAppearance: 'AvatarAppearance', AvatarOptionGrid: 'AvatarOptionGrid' }, './avatarOptions': options,
   '../hub/hubPreferences': { readHubPreferences: () => ({ soundEnabled: false }) },
@@ -50,7 +51,7 @@ const editor = load('apps/web/src/features/avatar/AvatarEditor.tsx', {
   '../ui/modalFocus': { keepTabInDialog() {} }, '../ui/PixelScrollArea': { PixelScrollArea: 'PixelScrollArea' },
 }, { window, AbortController });
 const button = (runner, label) => nodes(runner.output).find((node) => node.type === 'button' && text(node) === label);
-const draft = (runner) => nodes(runner.output).find((node) => node.type === 'StaticFitting').props.avatar;
+const draft = (runner) => nodes(runner.output).find((node) => node.type === 'StaticFitting' && !node.props.hairstyleThumbnail).props.avatar;
 function equip(runner, slot, value) { nodes(runner.output).find((node) => node.type === 'AvatarOptionGrid').props.onEquip(slot, value); runner.render(); }
 function save(runner) { const control = button(runner, 'Сохранить персонажа'); assert(control && !control.props.disabled); control.props.onClick(); runner.render(); return saves.at(-1); }
 const makeEditor = (id, example = first) => new Runner(editor.AvatarEditor, { user: user(id, example), onSaved: (value) => savedUsers.push(value), onBack() {} });

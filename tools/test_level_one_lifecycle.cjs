@@ -136,6 +136,7 @@ function submit(runner) {
     const rewards = load('apps/web/src/features/rewards/useRewards.ts', { '../../api': apiModule }, { window, AbortController });
     const { AvatarEditor } = load('apps/web/src/features/avatar/AvatarEditor.tsx', {
       '../../api': apiModule, '@synopsis/world-engine': { worldAudio: { play() {} } },
+  './LiveHero': { LiveHero: 'LiveHero' },
       './AvatarPreview': { AvatarPreview: 'StaticFitting' }, './SavedAvatarPortrait': portrait,
       './AvatarOptionGrid': { AvatarAppearance: 'AvatarAppearance', AvatarOptionGrid: 'AvatarOptionGrid' },
       './avatarOptions': options, './avatarDraft': drafts, './inventory.css': {},

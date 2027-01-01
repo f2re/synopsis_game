@@ -1,3 +1,4 @@
+import { DeskGuide } from './DeskGuide';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, ApiError, type BlitzLobby, type BlitzSession, type SessionUser, type ShiftTask, type StationPlotPayload, type TaskStep } from '../../api';
 import { GAME_MARK } from '../../brand';
@@ -258,6 +259,12 @@ export function BlitzWorkspace({ user, onExit, onOpenFronts, onStartPractice }: 
   const time = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
   const streak = streakFor(session?.review ?? []);
 
+  const cue = error ? 'consider' : busy || loading ? 'study'
+    : completed ? session.progress.correct === total ? 'finish' : 'explain'
+    : !active ? 'study' : remaining === 0 ? 'consider'
+    : notice?.correct !== undefined ? notice.correct ? 'correct' : 'review'
+    : remaining <= 15 ? 'hurry' : 'study';
+
   function exit() {
     if (active) exitDialog.current?.showModal();
     else onExit();
@@ -271,6 +278,7 @@ export function BlitzWorkspace({ user, onExit, onOpenFronts, onStartPractice }: 
       }
     }}>
     <WorkroomBackdrop interlude={Boolean(lobby && !loading && !active)} room={completed ? 'reading' : taskWorkroom(session?.task?.response.kind)} />
+    <DeskGuide key={session?.task?.instanceId} cue={cue} />
     <header className={`shift-topbar blitz-topbar${active ? ' is-active' : ''}`}>
       {active
         ? <>
@@ -279,7 +287,7 @@ export function BlitzWorkspace({ user, onExit, onOpenFronts, onStartPractice }: 
             <strong>Блиц</strong>
           </div>
           <div className={`blitz-timer ${remaining <= 15 ? 'blitz-timer--ending' : ''}`} role="timer" aria-label={timeLabel(remaining)}>
-            <span aria-hidden="true">{time}</span>
+            <DeskGuide key={session.task?.instanceId} compact cue={cue} /><span aria-hidden="true">{time}</span>
             <meter className="blitz-clock" aria-hidden="true" min={0} max={duration} value={remaining} />
           </div>
           <div className="blitz-progress">
@@ -292,6 +300,7 @@ export function BlitzWorkspace({ user, onExit, onOpenFronts, onStartPractice }: 
           </div>
         </>
         : <div className="shift-heading">
+          <DeskGuide compact cue={cue} />
           <img src="/ui/icons/icon_mode_blitz_32.png" width={32} height={32} alt="" />
           <div className="shift-heading__text"><span className="shift-kicker">{GAME_MARK} · КН-01</span><strong>Блиц-практика</strong></div>
         </div>}

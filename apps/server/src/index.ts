@@ -31,8 +31,7 @@ const SECURITY_PROFILE = process.env.SYNOPSIS_SECURITY_PROFILE === 'trusted' ? '
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 const CONTENT_ROOT = process.env.SYNOPSIS_CONTENT_ROOT ??
   (process.env.SYNOPSIS_VERSION_FILE ? '/opt/synopsis-game/current/content' : resolve(MODULE_DIR, '../../../content'));
-const AVATAR_ASSETS_ROOT = process.env.SYNOPSIS_AVATAR_ASSETS_ROOT ?? resolve(MODULE_DIR,
-  process.env.SYNOPSIS_VERSION_FILE ? '../web/assets/avatar/modular-r01' : '../../web/public/assets/avatar/modular-r01');
+const AVATAR_ASSETS_ROOT = process.env.SYNOPSIS_AVATAR_ASSETS_ROOT;
 const ATTEMPT_LOG_PATH = process.env.SYNOPSIS_ATTEMPT_LOG ??
   (process.env.SYNOPSIS_VERSION_FILE ? '/var/lib/synopsis-game/data/attempts.jsonl' : resolve(MODULE_DIR, '../.local/attempts.jsonl'));
 const PROGRESSION_STORE = process.env.SYNOPSIS_PROGRESSION_STORE ??

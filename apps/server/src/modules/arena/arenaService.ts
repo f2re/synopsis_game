@@ -11,7 +11,7 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE = new RegExp('^[' + ALPHABET + ']{6}$');
 const RETENTION_MS = 24 * 60 * 60_000;
 
-type User = Pick<SessionUser, 'id' | 'roles' | 'displayName' | 'groupId' | 'status' | 'avatarPortrait'>;
+type User = Pick<SessionUser, 'id' | 'roles' | 'displayName' | 'groupId' | 'status' | 'avatar' | 'avatarPortrait'>;
 interface Options {
   contentRoot: string;
   storePath: string;
@@ -199,7 +199,7 @@ export class ArenaService {
           throw new ShiftError(409, 'Вы вышли из этой игры. Начните новую.', 'arena_left');
         }
       }
-      const player = { uid, name: user.displayName, portrait: user.avatarPortrait };
+      const player = { uid, name: user.displayName, avatar: user.avatar, portrait: user.avatarPortrait };
       move = { uid, at, action: cmd.action, requestId: cmd.requestId, player: structuredClone(player) };
     } else {
       if (!current || current.book.code !== cmd.code) {

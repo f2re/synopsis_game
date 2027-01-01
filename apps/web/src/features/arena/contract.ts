@@ -1,4 +1,4 @@
-import type { AvatarPortrait, ShiftTask } from '../../api';
+import type { AvatarPortrait, AvatarProfile, ShiftTask } from '../../api';
 
 export type ArenaMode = 'duel' | 'cup' | 'teams';
 export type ArenaAnswer = { value: number } | { choiceIndex: number };
@@ -11,6 +11,7 @@ export type ArenaAction =
 export interface ArenaPlayer {
   name: string;
   portrait?: AvatarPortrait;
+  avatar?: AvatarProfile;
   left: boolean;
 }
 export interface ArenaReview {

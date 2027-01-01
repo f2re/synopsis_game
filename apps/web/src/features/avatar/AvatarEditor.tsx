@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { worldAudio } from '@synopsis/world-engine';
 import { api, type AvatarProfile, type AvatarPortrait, type EquipmentResponse, type SessionUser } from '../../api';
+import { LiveHero } from './LiveHero';
 import { AvatarPreview, type AvatarDirection } from './AvatarPreview';
 import { isSavedAvatarPortrait, SavedAvatarPortrait } from './SavedAvatarPortrait';
 import { AvatarAppearance, AvatarOptionGrid } from './AvatarOptionGrid';
@@ -12,6 +13,16 @@ import { EquipmentBadges, EquipmentSummary } from './EquipmentBadges';
 import { useRewards } from '../rewards/useRewards';
 import { avatarDraftConflicts, avatarDraftStorage, clearAvatarDraft, mergeAvatarDraft, readAvatarDraft, sameAvatar, writeAvatarDraft, type AvatarDraft } from './avatarDraft';
 import './inventory.css';
+
+// Each character is just an appearance. Switching between them preserves
+// equipment, including earned items, and uses the existing save/draft format.
+const CHARACTERS = [
+  { name: 'Саша', hair: 'hair.wave', hairColor: 'haircolor.brown', skinTone: 'skin.light' },
+  { name: 'Варя', hair: 'hair.long', hairColor: 'haircolor.auburn', skinTone: 'skin.warm' },
+  { name: 'Миша', hair: 'hair.short', hairColor: 'haircolor.black', skinTone: 'skin.medium' },
+  { name: 'Лера', hair: 'hair.bob', hairColor: 'haircolor.blond', skinTone: 'skin.light' },
+  { name: 'Женя', hair: 'hair.curl', hairColor: 'haircolor.brown', skinTone: 'skin.deep' },
+] as const;
 
 interface AvatarEditorProps {
   user: SessionUser;
@@ -66,6 +77,16 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   accountId.current = user.id;
   const exitDialog = useRef<HTMLDialogElement>(null);
   const leaveDestination = useRef<'back' | 'rewards'>('back');
+  const stage = useRef<HTMLDivElement>(null);
+  const [smallScreen, setSmallScreen] = useState(false);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const media = matchMedia('(max-width: 760px) and (min-height: 540px)');
+    const sync = () => setSmallScreen(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
   const saveFooter = useRef<HTMLElement>(null);
   const dirty = !sameAvatar(avatar, savedAvatar);
   const portraitSaved = isSavedAvatarPortrait(savedPortrait);
@@ -75,6 +96,8 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   const draftNeedsRewards = Boolean(pendingDraft && EQUIPMENT_SLOTS.some(slot => OPTIONS[slot.id].some(item => item.rewardId && item.id === mergeAvatarDraft(pendingDraft, savedAvatar)[slot.id])));
   const hideHeadwear = section === 'appearance' && showFace && avatar.headwear !== 'headwear.none';
   const previewAvatar = compare ? savedAvatar : hideHeadwear ? { ...avatar, headwear: 'headwear.none' } : avatar;
+  const character = CHARACTERS.find(look => look.hair === previewAvatar.hair
+    && look.hairColor === previewAvatar.hairColor && look.skinTone === previewAvatar.skinTone);
   const saveRequired = dirty || !portraitSaved || portraitOutdated;
 
   useEffect(() => {
@@ -214,6 +237,15 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
     setShowFace(false);
     setCompare(false);
     setSelectedId(next.heldItem !== 'held.none' ? next.heldItem : next.top);
+    setNotice(null);
+    playClick();
+  }
+
+  function chooseCharacter({ hair, hairColor, skinTone }: typeof CHARACTERS[number]) {
+    setAvatar(current => ({ ...current, hair, hairColor, skinTone }));
+    setDirection('down');
+    setCompare(false);
+    setShowFace(false);
     setNotice(null);
     playClick();
   }
@@ -414,19 +446,33 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
                   <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" shapeRendering="crispEdges">
                     <path fill="currentColor" d="M5 3h14v4h2v5h-8v8h5v2H6v-2h5v-8H3V7h2zM5 13h2v5H5z"/>
                     <path fill="#f8ffff" opacity=".68" d="M7 5h2v4H7z"/>
-                  </svg>Свет
+                  </svg><span>Свет</span>
                 </button>
+                <div className="inventory-characters" role="group" aria-label="Выбор персонажа">
+                  {CHARACTERS.map(look => (
+                    <button type="button" key={look.name} className="inventory-character"
+                      aria-label={`Выбрать персонажа: ${look.name}`} aria-pressed={character === look}
+                      onClick={() => chooseCharacter(look)} title={look.name}>
+                      <AvatarPreview avatar={{ ...avatar, hair: look.hair, hairColor: look.hairColor, skinTone: look.skinTone,
+                        headwear: 'headwear.none', companion: 'companion.none' }} hairstyleThumbnail />
+                    </button>
+                  ))}
+                </div>
                 <button type="button" className="inventory-button inventory-compare" disabled={!dirty}
+                  title={compare ? 'Вернуть примерку' : 'Сравнить с профилем'}
                   aria-pressed={compare} onClick={() => { setCompare(!compare); playClick(); }}>
-                  {compare ? 'Вернуть примерку' : 'Сравнить с профилем'}
+                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" shapeRendering="crispEdges">
+                    <path fill="currentColor" d="M11 2h2v20h-2zM9 5H2v14h7v-2H4V7h5zM15 5h7v14h-7z"/>
+                  </svg>
+                  <span>{compare ? 'Вернуть примерку' : 'Сравнить с профилем'}</span>
                 </button>
               </div>
-              <div className="inventory-fitting__stage" tabIndex={0} role="group" aria-label="Примерка одежды. Стрелки влево и вправо — поворот."
+              <div ref={stage} className="inventory-fitting__stage" tabIndex={0} role="group" aria-label="Примерка одежды. Стрелки влево и вправо — поворот."
                 onKeyDown={handlePreviewKeys} onPointerDown={beginTurn} onPointerUp={finishTurn}
                 onLostPointerCapture={event => { if (turnStart.current?.pointer === event.pointerId) turnStart.current = null; }}
                 data-outfit-state={dirty ? 'draft' : 'saved'}>
                 <AvatarPreview avatar={previewAvatar} direction={direction} onRigLoaded={setRigRevision} />
-                <span className="inventory-fitting__state" role="status">{compare ? 'Образ в профиле' : hideHeadwear ? 'Головной убор скрыт только здесь' : dirty ? 'Примерка' : 'Сохранённый образ'}</span>
+                <span className="inventory-fitting__state" role="status">{character && !hideHeadwear && <strong>{character.name} · </strong>}{compare ? 'Образ в профиле' : hideHeadwear ? 'Головной убор скрыт только здесь' : dirty ? 'Примерка' : 'Сохранённый образ'}</span>
               </div>
             </section>
             <button type="button" className="inventory-dog" aria-label="Открыть каталог спутников" onClick={() => { focusSlot('companion'); playClick(); }}>
@@ -444,6 +490,17 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
               <button id="badges-tab" type="button" role="tab" tabIndex={section === 'badges' ? 0 : -1} aria-selected={section === 'badges'} aria-controls="badges-panel" className={`inventory-tab ${section === 'badges' ? 'is-active' : ''}`} onClick={() => setSection('badges')}><img className="inventory-tab-art" src={wardrobeIcon('badge.meteo')} alt="" width={32} height={32} />Знаки отличия</button>
               <button id="appearance-tab" type="button" role="tab" tabIndex={section === 'appearance' ? 0 : -1} aria-selected={section === 'appearance'} aria-controls="appearance-panel" className={`inventory-tab ${section === 'appearance' ? 'is-active' : ''}`} onClick={() => openSection('appearance')}><img className="inventory-tab-art" src={wardrobeIcon('headwear.cap')} alt="" width={32} height={32} />Внешность</button>
             </div>
+            {smallScreen && <div className="inventory-mirror">
+              <LiveHero avatar={previewAvatar} direction={direction} />
+              <button type="button" className="inventory-button" onClick={() => {
+                stage.current?.focus();
+                stage.current?.scrollIntoView({ block: 'center' });
+              }}>К образу</button>
+              <button type="button" className="inventory-button" onClick={() => {
+                saveFooter.current?.focus();
+                saveFooter.current?.scrollIntoView({ block: 'center' });
+              }}>К сохранению</button>
+            </div>}
             {section !== 'badges' && <div className="inventory-loadout" data-section={section}>
               <h2 className="inventory-subtitle">{dirty ? 'В примерке' : 'Сохранённые вещи'}</h2>
               <div className="inventory-slots" role="group" aria-label="Предметы на персонаже">

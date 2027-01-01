@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { assertPublicTaskSafe, type PublicTaskInstance, type TaskDefinition } from '@synopsis/content-engine';
 import { ArenaService } from './arenaService.js';
+import { DEFAULT_AVATAR } from '../identity/model.js';
 
 const contentRoot = resolve(import.meta.dirname, '../../../../../content');
 const bank: TaskDefinition[] = JSON.parse(readFileSync(join(contentRoot, 'tasks/kn01_level1_templates.json'), 'utf8')).tasks;
@@ -17,6 +18,7 @@ type Room = NonNullable<Awaited<ReturnType<ArenaService['handle']>>['room']>;
 type Player = Parameters<ArenaService['handle']>[0];
 const player = (i: number): Player => ({
   id: 'private-id-' + i, displayName: 'Игрок ' + i, groupId: 'private-group', roles: ['student'], status: 'active',
+  avatar: { ...DEFAULT_AVATAR, top: i % 2 ? 'top.sweater' : 'top.hoodie' },
 });
 const create = (mode = 'duel') => ({ action: 'create', requestId: randomUUID(), mode });
 const enter = (code: string) => ({ action: 'join', requestId: randomUUID(), code });
@@ -398,4 +400,17 @@ test('Команды после восстановления закрывают 
   assert.equal(end.pairs[0].reason, 'draw');
   assert.equal(end.pairs[0].review.length, 5);
   assert.deepEqual(end.pairs[0].score, [1, 1]);
+});
+
+test('Комплекты всех участников фиксируются при входе и сохраняются после перезапуска', async t => {
+  const game = await setup(t);
+  const host = player(0);
+  const { room } = await game.service.handle(host, create('teams'));
+  assert.ok(room);
+  host.avatar.top = 'top.shirt';
+  for (let i = 1; i < 4; i++) await game.get(i, enter(room.code));
+  await game.restart();
+  const seats = (await game.get(3)).players;
+  assert.deepEqual(seats.map(seat => seat.avatar), seats.map((_, i) => player(i).avatar));
+  assert.ok(seats.every(seat => !('uid' in seat)));
 });

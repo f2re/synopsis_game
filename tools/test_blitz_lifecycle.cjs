@@ -52,6 +52,7 @@ const deps = {
   '../avatar/SavedAvatarPortrait': portraitModule, '../ui': { PixelIcon: 'PixelIcon', PixelProgressBar: 'PixelProgressBar' },
   '../ui/radioGroupKeys': load('apps/web/src/features/ui/radioGroupKeys.ts'),
   '../levelOne/levelOneModel': load('apps/web/src/features/levelOne/levelOneModel.ts', {}, { crypto: { randomUUID: () => `fixture-start-${++requestId}` } }),
+  './DeskGuide': { DeskGuide: 'DeskGuide' },
   './StationPlotTask': { StationPlotTask: 'StationPlotTask' }, './ShiftWorkspace.css': {}, './BlitzWorkspace.css': {},
   './WorkroomBackdrop': require('./workroom_test_fixture.cjs'),
 };

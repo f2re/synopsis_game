@@ -10,6 +10,7 @@ async function testFrontsBrowser({ browser, base, fixture, capture, report }) {
   page.on('pageerror', e => errors.push(e.message));
   const button = name => page.getByRole('button', {name, exact:true});
   const feedback = page.locator('.front-feedback');
+  const guide = page.locator('.desk-guide--scene');
   try {
     await login(page, base, fixture, fixture.users[1]);
     await page.locator('.hub-screen[data-world-state="ready"]').waitFor();
@@ -17,8 +18,11 @@ async function testFrontsBrowser({ browser, base, fixture, capture, report }) {
     await button('Фронты на карте').click();
     await page.locator('.front-answers button:enabled').first().waitFor();
     await capture(page, 'fronts-name');
+    assert.equal(await guide.getAttribute('data-cue'), 'study');
+    assert.equal(await guide.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
     const legend = button('Условные знаки');
     await legend.click();
+    assert.equal(await guide.getAttribute('data-cue'), 'explain');
     assert.equal(await page.locator('#front-legend > div').count(), 4);
     await legend.press('Enter');
     assert.equal(await legend.getAttribute('aria-expanded'), 'false');
@@ -53,7 +57,10 @@ async function testFrontsBrowser({ browser, base, fixture, capture, report }) {
         await page.mouse.click(bounds.x + bounds.width*.629, bounds.y + bounds.height*195/410);
         await page.getByText(/Здесь сходятся три фронта/).waitFor();
         assert.equal(await feedback.count(),0);
+        assert.equal(await guide.getAttribute('data-cue'), 'consider');
         await page.setViewportSize({width:390,height:844});
+        assert.ok(await page.locator('.desk-guide--compact').isVisible());
+        assert.ok(await guide.isHidden());
         for (const b of await page.locator('.front-pin').all()) {
           const box = await b.boundingBox();
           assert.ok(box.width>=44 && box.height>=44);
@@ -65,6 +72,7 @@ async function testFrontsBrowser({ browser, base, fixture, capture, report }) {
       else await page.keyboard.press(String((index+(i===2?1:0))%4+1));
       await feedback.waitFor();
       assert.equal(await feedback.getAttribute('data-correct'),String(i!==2));
+      assert.equal(await guide.getAttribute('data-cue'), i === 2 ? 'review' : 'correct');
       if (i===0) {
         await page.reload();
         await feedback.waitFor();

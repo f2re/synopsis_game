@@ -110,7 +110,7 @@
   /* The station plot has a regression test for subpixel hit areas at 1366px.
      Its independently calibrated header, width, type and scroll stay in place. */
   .blitz-console.workroom-screen.blitz-shell:not(:has([data-kind=stationPlot])) {
-    --workroom-desk-width: clamp(min(880px, 94vw), 66vw, 1180px);
+    --workroom-desk-width: clamp(min(880px, 74vw), 66vw, 1180px);
     --desk-inset: max(20px, 100% - 100vw + 3vw);
     padding-top: clamp(20px, 50dvh - 365px, 156px);
   }
@@ -310,4 +310,10 @@
   }
   .blitz-console:not(:has([data-kind=stationPlot])) .blitz-profile .blitz-log { gap: 10px; }
   .blitz-console:not(:has([data-kind=stationPlot])) .blitz-log li { min-height: 54px; }
+}
+
+/* Reserve the left seat without touching the calibrated station diagram. */
+@media (min-width: 1024px) and (max-width: 1190px) and (min-height: 560px) and (forced-colors: none) {
+  .blitz-console:not(:has([data-kind=stationPlot])) .blitz-signal img { width: 32px; height: 32px; }
+  .blitz-console.workroom-screen.blitz-shell:not(:has([data-kind=stationPlot])) > .blitz-topbar.is-active { gap: 8px; }
 }

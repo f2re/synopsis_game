@@ -1,15 +1,15 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SessionUser, ShiftTask } from '../../api';
-import { SavedAvatarPortrait } from '../avatar/SavedAvatarPortrait';
 import { levelOneAnswer, newStudyRequestId, toggleLevelOneSign } from '../levelOne/levelOneModel';
 import { paintTerrain } from '../map/terrain';
 import { SynopticChart } from '../map/SynopticChart';
 import { PixelIcon } from '../ui/PixelIcon';
 import { PixelScrollArea } from '../ui/PixelScrollArea';
 import type { ArenaAction, ArenaMode, ArenaPair, ArenaRoom } from './contract';
-import { clock, Dashboard, Journal, squads, stage, StationSide } from './MatchBoard';
+import { clock, Dashboard, Journal, PlayerPortrait, squads, stage, StationSide } from './MatchBoard';
 import { useArena } from './useArena';
 import { Stadium } from './Stadium';
+import { Contestants } from './Contestants';
 import './arena.css';
 import './match.css';
 
@@ -128,7 +128,7 @@ function Waiting({ room, now }: { room: ArenaRoom; now: number }) {
       const player = room.players[index];
       return <div key={index}>
         {room.mode === 'teams' && <b className={'arena-squad-' + index % 2}>{squads[index % 2]}</b>}
-        <SavedAvatarPortrait size={40} portrait={player?.portrait} missingLabel={player ? 'Портрет не выбран' : 'Место свободно'} />
+        <PlayerPortrait player={player} size={40} />
         <span title={player?.name}>{player?.name || 'Ожидание'}</span>
       </div>;
     })}</div>}
@@ -275,6 +275,7 @@ export function ArenaScreen({ user, mode, onBack }: ArenaProps) {
     </header>
     <div className="arena-body">
       {room !== undefined && <Dashboard pair={pair} room={room} user={user} cup={cup} now={now} />}
+      <Contestants user={user} cup={cup} room={room} pair={pair} />
       {(error || unavailable) && <div className="arena-alert" role="alert">
         {unavailable ? 'Связь прервана. Обновляем состояние игры…' : error}
         <button disabled={!!busy} onClick={() => void request()}>Обновить</button>

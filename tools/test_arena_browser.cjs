@@ -112,6 +112,12 @@ async function playTeams(pages, fixture, capture, report) {
     await Promise.all(pages.map(async (page, seat) => {
       await page.locator('.arena-timer').getByText('Раунд ' + (i + 1) + ' из 5').waitFor();
       assert.deepEqual(await page.locator('.arena-points b').allTextContents(), score.map(String));
+      const actors = await page.locator('.arena-actor').evaluateAll(nodes => nodes.map(node => ({
+        desk: node.dataset.desk, slots: Object.keys(JSON.parse(node.querySelector('canvas').dataset.avatarKey)).length,
+      })));
+      assert.deepEqual(actors, [0, 1, 2, 3].map(index => ({
+        desk: String(Math.floor(index / 2) === (i + 1) % 2), slots: 11,
+      })), 'Each teammate brings a complete outfit and takes a turn at the console');
       // A long player name once pushed the second portrait under the map even
       // though the document and the panel themselves reported no overflow.
       const clipped = await page.locator('.arena-round form').evaluate(form => {

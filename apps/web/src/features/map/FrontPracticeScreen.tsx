@@ -1,3 +1,4 @@
+import { DeskGuide } from '../shift/DeskGuide';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, authenticatedRequest } from '../../api';
 import { WorkroomBackdrop } from '../shift/WorkroomBackdrop';
@@ -107,11 +108,17 @@ export function FrontPracticeScreen({onBack}: {onBack: () => void}) {
     return () => window.removeEventListener('keydown',key);
   });
 
+  const cue = error || ambiguous ? 'consider' : waiting ? 'study'
+    : done ? score === 4 ? 'finish' : 'explain'
+    : legend ? 'explain' : last ? last.correct ? 'correct' : 'review'
+    : task?.mode === 'locate' ? 'explain' : 'study';
+
   return <main className="workroom-screen front-room">
     <WorkroomBackdrop room="telegraph" interlude={!!done} />
+    <DeskGuide cue={cue} />
     <header className="front-status">
       <button type="button" onClick={onBack}>‹ На станцию</button>
-      <h1 tabIndex={-1}><PixelIcon name="cartography" size={40} alt="" />Фронты на карте</h1>
+      <h1 tabIndex={-1}><DeskGuide compact cue={cue} /><span className="front-cartography"><PixelIcon name="cartography" size={40} alt="" /></span>Фронты на карте</h1>
       <span>Верно <strong>{score} / 4</strong></span>
     </header>
     {session && !done && <aside className="front-mentor">
