@@ -29,6 +29,7 @@ const art = {
   },
   '../../../../../assets/source/characters/hero-r16/paintHero.mjs': {
     heroRevision: 'test-revision',
+    typingFrame: tick => Number(tick === 4),
     paintHero(sheets, profile, direction, pose, tick, seated) {
       draws.push({ sheets, profile, direction, pose, tick, seated });
       return new Uint8ClampedArray([sheets.id, 0, 0, 255]);
@@ -152,6 +153,16 @@ async function ready() {
   assert.equal(loads.at(-1).seated, true);
   await ready();
   assert.deepEqual(ctx.last.slice(1), [224, 192, 0, 0]);
+  runner.render({ pose: 'idle' });
+  await ready();
+  const resting = draws.length;
+  now += 500;
+  [...timers][0]();
+  assert.equal(draws.length, resting + 1, 'Keyboard movement refreshes without a blink');
+  assert.equal(draws.at(-1).tick, 4);
+  media.matches = true; media.emit('change');
+  assert.equal(draws.at(-1).tick, 0);
+  assert.equal(timers.size, 0);
   const lastFrame = ctx.last;
   runner.render({ pose: 'win' });
   runner.unmount(); wrapper.unmount();

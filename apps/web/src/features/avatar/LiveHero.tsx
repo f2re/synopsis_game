@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { AvatarProfile } from '../../api';
-import { paintHero, type HeroPose, type Sheets } from '../../../../../assets/source/characters/hero-r16/paintHero.mjs';
+import { paintHero, typingFrame, type HeroPose, type Sheets } from '../../../../../assets/source/characters/hero-r16/paintHero.mjs';
 import { loadHero } from './heroArt';
 
 interface Props {
@@ -39,7 +39,8 @@ export function LiveHero({ avatar, direction = 'down', pose = 'idle', className,
       const run = animated && reducedMotion !== 'true' && lowPower !== 'true' && !motion.matches && !document.hidden;
       const tick = run ? Math.floor((performance.now() - start) / 125) + phase : 0;
       const state = pose === 'walk' ? tick : Number(tick%33 >= 12 && tick%33 < 25) + 2*Number(tick%41 === 22 || tick%67 === 52)
-        + 4*Number(tick%61 >= 6 && tick%61 < 12) + 8*Number(tick%36 === 19);
+        + (seated ? (pose === 'idle' ? 4*typingFrame(tick) : 0)
+          : 4*Number(tick%61 >= 6 && tick%61 < 12) + 8*Number(tick%36 === 19));
       if (state !== previous) {
         previous = state;
         frame.data.set(paintHero(sheets, avatar, direction, pose, tick, seated));

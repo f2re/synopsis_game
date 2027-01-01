@@ -48,13 +48,25 @@ async function checkPoses(saveSheet) {
         };
         for (const [p, [pose, tick]] of poses.entries()) {
           const label = [characterId, hair, top, pose, tick].join('/');
-          async function render(direction, avatar) {
+          async function render(direction, avatar, at = tick) {
             const pages = await loadHero(avatar, direction, true, pose, true);
-            const rgba = paintHero(pages, avatar, direction, pose, tick, true);
+            const rgba = paintHero(pages, avatar, direction, pose, at, true);
             if (rgba.length !== width * height * 4) throw Error('Invalid frame size ' + label);
             return new Uint32Array(rgba.buffer, rgba.byteOffset, width * height);
           }
           const right = await render('right', profile);
+          if (p === 0) {
+            const typing = await render('right', profile, 4);
+            // Same breath phase, with just the eyelids changing at tick 22.
+            const eyesOpen = await render('right', profile, 21);
+            const blinking = await render('right', profile, 22);
+            const changed = (a, b, from, to) => a.subarray(width * from, width * to)
+              .some((pixel, i) => pixel !== b[width * from + i]);
+            if (changed(right, typing, 0, 140) || !changed(right, typing, 150, height))
+              throw Error('Typing must move the hands independently of the face ' + label);
+            if (!changed(eyesOpen, blinking, 40, 95) || changed(eyesOpen, blinking, 100, height))
+              throw Error('Blink must change the eyes alone ' + label);
+          }
           const left = await render('left', profile);
           const occupied = await render('right', { ...profile, heldItem: ['held.tablet', 'held.map-folder', 'held.pencil'][p % 3] });
           const rgba = new Uint8ClampedArray(right.buffer, right.byteOffset, right.byteLength);

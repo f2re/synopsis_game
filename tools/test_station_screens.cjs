@@ -32,7 +32,7 @@ const firstVisit = phases.size === 1 && phases.has('first-visit');
 for (const phase of phases) assert.ok(firstVisit || supportedPhases.includes(phase), `Unknown test phase ${phase}`);
 const report = { phases: [...phases], status: 'RUNNING', engine: browserName, browser: '', productionAssets: true, realServer: true, cases: [], errors: [], screenshots: [] };
 fs.mkdirSync(output, { recursive: true });
-let apiProcess, webServer, browser, nativeChrome;
+let apiProcess, webServer, browser, nativeChrome, nativeClosed;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function reservePort() { const server = http.createServer(); server.listen(0, '127.0.0.1'); await once(server, 'listening'); const port = server.address().port; await new Promise(resolve => server.close(resolve)); return port; }
 async function startServers() {
@@ -84,6 +84,8 @@ async function openNativeLifecycleBrowser() {
     `--user-data-dir=${path.join(temp, 'native-browser')}`, '--window-size=1280,1000',
     ...(process.env.STATION_BROWSER_HEADED === 'true' ? [] : ['--headless=new']), 'about:blank',
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  // Subscribe before connecting. Chromium can exit while Playwright disconnects.
+  nativeClosed = new Promise(resolve => nativeChrome.once('close', resolve));
   const log = fs.createWriteStream(path.join(output, 'native-browser.log'));
   nativeChrome.stdout.pipe(log); nativeChrome.stderr.pipe(log);
   for (let n = 0; n < 80; n++) {
@@ -454,8 +456,11 @@ async function waitForCampus(page) {
 }).finally(async () => {
   fs.writeFileSync(path.join(output, 'browser-report.json'), JSON.stringify(report, null, 2) + '\n');
   if (browser) await browser.close();
-  if (nativeChrome?.exitCode === null) { const done = once(nativeChrome, 'exit'); nativeChrome.kill('SIGTERM'); await done; }
+  if (nativeChrome?.exitCode === null && nativeChrome.signalCode === null) nativeChrome.kill('SIGTERM');
+  if (nativeClosed) await nativeClosed;
   if (webServer) await new Promise(resolve => webServer.close(resolve));
   if (apiProcess?.exitCode === null) { const done = once(apiProcess, 'exit'); apiProcess.kill('SIGTERM'); await done; }
-  fs.rmSync(temp, { recursive: true, force: true });
+  // A Chromium helper can flush Default/ after the parent has closed its pipes.
+  // Retry transient filesystem conflicts, but propagate persistent failures.
+  await fs.promises.rm(temp, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
 });
