@@ -1,4 +1,4 @@
-import { identity, type Sheets } from '../../../../../assets/source/characters/hero-r16/paintHero.mjs';
+import { deskSheet, type Sheets } from '../../../../../assets/source/characters/hero-r16/paintHero.mjs';
 import type { AvatarProfile } from '../../api';
 
 const urls = import.meta.glob<string>('../../../../../assets/source/characters/hero-r16/*.{png,webp}', {
@@ -29,12 +29,14 @@ function page(name: string): Promise<Page> {
 
 export async function loadHero(avatar: AvatarProfile, direction: string, seated: boolean, pose = 'idle', animated = false): Promise<Sheets> {
   const head = direction === 'down' ? 'heads' : direction === 'up' ? 'rear' : 'sides';
-  const names = seated ? [identity(avatar), 'kit'] : [head, 'kit', 'outfits'];
+  const expression = pose === 'win' ? 'joy' : pose === 'ready' || pose === 'submit' ? 'heads' : 'focus';
+  const names = seated ? [deskSheet(avatar), 'kit', expression] : [head, 'kit', 'outfits'];
   if (!seated) {
     if (head === 'sides' && pose === 'walk') names.push('walk');
     if (head === 'heads' && animated && avatar.heldItem === 'held.none') names.push('gesture');
     if (head === 'heads' && (pose === 'win' || pose === 'ready')) names.push('joy');
   }
+  if ((seated && expression === 'focus') || (!seated && head === 'heads' && animated)) names.push('lids');
   const pages = await Promise.all(names.map(page));
-  return seated ? { desk: pages[0], kit: pages[1] } : Object.fromEntries(names.map((name,i) => [name,pages[i]]));
+  return Object.fromEntries(names.map((name,i) => [seated && i === 0 ? 'desk' : name, pages[i]]));
 }

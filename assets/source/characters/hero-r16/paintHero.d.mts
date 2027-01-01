@@ -4,5 +4,6 @@ type Look = Record<'hair' | 'hairColor' | 'skinTone' | 'headwear' | 'top' | 'bot
   'footwear' | 'heldItem' | 'backpack' | 'companion' | 'badge', string> & { characterId?: string };
 export type Sheets = Record<string,{width: number; pixels: Uint8Array | Uint8ClampedArray}>;
 export function identity(profile: Look): string;
+export function deskSheet(profile: Look): string;
 export function paintHero(sheets: Sheets, profile: Look, direction?: 'left' | 'right' | 'up' | 'down',
   pose?: HeroPose, tick?: number, seated?: boolean): Uint8ClampedArray;
