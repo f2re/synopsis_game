@@ -225,7 +225,18 @@ async function checkWorldLoading({ base, browser, report, capture, waitForCampus
   const profile = stationSelection.stationArt;
   const manifestPath = profile === 'r09' ? 'packages/world-engine/src/assets/hub/r09-manifest.json' : 'packages/world-engine/src/assets/hub/r01-approval.json';
   const { assets } = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  const texture = (assets.find(asset => asset.role === 'architecture-ground') || assets[0]).url;
+  const panorama = await page.locator('.world-canvas-host > div[data-scene="hub"]').evaluate(node =>
+    node.dataset.station && JSON.parse(node.dataset.station).panorama);
+  // R14 bundles the three lighting plates with content hashes. Probe the real
+  // required sunset plate even on a daytime run, not a retired R09 facade.
+  const texture = panorama === 'r14' ? [...requested].find(url => /\/01_hub-[^/]+\.webp$/.test(url))
+    : (assets.find(asset => asset.role === 'architecture-ground') || assets[0]).url;
+  if (panorama === 'r14') {
+    for (const name of ['01_day', '01_night', 'guide']) {
+      assert.ok([...requested].some(url => url.includes('/' + name + '-') && url.endsWith('.webp')), name);
+    }
+    assert.ok(!requested.has(assets.find(asset => asset.role === 'architecture-ground').url));
+  }
   assert.ok(requested.has(texture), 'The loading failure targets a required texture requested by the actual selected scene');
   let release;
   const held = new Promise(resolve => { release = resolve; });
