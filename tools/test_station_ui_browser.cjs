@@ -242,14 +242,16 @@ async function checkWorldLoading({ base, browser, report, capture, waitForCampus
   const held = new Promise(resolve => { release = resolve; });
   const delayed = async route => { await held; await route.continue(); };
   await page.route('**' + texture, delayed);
-  await page.goto(base);
+  // This required texture also paints the arrival screen. Firefox waits for
+  // CSS images before window.load, which is deliberately blocked until release.
+  await page.goto(base, { waitUntil: 'domcontentloaded' });
   await page.locator('.hub-screen[data-world-state="loading"]').waitFor();
   await page.getByRole('heading', { name: 'Открываем станцию…', exact: true }).waitFor();
   await page.locator('.hub-dock__route').click();
   await page.getByRole('dialog', { name: 'На станции', exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await capture(page, 'ui-world-loading');
-  release(); await waitForCampus(page); await page.unroute('**' + texture, delayed);
+  release(); await page.waitForLoadState('load'); await waitForCampus(page); await page.unroute('**' + texture, delayed);
 
   const failed = route => route.abort('failed');
   await page.route('**' + texture, failed);
