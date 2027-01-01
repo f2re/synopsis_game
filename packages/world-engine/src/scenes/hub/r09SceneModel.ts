@@ -59,7 +59,7 @@ const ARCHIVE_FOOT_Y = 222;
 const LOWER_ENTRANCE_Y = Math.max(...R09_ENTRANCES.map(({ y }) => y));
 
 /** Both views share one camera and the original terrace coordinates. */
-export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRatio = 1, requestedMode?: R09ViewMode, requestedCenterX?: number): R09Viewport {
+export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRatio = 1, requestedMode?: R09ViewMode, requestedCenterX?: number, quay = false): R09Viewport {
   const width = Math.max(1, Math.round(positive(bufferWidth, 512)));
   const height = Math.max(1, Math.round(positive(bufferHeight, 288)));
   const ratio = positive(pixelRatio, 1);
@@ -103,8 +103,12 @@ export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRati
   const visibleWidth = width / zoom, visibleHeight = height / zoom;
   const desiredX = requestedCenterX !== undefined && Number.isFinite(requestedCenterX) ? requestedCenterX : portrait ? 228 : 256;
   const westEdge = visibleWidth / 2;
-  const portraitY = Math.max(170, LOWER_ENTRANCE_Y - visibleHeight / 2 + doorClearance / zoom);
-  const desiredY = portrait ? portraitY : cssHeight <= 560 ? (desiredX <= westEdge + 1 ? 165 : 190) : 144;
+  const portraitY = Math.max(170, (quay ? QUAY_DOORS.hall[1] : LOWER_ENTRANCE_Y) - visibleHeight / 2 + doorClearance / zoom);
+  // In a shallow close-up the new radar and laboratory sit higher. Move the
+  // whole camera, never the hit targets, to clear both rows of controls.
+  const west = desiredX <= westEdge + 1;
+  const shortCenter = quay ? (west ? 148 : 174) : (west ? 165 : 190);
+  const desiredY = portrait ? portraitY : cssHeight <= 560 ? shortCenter : 144;
   const x = clamp(desiredX, visibleWidth / 2, R09_SOURCE_WIDTH - visibleWidth / 2);
   // A landscape cover projects the whole authored width when it can. Keep
   // the radar's roof in the upper frame and let the dock overlay lower paving.
@@ -130,10 +134,10 @@ export function r09Viewport(bufferWidth: number, bufferHeight: number, pixelRati
     canPanLeft: left > 1 / zoom, canPanRight: right < R09_SOURCE_WIDTH - 1 / zoom };
 }
 
-export function r09Pan(viewport: R09Viewport, direction: 'left' | 'right'): R09Viewport {
+export function r09Pan(viewport: R09Viewport, direction: 'left' | 'right', quay = false): R09Viewport {
   if (!(direction === 'left' ? viewport.canPanLeft : viewport.canPanRight)) return viewport;
   return r09Viewport(viewport.bufferWidth, viewport.bufferHeight, viewport.pixelRatio, viewport.mode,
-    viewport.centerX + (direction === 'left' ? -1 : 1) * viewport.visibleSourceBounds[2] * .68);
+    viewport.centerX + (direction === 'left' ? -1 : 1) * viewport.visibleSourceBounds[2] * .68, quay);
 }
 
 // Reserve the right-hand camera panel with a small margin at every zoom.
@@ -174,7 +178,14 @@ export function r09InteractionLayout(viewport: R09Viewport, quay = false): World
   occupied.push(cameraPanel(viewport));
   for (const entry of R09_ENTRANCES) {
     const target = targets.find(({ id }) => id === entry.id);
-    const [cx, cy, w, minWidth] = quay && entry.id === 'cartography' ? [83, 126, 74, 142] : SIGNS[entry.id];
+    const [cx, baseY, w, minWidth] = SIGNS[entry.id];
+    // A 44px strip projects onto more of the wall at a small scale. Reserve
+    // the upper edge of the dome and the lower trim of the tournament fascia.
+    const closeSigns = scale < 1.9;
+    const cy = !quay ? baseY :
+      entry.id === 'cartography' ? (closeSigns ? 130 : 126) :
+      closeSigns && entry.id === 'radar' ? 70 :
+      entry.id === 'hall' && scale < 2.75 ? (closeSigns ? 166 : 162) : baseY;
     const sx = Math.round((offsetX + cx * zoom) / pixelRatio);
     const sy = Math.round((offsetY + cy * zoom) / pixelRatio);
     const widths = [Math.round(clamp(w * scale, minWidth, 276)), minWidth, TOUCH_TARGET_SIZE];

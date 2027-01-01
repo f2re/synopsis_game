@@ -53,15 +53,15 @@ test('detail covers every supported buffer with a whole or half backing-pixel sc
   }
 });
 test('all six real entrances remain reachable through the panorama at every viewport', () => {
-  for (const [w,h] of [[1366,768],[390,844],[844,390],[320,568]]) for (const dpr of [1,2]) {
-    const seen=new Set<string>(); let v=r09Viewport(w*dpr,h*dpr,dpr,'detail');
-    for(let i=0;i<10 && v.canPanLeft;i++)v=r09Pan(v,'left');
+  for (const quay of [false,true]) for (const [w,h] of [[1366,768],[390,844],[844,390],[320,568]]) for (const dpr of [1,2]) {
+    const seen=new Set<string>(); let v=r09Viewport(w*dpr,h*dpr,dpr,'detail',undefined,quay);
+    for(let i=0;i<10 && v.canPanLeft;i++)v=r09Pan(v,'left',quay);
     for(let i=0;i<16;i++) {
-      for(const box of r09EntranceTargets(v)) {
+      for(const box of r09EntranceTargets(v,quay)) {
         seen.add(box.id); assert.ok(box.width>=44 && box.height>=44);
         assert.ok(box.x>=0 && box.y>=0 && box.x+box.width<=w && box.y+box.height<=h);
       }
-      if(!v.canPanRight)break; v=r09Pan(v,'right');
+      if(!v.canPanRight)break; v=r09Pan(v,'right',quay);
     }
     assert.deepEqual([...seen].sort(),R09_ENTRANCES.map(x=>x.id).sort(),`${w}x${h} DPR${dpr}`);
   }
@@ -178,5 +178,15 @@ test('the archive pair and their contact shadows clear the console in desktop cl
     const view = r09Viewport(width, height, ratio, 'detail');
     const footY = (view.offsetY + 222 * view.zoom) / ratio;
     assert.ok(footY <= h - view.safeBottom - 8, w + ' at DPR ' + dpr);
+  }
+});
+
+test('quay keeps all six labels above the dock without reducing them to markers', () => {
+  for (const [w,h] of [[844,390],[1024,560],[1280,720],[1366,768],[1672,941],[1920,1080]]) {
+    for (const dpr of [1,2]) {
+      const v = r09Viewport(w*dpr,h*dpr,dpr,'overview',undefined,true);
+      const layout = r09InteractionLayout(v,true);
+      assert.equal(layout.filter(t => t.sign && !t.sign.compact).length, 6, w+' at '+dpr);
+    }
   }
 });

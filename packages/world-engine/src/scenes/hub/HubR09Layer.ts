@@ -200,7 +200,7 @@ export class HubR09Layer {
       }),
       worldBridge.on<'left'|'right'>('ui:station_pan', (direction) => {
         if (direction !== 'left' && direction !== 'right') return;
-        const next = r09Pan(this.viewport, direction);
+        const next = r09Pan(this.viewport, direction, !!this.quay);
         if (next === this.viewport) return;
         this.requestedCenterX = next.centerX; this.resize();
       }),
@@ -293,7 +293,7 @@ export class HubR09Layer {
       this.requestedCenterX = undefined;
     }
     this.viewport = r09Viewport(this.scene.scale.width, this.scene.scale.height,
-      ratio, this.requestedViewMode, this.requestedCenterX);
+      ratio, this.requestedViewMode, this.requestedCenterX, !!this.quay);
     const view = this.viewport;
     // Canvas's roundPixels adds half a source pixel to each sprite size.
     // Fractional scales also need a shared unsnapped projection across planes.

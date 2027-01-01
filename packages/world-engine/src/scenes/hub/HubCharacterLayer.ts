@@ -106,7 +106,7 @@ export interface StationActorLighting {
 }
 
 type CrowdActor = { actor: Actor; plan: ReturnType<typeof stationCrowdPlan>[number] };
-export interface HubCharacterLayerOptions { profile?: 'r01' | 'r09' }
+export interface HubCharacterLayerOptions { profile?: 'r01' | 'r09'; quay?: boolean }
 
 export interface StationCharacterPlacement {
   placeActor: (definition: WorldCharacterDefinition) => WorldCharacterDefinition | undefined;
@@ -137,6 +137,7 @@ export class HubCharacterLayer {
   private visitors = 0;
   private destroyed = false;
   private readonly profile: 'r01' | 'r09';
+  private readonly quay: boolean;
   private readonly placement?: StationCharacterPlacement;
   private r09Placed = false;
   private readonly contactShadows?: Phaser.GameObjects.Graphics;
@@ -145,6 +146,7 @@ export class HubCharacterLayer {
 
   constructor(private readonly scene: Phaser.Scene, options: HubCharacterLayerOptions | StationCharacterPlacement = {}) {
     this.profile = 'profile' in options ? options.profile ?? 'r01' : 'r01';
+    this.quay = this.profile === 'r09' && 'quay' in options && options.quay === true;
     this.placement = 'placeActor' in options ? options : undefined;
     this.layout = getR01Layout(scene.scale.width, scene.scale.height, scene.registry.get('world.pixelRatio'));
     if (this.profile === 'r09') {
@@ -209,7 +211,6 @@ export class HubCharacterLayer {
     return this.profile === 'r09' ? r09CharacterDefinition(source, this.quay) : this.placement ? this.placement.placeActor(source) : source;
   }
 
-  private get quay() { return this.scene.textures.exists('quay.sunset') && this.scene.textures.exists('quay.day') && this.scene.textures.exists('quay.night'); }
 
   private getCrowdPlan() {
     return this.profile === 'r09' ? r09CrowdPlan(this.quay) : this.placement?.crowd ?? stationCrowdPlan(this.layout.portrait);

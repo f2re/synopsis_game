@@ -394,6 +394,20 @@ for (const hz of [30, 60]) {
   assert.deepEqual(snapshot(), atStart, 'Restoring motion cannot revive stale route phases');
   layer.destroy();
 }
+// The R14 route is requested by the scene, independent of cached textures.
+{
+  const quay = makeScene();
+  quay.registry.set('world.characters.manifest', r09Pack);
+  quay.textures.get = key => r09Geometry.get(key);
+  const actors = new HubCharacterLayer(quay, { profile: 'r09', quay: true });
+  const definition = r09Pack.actors.find(actor => actor.id === 'character.r01.observer');
+  const key = assets.characterTextureKey(definition.clips.walk.assetId);
+  const observer = quay.images.find(image => image.key === key);
+  assert.deepEqual([observer.x, observer.y], [121, 219]);
+  assert.equal(observer.depth, r09Actors.r09ActorDepth(219));
+  assert.deepEqual([...r09Actors.r09CharacterDefinition(definition, true).motion.patrol.landscape], [116, 143]);
+  actors.destroy();
+}
 for (const [width, height] of [[1366, 768], [390, 844], [844, 390]]) {
   const stationScene = makeScene();
   stationScene.scale.width = width; stationScene.scale.height = height;

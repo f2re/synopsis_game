@@ -116,7 +116,7 @@ export class HubScene extends Phaser.Scene {
       }
       this.timeOfDay = new HubTimeOfDay(r01Assets.scene.world_location);
       this.r09Layer = new HubR09Layer(this, this.timeOfDay.getCurrentPhase());
-      this.characterLayer = new HubCharacterLayer(this, { profile: 'r09' });
+      this.characterLayer = new HubCharacterLayer(this, { profile: 'r09', quay: this.quay });
       this.setupBridge();
       this.applyDayPhase(this.timeOfDay.getCurrentPhase());
       worldBridge.notifySeasonChanged(this.season);
