@@ -80,6 +80,8 @@ async function runLevelOneChecks({ base, browser, report, capture, fixture }) {
       await page.getByRole('button', { name: 'Настроить персонажа', exact: true }).click();
       await page.waitForURL(url => url.pathname === '/profile/avatar' && url.searchParams.get('returnTo') === '/level-one');
       await page.locator('canvas[data-avatar-renderer="editor-static"]').waitFor();
+      const hero = [{ id: 'sasha', name: 'Саша' }, { id: 'varya', name: 'Варя' }, { id: 'zhenya', name: 'Женя' }][viewportIndex];
+      await page.getByRole('button', { name: 'Выбрать персонажа: ' + hero.name, exact: true }).click();
       await page.getByRole('button', { name: 'На площадке', exact: true }).click();
       await page.getByRole('region', { name: 'Тон кожи', exact: true }).locator('button[aria-pressed="false"]').first().click();
       const saved = (await responseAfter(page,
@@ -87,7 +89,8 @@ async function runLevelOneChecks({ base, browser, report, capture, fixture }) {
         '/api/identity/avatar', 'PATCH')).user;
       await page.waitForURL(url => url.pathname === '/level-one');
       assert.ok(saved.avatarPortrait?.sha256, 'Navigation follows an acknowledged saved portrait');
-      assert.equal(Object.keys(saved.avatar).length, 11, 'All appearance slots reach the actual save');
+      assert.equal(saved.avatar.characterId, hero.id, 'Entering the level retains the selected face');
+      assert.equal(Object.keys(saved.avatar).filter(field => field !== 'characterId').length, 11, 'All appearance slots reach the actual save');
       assert.equal(starts, 0, 'Saving the character returns to the level without starting it');
       const startLabel = before.session ? 'Пройти уровень ещё раз' : 'Начать первый уровень';
       let run = await responseAfter(page, () => page.getByRole('button', { name: startLabel, exact: true }).click(), '/api/level-one', 'POST', 201);

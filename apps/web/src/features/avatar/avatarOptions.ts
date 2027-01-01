@@ -1,7 +1,21 @@
 import type { AvatarProfile } from '../../api';
 
-export type EquipmentSlot = Exclude<keyof AvatarProfile, 'skinTone' | 'hair' | 'hairColor'>;
+export type AvatarSlot = Exclude<keyof AvatarProfile, 'characterId'>;
+export type EquipmentSlot = Exclude<AvatarSlot, 'skinTone' | 'hair' | 'hairColor'>;
 export type InventoryCategory = 'all' | 'wardrobe' | 'gear' | 'companion';
+
+export const CHARACTERS = [
+  { id: 'sasha', name: 'Саша', hair: 'hair.wave', hairColor: 'haircolor.brown', skinTone: 'skin.light' },
+  { id: 'varya', name: 'Варя', hair: 'hair.long', hairColor: 'haircolor.auburn', skinTone: 'skin.warm' },
+  { id: 'misha', name: 'Миша', hair: 'hair.short', hairColor: 'haircolor.black', skinTone: 'skin.medium' },
+  { id: 'lera', name: 'Лера', hair: 'hair.bob', hairColor: 'haircolor.blond', skinTone: 'skin.light' },
+  { id: 'zhenya', name: 'Женя', hair: 'hair.curl', hairColor: 'haircolor.brown', skinTone: 'skin.deep' },
+] as const;
+
+// Profiles from R15 did not have a separate face selector.
+export function characterFor(avatar: AvatarProfile) {
+  return CHARACTERS.find(look => avatar.characterId ? look.id === avatar.characterId : look.hair === avatar.hair) ?? CHARACTERS[2];
+}
 
 export interface OptionItem {
   id: string;
@@ -23,7 +37,7 @@ export interface StylePreset {
 export const wardrobeIcon = (id: string) => `/assets/items/wardrobe/${id}.png?v=station-r02-20261116`;
 
 /** IDs are the persisted identity contract, not display labels or image filenames. */
-export const OPTIONS: Record<keyof AvatarProfile, OptionItem[]> = {
+export const OPTIONS: Record<AvatarSlot, OptionItem[]> = {
   skinTone: [
     { id: 'skin.light', name: 'Светлый', color: '#f2be96', desc: 'Светлый тон кожи' },
     { id: 'skin.warm', name: 'Тёплый', color: '#e19f69', desc: 'Тёплый тон кожи' },

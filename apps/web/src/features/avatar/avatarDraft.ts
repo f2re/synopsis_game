@@ -1,5 +1,5 @@
 import type { AvatarProfile } from '../../api';
-import { OPTIONS } from './avatarOptions';
+import { CHARACTERS, OPTIONS, type AvatarSlot } from './avatarOptions';
 
 export interface AvatarDraft {
   version: 1;
@@ -8,19 +8,21 @@ export interface AvatarDraft {
 }
 
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-const AVATAR_FIELDS = Object.keys(OPTIONS) as Array<keyof AvatarProfile>;
+const AVATAR_FIELDS = Object.keys(OPTIONS) as AvatarSlot[];
 const draftKey = (userId: string) => `synopsis.avatar-draft.v1:${encodeURIComponent(userId)}`;
 
 function validAvatar(value: unknown): value is AvatarProfile {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
-  return Object.keys(candidate).length === AVATAR_FIELDS.length && AVATAR_FIELDS.every((field) =>
+  const hasFace = Object.hasOwn(candidate, 'characterId');
+  if (hasFace && !CHARACTERS.some(look => look.id === candidate.characterId)) return false;
+  return Object.keys(candidate).length === AVATAR_FIELDS.length + Number(hasFace) && AVATAR_FIELDS.every((field) =>
     Object.prototype.hasOwnProperty.call(candidate, field) && OPTIONS[field].some((option) => option.id === candidate[field]),
   );
 }
 
 export function sameAvatar(first: AvatarProfile, second: AvatarProfile): boolean {
-  return AVATAR_FIELDS.every((field) => first[field] === second[field]);
+  return first.characterId === second.characterId && AVATAR_FIELDS.every((field) => first[field] === second[field]);
 }
 
 /** Cosmetic drafts belong to one account in one tab; the server remains authoritative. */
@@ -60,11 +62,13 @@ export function mergeAvatarDraft(draft: AvatarDraft, saved: AvatarProfile): Avat
   for (const field of AVATAR_FIELDS) {
     if (draft.avatar[field] !== draft.base[field]) merged[field] = draft.avatar[field];
   }
+  if (draft.avatar.characterId !== draft.base.characterId && draft.avatar.characterId) merged.characterId = draft.avatar.characterId;
   return merged;
 }
 
 export function avatarDraftConflicts(draft: AvatarDraft, saved: AvatarProfile): Array<keyof AvatarProfile> {
-  return AVATAR_FIELDS.filter((field) => draft.avatar[field] !== draft.base[field] &&
+  const fields: Array<keyof AvatarProfile> = [...AVATAR_FIELDS, 'characterId'];
+  return fields.filter((field) => draft.avatar[field] !== draft.base[field] &&
     saved[field] !== draft.base[field] && saved[field] !== draft.avatar[field]);
 }
 

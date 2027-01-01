@@ -1,7 +1,9 @@
 export type UserRole = 'student' | 'instructor' | 'content_author' | 'method_reviewer' | 'display' | 'admin';
 export type UserStatus = 'active' | 'disabled';
 
+export type CharacterId = 'sasha' | 'varya' | 'misha' | 'lera' | 'zhenya';
 export interface AvatarProfile {
+  characterId?: CharacterId;
   skinTone: string;
   hair: string;
   hairColor: string;

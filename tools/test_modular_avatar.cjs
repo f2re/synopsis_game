@@ -202,14 +202,28 @@ async function screenChecks() {
   assert.equal(savedUsers.length, 0);
   // The accepted response must describe the fitting actually submitted. A server
   // fixture cannot silently replace unrelated hair, headwear or footwear choices.
-  for (const [slot, value] of Object.entries(second.avatar)) {
+  const outfit = examples[1];
+  for (const [slot, value] of Object.entries(outfit.avatar)) {
     if (draft(runner)[slot] !== value) equip(runner, slot, value);
   }
-  const success = save(runner), accepted = user('save-A', second);
+  const success = save(runner), accepted = user('save-A', outfit);
+  assert.deepEqual({ ...success.avatar }, outfit.avatar);
   success.resolve(accepted); await flush(runner);
   assert.equal(savedUsers.length, 1); assert.equal(savedUsers[0], accepted);
-  assert.deepEqual({ ...draft(runner) }, second.avatar);
-  assert.equal(portraitNode(runner).props.portrait.pngDataUrl, second.avatarPortrait.pngDataUrl, 'Use the authoritative returned PNG, never a client crop');
+  assert.deepEqual({ ...draft(runner) }, outfit.avatar);
+  assert.equal(portraitNode(runner).props.portrait.pngDataUrl, outfit.avatarPortrait.pngDataUrl, 'Use the authoritative returned PNG, never a client crop');
+  // Changing hair pins a legacy profile's original face. Choosing a new face
+  // then preserves all eight equipment slots through another haircut.
+  equip(runner, 'hair', 'hair.long');
+  assert.equal(draft(runner).characterId, 'misha');
+  for (const look of options.CHARACTERS) {
+    const choice = () => nodes(runner.output).find(node => node.props['data-character'] === look.id);
+    choice().props.onClick(); runner.render();
+    equip(runner, 'hair', look.hair === 'hair.curl' ? 'hair.bob' : 'hair.curl');
+    assert.equal(choice().props['aria-pressed'], true);
+    assert.equal(draft(runner).characterId, look.id);
+    for (const slot of options.EQUIPMENT_SLOTS) assert.equal(draft(runner)[slot.id], outfit.avatar[slot.id]);
+  }
   runner.unmount();
 
   const race = makeEditor('race-A'); await flush(race);

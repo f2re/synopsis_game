@@ -5,7 +5,7 @@ import { LiveHero } from './LiveHero';
 import { AvatarPreview, type AvatarDirection } from './AvatarPreview';
 import { isSavedAvatarPortrait, SavedAvatarPortrait } from './SavedAvatarPortrait';
 import { AvatarAppearance, AvatarOptionGrid } from './AvatarOptionGrid';
-import { EQUIPMENT_SLOTS, INVENTORY_ITEMS, OPTIONS, STYLE_PRESETS, wardrobeIcon, type EquipmentSlot, type InventoryCategory, type InventoryItem } from './avatarOptions';
+import { CHARACTERS, characterFor, type AvatarSlot, EQUIPMENT_SLOTS, INVENTORY_ITEMS, OPTIONS, STYLE_PRESETS, wardrobeIcon, type EquipmentSlot, type InventoryCategory, type InventoryItem } from './avatarOptions';
 import { readHubPreferences } from '../hub/hubPreferences';
 import { keepTabInDialog } from '../ui/modalFocus';
 import { PixelScrollArea } from '../ui/PixelScrollArea';
@@ -13,16 +13,6 @@ import { EquipmentBadges, EquipmentSummary } from './EquipmentBadges';
 import { useRewards } from '../rewards/useRewards';
 import { avatarDraftConflicts, avatarDraftStorage, clearAvatarDraft, mergeAvatarDraft, readAvatarDraft, sameAvatar, writeAvatarDraft, type AvatarDraft } from './avatarDraft';
 import './inventory.css';
-
-// Each character is just an appearance. Switching between them preserves
-// equipment, including earned items, and uses the existing save/draft format.
-const CHARACTERS = [
-  { name: 'Саша', hair: 'hair.wave', hairColor: 'haircolor.brown', skinTone: 'skin.light' },
-  { name: 'Варя', hair: 'hair.long', hairColor: 'haircolor.auburn', skinTone: 'skin.warm' },
-  { name: 'Миша', hair: 'hair.short', hairColor: 'haircolor.black', skinTone: 'skin.medium' },
-  { name: 'Лера', hair: 'hair.bob', hairColor: 'haircolor.blond', skinTone: 'skin.light' },
-  { name: 'Женя', hair: 'hair.curl', hairColor: 'haircolor.brown', skinTone: 'skin.deep' },
-] as const;
 
 interface AvatarEditorProps {
   user: SessionUser;
@@ -96,8 +86,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   const draftNeedsRewards = Boolean(pendingDraft && EQUIPMENT_SLOTS.some(slot => OPTIONS[slot.id].some(item => item.rewardId && item.id === mergeAvatarDraft(pendingDraft, savedAvatar)[slot.id])));
   const hideHeadwear = section === 'appearance' && showFace && avatar.headwear !== 'headwear.none';
   const previewAvatar = compare ? savedAvatar : hideHeadwear ? { ...avatar, headwear: 'headwear.none' } : avatar;
-  const character = CHARACTERS.find(look => look.hair === previewAvatar.hair
-    && look.hairColor === previewAvatar.hairColor && look.skinTone === previewAvatar.skinTone);
+  const character = characterFor(previewAvatar);
   const saveRequired = dirty || !portraitSaved || portraitOutdated;
 
   useEffect(() => {
@@ -241,8 +230,8 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
     playClick();
   }
 
-  function chooseCharacter({ hair, hairColor, skinTone }: typeof CHARACTERS[number]) {
-    setAvatar(current => ({ ...current, hair, hairColor, skinTone }));
+  function chooseCharacter({ id, hair, hairColor, skinTone }: typeof CHARACTERS[number]) {
+    setAvatar(current => ({ ...current, characterId: id, hair, hairColor, skinTone }));
     setDirection('down');
     setCompare(false);
     setShowFace(false);
@@ -252,7 +241,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
 
   function suggestLook() {
     // Only appearance changes. No reward, clothing or tool can be granted here.
-    const next = { ...avatar };
+    const next = { ...avatar, characterId: characterFor(avatar).id };
     for (const slot of ['hair', 'hairColor', 'skinTone'] as const) {
       const choices = OPTIONS[slot].filter(option => option.id !== avatar[slot]);
       next[slot] = choices[Math.floor(Math.random() * choices.length)].id;
@@ -265,11 +254,14 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
     playClick();
   }
 
-  function updateOption(slot: keyof AvatarProfile, value: string) {
+  function updateOption(slot: AvatarSlot, value: string) {
     const option = OPTIONS[slot].find(item => item.id === value);
     if (option?.rewardId && rewards.data?.catalog.find(reward => reward.id === option.rewardId)?.status !== 'earned') return;
     setCompare(false);
-    setAvatar((current) => ({ ...current, [slot]: value }));
+    // Pin the old inferred face before the first hairstyle change.
+    setAvatar(current => slot === 'hair' && current.hair !== value
+      ? { ...current, characterId: characterFor(current).id, hair: value }
+      : { ...current, [slot]: value });
     if (slot === 'skinTone' || slot === 'hairColor' || slot === 'hair') {
       setShowFace(true);
       setDirection('down');
@@ -428,7 +420,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
 
         {pendingDraft && <section className="inventory-draft-recovery" aria-labelledby="inventory-draft-title">
           <div><h2 id="inventory-draft-title">Осталась незавершённая примерка</h2><p>Она сохранена в этой вкладке. Восстановите её или оставьте образ из профиля.</p>
-            {avatarDraftConflicts(pendingDraft, savedAvatar).length > 0 && <p>Некоторые вещи в профиле уже изменились. При восстановлении в этих слотах будет выбран ваш черновик; остальные сохранённые вещи останутся.</p>}
+            {avatarDraftConflicts(pendingDraft, savedAvatar).length > 0 && <p>Профиль изменился. При восстановлении применим ваши правки из черновика и сохраним остальные настройки профиля.</p>}
           </div>
           {draftNeedsRewards && !rewards.data && <div role="status"><p>{rewards.loading ? 'Проверяем награды из сохранённой примерки…' : 'Чтобы восстановить наградные вещи, нужно проверить коллекцию.'}</p>{rewards.error && <button type="button" className="inventory-button" disabled={rewards.loading} onClick={rewards.reload}>Повторить проверку наград</button>}</div>}
           <div className="inventory-draft-recovery__actions">
@@ -450,10 +442,10 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
                 </button>
                 <div className="inventory-characters" role="group" aria-label="Выбор персонажа">
                   {CHARACTERS.map(look => (
-                    <button type="button" key={look.name} className="inventory-character"
+                    <button type="button" key={look.id} className="inventory-character" data-character={look.id}
                       aria-label={`Выбрать персонажа: ${look.name}`} aria-pressed={character === look}
                       onClick={() => chooseCharacter(look)} title={look.name}>
-                      <AvatarPreview avatar={{ ...avatar, hair: look.hair, hairColor: look.hairColor, skinTone: look.skinTone,
+                      <AvatarPreview avatar={{ ...avatar, characterId: look.id, hair: look.hair, hairColor: look.hairColor, skinTone: look.skinTone,
                         headwear: 'headwear.none', companion: 'companion.none' }} hairstyleThumbnail />
                     </button>
                   ))}
@@ -471,8 +463,8 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
                 onKeyDown={handlePreviewKeys} onPointerDown={beginTurn} onPointerUp={finishTurn}
                 onLostPointerCapture={event => { if (turnStart.current?.pointer === event.pointerId) turnStart.current = null; }}
                 data-outfit-state={dirty ? 'draft' : 'saved'}>
-                <AvatarPreview avatar={previewAvatar} direction={direction} onRigLoaded={setRigRevision} />
-                <span className="inventory-fitting__state" role="status">{character && !hideHeadwear && <strong>{character.name} · </strong>}{compare ? 'Образ в профиле' : hideHeadwear ? 'Головной убор скрыт только здесь' : dirty ? 'Примерка' : 'Сохранённый образ'}</span>
+                <AvatarPreview avatar={previewAvatar} still={compare} direction={direction} onRigLoaded={setRigRevision} />
+                <span className="inventory-fitting__state" role="status"><strong>{character.name} · </strong>{compare ? 'Образ в профиле' : hideHeadwear ? 'Без головного убора в примерке' : dirty ? 'Примерка' : 'Сохранённый образ'}</span>
               </div>
             </section>
             <button type="button" className="inventory-dog" aria-label="Открыть каталог спутников" onClick={() => { focusSlot('companion'); playClick(); }}>
@@ -491,7 +483,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
               <button id="appearance-tab" type="button" role="tab" tabIndex={section === 'appearance' ? 0 : -1} aria-selected={section === 'appearance'} aria-controls="appearance-panel" className={`inventory-tab ${section === 'appearance' ? 'is-active' : ''}`} onClick={() => openSection('appearance')}><img className="inventory-tab-art" src={wardrobeIcon('headwear.cap')} alt="" width={32} height={32} />Внешность</button>
             </div>
             {smallScreen && <div className="inventory-mirror">
-              <LiveHero avatar={previewAvatar} direction={direction} />
+              <LiveHero avatar={previewAvatar} still={compare} direction={direction} />
               <button type="button" className="inventory-button" onClick={() => {
                 stage.current?.focus();
                 stage.current?.scrollIntoView({ block: 'center' });

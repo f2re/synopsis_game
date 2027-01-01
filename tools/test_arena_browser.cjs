@@ -44,14 +44,17 @@ async function join(pages, mode) {
     await button(pages[0], '← На станцию').click();
     await button(pages[0], 'Покинуть комнату').waitFor();
   }
+  let joined = host;
   for (const page of pages.slice(1)) {
     await page.getByLabel('Код игры').fill(code.toLowerCase());
     const room = await move(page, 'Войти по коду');
     assert.equal(room.code, code);
     assert.equal(room.mode, mode);
+    joined = room;
   }
   await Promise.all(pages.map(page => visible(page, '.arena-round')));
   await pages[0].getByRole('dialog').waitFor({ state: 'hidden' });
+  return joined;
 }
 
 // Use the visible KN-01 choices. On the next two rounds both players enter
@@ -102,7 +105,12 @@ async function play(pair, index) {
 async function playTeams(pages, fixture, capture, report) {
   const sizes = [[1366, 768], [1280, 720], [1672, 941], [1920, 1080]];
   await Promise.all(pages.map((page, i) => page.setViewportSize({ width: sizes[i][0], height: sizes[i][1] })));
-  await join(pages, 'teams');
+  const joined = await join(pages, 'teams');
+  const outfits = joined.players.map(player => player.avatar);
+  for (const { characterId, ...slots } of outfits) {
+    assert.equal(Object.keys(slots).length, 11);
+    if (characterId !== undefined) assert.ok(['sasha', 'varya', 'misha', 'lera', 'zhenya'].includes(characterId));
+  }
   // Five tasks from the first arena bank. Each seat has a distinct personal record.
   const marks = [[1, 0, 1, 0], [1, 1, 0, 1], [0, 1, 1, 0], [1, 0, 0, 1], [1, 0, 1, 1]];
   const values = [null, '23,4', '1008,4', '7', '6'];
@@ -113,10 +121,11 @@ async function playTeams(pages, fixture, capture, report) {
       await page.locator('.arena-timer').getByText('Раунд ' + (i + 1) + ' из 5').waitFor();
       assert.deepEqual(await page.locator('.arena-points b').allTextContents(), score.map(String));
       const actors = await page.locator('.arena-actor').evaluateAll(nodes => nodes.map(node => ({
-        desk: node.dataset.desk, slots: Object.keys(JSON.parse(node.querySelector('canvas').dataset.avatarKey)).length,
+        desk: node.dataset.desk, profile: JSON.parse(node.querySelector('canvas').dataset.avatarKey),
       })));
+      assert.equal(await page.locator('.arena-cast').getAttribute('data-transfer'), null, 'Reduced motion skips the transfer');
       assert.deepEqual(actors, [0, 1, 2, 3].map(index => ({
-        desk: String(Math.floor(index / 2) === (i + 1) % 2), slots: 11,
+        desk: String(Math.floor(index / 2) === (i + 1) % 2), profile: outfits[index],
       })), 'Each teammate brings a complete outfit and takes a turn at the console');
       // A long player name once pushed the second portrait under the map even
       // though the document and the panel themselves reported no overflow.
@@ -191,6 +200,7 @@ async function playTeams(pages, fixture, capture, report) {
 }
 
 async function testArenaBrowser({ base, browser, fixture, report, capture }) {
+  require('./test_arena_performance.cjs').checkArenaPerformance();
   assert.ok(fixture.users.length >= 4, 'Arena needs four isolated test profiles');
   const contexts = [];
   const pages = [];
