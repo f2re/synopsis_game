@@ -8,7 +8,7 @@ import type { StationActorLighting } from './HubCharacterLayer';
 import { prepareStationLight } from './r09Light';
 import { r09ActorDepth } from './r09ActorLayout';
 import { normalizeR01Weather, r01RainDrop, R01_RAIN_DROP_LIMIT } from './r01Environment';
-import { R09_ENTRANCES, R09_RAIN_TINTS, R09_SOURCE_HEIGHT, R09_SOURCE_WIDTH, r09CloudOffset, r09EntranceTargets, r09InteractionLayout, r09Pan, r09PhaseStyle, r09Viewport, type R09ViewMode, type R09Viewport } from './r09SceneModel';
+import { stationDoors, R09_RAIN_TINTS, R09_SOURCE_HEIGHT, R09_SOURCE_WIDTH, r09CloudOffset, r09EntranceTargets, r09InteractionLayout, r09Pan, r09PhaseStyle, r09Viewport, type R09ViewMode, type R09Viewport } from './r09SceneModel';
 
 interface StationAsset {
   id: string; role: string; key: string; url: string; width: number; height: number;
@@ -26,6 +26,15 @@ interface StationManifest {
   lightRegions: { maskRole: string; sourceBounds: number[]; tint: string; suggestedAlpha: number; verticalFalloff?: [number, number] }[];
 }
 export const R09_STATION_MANIFEST = manifestJson as unknown as StationManifest;
+
+const vegetation = new Set(R09_STATION_MANIFEST.assets.filter(a => a.role === 'vegetation').map(a => a.key));
+const movingAssets = R09_STATION_MANIFEST.assets.filter(a =>
+  a.role === 'clouds' || vegetation.has(a.key) || (a.dayKey && vegetation.has(a.dayKey)));
+export const stationAssets = (quay: boolean) => quay ? movingAssets : R09_STATION_MANIFEST.assets;
+export const quayKeys = ['quay.sunset', 'quay.day', 'quay.night', 'quay.guide'];
+const planterX: Record<string, number> = {
+  'central-topiary': 160, 'left-planter-topiary': 290, 'right-planter-topiary': 311, 'east-walk-fir': 414,
+};
 
 // Phaser 4 ignores GeometryMask on WebGL. Use the same end-exclusive source
 // spans on both renderers, without offscreen filter passes or new textures.
@@ -89,6 +98,10 @@ export class HubR09Layer {
   private readonly stars: Phaser.GameObjects.Graphics;
   private readonly rain: Phaser.GameObjects.Graphics;
   private readonly focus: Phaser.GameObjects.Graphics;
+  private readonly guide?: Phaser.GameObjects.Image;
+  private readonly contact?: Phaser.GameObjects.Graphics;
+  private readonly quay?: Phaser.GameObjects.Image;
+  private sunsetView = false;
   private readonly interiors: StationInteriors;
   private readonly wind: HubVegetationWindLayer;
   private readonly unsubs: (() => void)[] = [];
@@ -115,7 +128,22 @@ export class HubR09Layer {
       this.webglClear = { config, original: config.backgroundColor };
     }
     this.viewport = r09Viewport(scene.scale.width, scene.scale.height, scene.registry.get('world.pixelRatio'));
-    for (const asset of R09_STATION_MANIFEST.assets) {
+    if (quayKeys.every(key => scene.textures.exists(key))) {
+      for (const key of quayKeys) {
+        scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      }
+      this.quay = scene.add.image(0, 0, 'quay.sunset').setOrigin(0, 0).setScale(.5).setDepth(0);
+      // A local guide, independent of the account portrait. Keep both feet on
+      // the half-unit grid and the shadow behind the soles in both renderers.
+      this.contact = scene.add.graphics().setDepth(r09ActorDepth(249) - .01);
+      this.contact.fillStyle(0x0d102b, .62).fillRect(164, 247.5, 20, 1.5).fillRect(166, 249, 16, 1);
+      this.guide = scene.add.image(164.5, 208.5, 'quay.guide').setOrigin(0, 0).setScale(.5).setDepth(r09ActorDepth(249));
+      this.unsubs.push(worldBridge.on<boolean>('ui:quay_sunset', enabled => {
+        this.sunsetView = enabled;
+        this.applyDayPhase(this.phase);
+      }));
+    }
+    for (const asset of stationAssets(!!this.quay)) {
       scene.textures.get(asset.key).setFilter(Phaser.Textures.FilterMode.NEAREST);
       if (asset.role === 'clouds') {
         const slices = CLOUD_REGIONS.map(() => scene.add.image(asset.originalSceneXY[0], asset.originalSceneXY[1], asset.key)
@@ -123,7 +151,7 @@ export class HubR09Layer {
         this.cloudImages.push({ asset, slices, offset: 0 });
         continue;
       }
-      if (!(asset.role in SCENE_PLANE_DEPTHS)) continue;
+      if (this.quay || !(asset.role in SCENE_PLANE_DEPTHS)) continue;
       const image = scene.add.image(asset.originalSceneXY[0], asset.originalSceneXY[1], asset.key)
         .setOrigin(0, 0).setDepth(SCENE_PLANE_DEPTHS[asset.role]);
       if (asset.density) image.setScale(1 / asset.density);
@@ -134,7 +162,7 @@ export class HubR09Layer {
     this.fountain = scene.add.graphics().setDepth(4);
     this.focus = scene.add.graphics().setDepth(35);
     this.rain = scene.add.graphics().setDepth(34);
-    for (const region of R09_STATION_MANIFEST.lightRegions) {
+    for (const region of this.quay ? [] : R09_STATION_MANIFEST.lightRegions) {
       const asset = R09_STATION_MANIFEST.assets.find((entry) => entry.role === region.maskRole);
       if (!asset) continue;
       const [x, y, width, height] = region.sourceBounds;
@@ -153,11 +181,11 @@ export class HubR09Layer {
         this.receivers.push({ image, alpha: region.suggestedAlpha * weight });
       }
     }
-    this.interiors = new StationInteriors(scene);
+    this.interiors = new StationInteriors(scene, !!this.quay);
     this.wind = new HubVegetationWindLayer(scene);
     this.wind.setPlacements(R09_STATION_MANIFEST.assets.filter((asset) => asset.role === 'vegetation').map((asset) => ({
       id: asset.id, textureKey: asset.key,
-      anchorX: asset.anchorScenePx[0], anchorY: asset.anchorScenePx[1],
+      anchorX: this.quay ? planterX[asset.id.split('.').at(-1)!] ?? asset.anchorScenePx[0] : asset.anchorScenePx[0], anchorY: asset.anchorScenePx[1],
       width: asset.width, height: asset.height,
       // The front balustrade occludes actors. Plants on the open terraces
       // sort by their planted foot, on the same depth scale as the actors.
@@ -272,7 +300,7 @@ export class HubR09Layer {
     this.scene.cameras.main.setViewport(0, 0, view.bufferWidth, view.bufferHeight)
       .setZoom(view.zoom).centerOn(view.centerX, view.centerY).setRoundPixels(!this.canvasRenderer && view.mode === 'detail' && Number.isInteger(view.zoom));
     this.updateCameraBackground();
-    worldBridge.emit('world:interaction_layout', r09InteractionLayout(view));
+    worldBridge.emit('world:interaction_layout', r09InteractionLayout(view, !!this.quay));
     worldBridge.emit('world:station_view', { stationArt: 'r09', mode: view.mode, canPanLeft: view.canPanLeft, canPanRight: view.canPanRight });
     this.drawFocus(); this.drawRain(); this.publishDiagnostics();
   }
@@ -307,6 +335,14 @@ export class HubR09Layer {
     this.phase = phase;
     const rain = this.weather.mode === 'rain';
     const style = r09PhaseStyle(phase, rain);
+    if (this.quay) {
+      const plate = this.sunsetView ? 'sunset' : phase === 'day' ? 'day' :
+        phase === 'night' || phase === 'twilight' ? 'night' : 'sunset';
+      const tint = rain ? 0xacc2eb : this.sunsetView ? 0xffffff : phase === 'dawn' ? 0xffe5ed :
+        phase === 'twilight' ? 0xffecca : phase === 'white_nights' ? 0xc3caff : 0xffffff;
+      this.tintPlane(this.quay, 'quay.' + plate, tint);
+      if (this.guide) this.tintPlane(this.guide, 'quay.guide', plate === 'night' ? 0xc5caff : tint);
+    }
     const nightSky = this.usesNightSky();
     this.updateCameraBackground();
     for (const { asset, image } of this.images) {
@@ -329,7 +365,7 @@ export class HubR09Layer {
     this.interiors.light(style, rain, phase === 'night');
     this.receivers.forEach(({ image, alpha }) => image.setAlpha(Math.min(.65, alpha * style.lights)));
     this.stars.clear();
-    if (!nightSky && style.stars > 0) {
+    if (!this.quay && !nightSky && style.stars > 0) {
       for (const { opacity, points } of STAR_GROUPS) {
         this.stars.fillStyle(0xd9e6f4, style.stars * opacity);
         for (const [x, y] of points) fillClippedRow(this.stars, SKY_ROWS, x, y, 1);
@@ -376,7 +412,7 @@ export class HubR09Layer {
         const region = CLOUD_REGIONS[i];
         const left = Math.max(x, region.left), right = Math.min(x + width, region.right);
         const top = Math.max(y, region.top), bottom = Math.min(y + cloud.asset.height, region.bottom);
-        const visible = !nightSky && left < right && top < bottom;
+        const visible = !nightSky && (!this.quay || (this.phase === 'day' && !this.sunsetView)) && left < right && top < bottom;
         image.setVisible(visible);
         if (visible) image.setX(x).setCrop(left - x, top - y, right - left, bottom - top);
       });
@@ -385,7 +421,13 @@ export class HubR09Layer {
     this.waterGlints.clear().fillStyle(0xd9e8dc, glintAlpha);
     // These horizontal native-pixel marks are clipped by the exact water
     // domain. Trees and shore edges are never water receivers.
-    for (let i = 0; i < 24; i++) {
+    if (this.quay) {
+      for (let i=0; i<8; i++) {
+        const x = 315 + (i*13 + this.waterFrame) % 12;
+        const y = 81 + (i*3) % 5;
+        this.waterGlints.fillStyle(this.phase === 'day' ? 0xfff6d8 : 0xffcd8e, glintAlpha).fillRect(x,y,1 + i%3,.5);
+      }
+    } else for (let i = 0; i < 24; i++) {
       const right = i >= 7;
       const x = right ? 447 + (i * 17 + this.waterFrame) % 64 : 308 + (i * 7 + this.waterFrame) % 27;
       const y = right ? 97 + (i * 7) % 29 : 79 + (i * 3) % 9;
@@ -394,7 +436,7 @@ export class HubR09Layer {
     this.fountain.clear().fillStyle(0xd4e5da, glintAlpha);
     // Source-water strips independently inspected at native resolution. No
     // movement on the front stone rim (y212–215) or the armillary sphere.
-    const fountainWater = [[220, 209, 4], [237, 209, 4], [194, 217, 4], [254, 218, 4], [214, 219, 5]];
+    const fountainWater = this.quay ? [[209,214,4],[218,216,3],[232,215,4],[244,217,3],[222,219,6]] : [[220, 209, 4], [237, 209, 4], [194, 217, 4], [254, 218, 4], [214, 219, 5]];
     fountainWater.forEach(([x, y, width], index) => {
       if ((this.waterFrame + index) % 4 !== 0) this.fountain.fillRect(x, y, 1 + (this.waterFrame + index) % width, 1);
     });
@@ -421,7 +463,7 @@ export class HubR09Layer {
 
   private drawFocus(): void {
     this.focus.clear();
-    const entrance = R09_ENTRANCES.find(({ id }) => id === this.focused);
+    const entrance = stationDoors(!!this.quay).find(({ id }) => id === this.focused);
     if (!entrance) return;
     // Four corners mark the real threshold. React owns accessible facade signs.
     const { x, y } = entrance;
@@ -435,19 +477,20 @@ export class HubR09Layer {
   private publishDiagnostics(): void {
     if (this.disposed) return;
     const v = this.viewport;
+    const assets = stationAssets(!!this.quay);
     const diagnostic = {
-      stationArt: 'r09', sourceCanvas: [512, 288],
+      stationArt: 'r09', panorama: this.quay ? 'r14' : 'r12', sunsetView: this.sunsetView, sourceCanvas: [512, 288],
       camera: { mode: v.mode, zoom: v.zoom, offsetX: v.offsetX, offsetY: v.offsetY, pixelRatio: v.pixelRatio,
         centerX: v.centerX, centerY: v.centerY, visibleSourceBounds: v.visibleSourceBounds,
         canPanLeft: v.canPanLeft, canPanRight: v.canPanRight },
-      assets: { count: R09_STATION_MANIFEST.assets.length,
-        estimatedRgbaBytes: R09_STATION_MANIFEST.assets.reduce((sum, asset) => sum + asset.width * asset.height * 4, 0) },
+      assets: { count: assets.length + (this.quay ? quayKeys.length : 0),
+        estimatedRgbaBytes: assets.reduce((sum, asset) => sum + asset.width * asset.height * 4, this.quay ? (3 * 1024 * 576 + 37 * 82) * 4 : 0) },
       motion: { clockMs: this.clockMs, paused: this.paused, reducedMotion: this.preferences.reducedMotion,
         lowPower: this.preferences.lowPower, foliage: this.wind.getDiagnostics(),
         cloudOffsets: this.cloudImages.map(({ offset }) => offset), waterFrame: this.waterFrame },
       phase: this.phase, weather: this.weather.mode,
       staticGeometrySignature: 'r09:512x288:sourceScale1:source-registered',
-      visiblePoiIds: r09EntranceTargets(v).map(({ id }) => id),
+      visiblePoiIds: r09EntranceTargets(v, !!this.quay).map(({ id }) => id),
     };
     this.scene.registry.set('world.station', diagnostic);
     worldBridge.emit('world:station_diagnostics', diagnostic);
@@ -483,6 +526,9 @@ export class HubR09Layer {
     this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.resize, this);
     this.scene.events.off('ui:preferences', this.onPreferences, this);
     this.unsubs.forEach((off) => off()); this.wind.destroy(); this.interiors.destroy();
+    this.quay?.destroy();
+    this.contact?.destroy();
+    this.guide?.destroy();
     this.images.forEach(({ image }) => image.destroy());
     this.cloudImages.forEach(({ slices }) => slices.forEach(image => image.destroy()));
     this.receivers.forEach(({ image }) => image.destroy());

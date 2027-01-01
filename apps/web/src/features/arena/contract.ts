@@ -1,6 +1,6 @@
 import type { AvatarPortrait, ShiftTask } from '../../api';
 
-export type ArenaMode = 'duel' | 'cup';
+export type ArenaMode = 'duel' | 'cup' | 'teams';
 export type ArenaAnswer = { value: number } | { choiceIndex: number };
 export type ArenaAction =
   | { action: 'create'; mode: ArenaMode; requestId: string }
@@ -20,24 +20,26 @@ export interface ArenaReview {
   expected: string;
   explanation: string;
   sources: Array<{ sourceId: string; locator: string }>;
-  // Local to the pair, null means no answer by the deadline.
-  correct: [boolean | null, boolean | null];
+  // One per seat, null means no answer. The choice itself is private.
+  correct: (boolean | null)[];
   selected: string | null;
 }
 export interface ArenaPair {
-  stage: 'duel' | 'semi' | 'final';
-  // All player references are room-local indexes into room.players, including 0.
-  seats: [number, number];
+  stage: 'duel' | 'semi' | 'final' | 'teams';
+  // Room-local player indexes. In teams, one shared match has [0, 1, 2, 3].
+  seats: number[];
+  // Totals per side. Teams use even seats («Гроза») vs odd seats («Солнце»).
   score: [number, number];
   seconds: [number, number];
   status: 'active' | 'finished';
+  // Team index (0 or 1) for teams, otherwise a room-local player index.
   winner: number | null;
   reason: 'score' | 'draw' | 'forfeit' | 'timeout' | 'tiebreak' | 'lot' | null;
   round: number;
   rounds: number;
   deadline: number | null;
-  submitted: [boolean, boolean];
-  // Only the two participants can see their current task and closed rounds.
+  submitted: boolean[];
+  // Only participants can see their current task and closed rounds.
   task: ShiftTask | null;
   review: ArenaReview[];
 }
@@ -51,6 +53,7 @@ export interface ArenaRoom {
   players: ArenaPlayer[];
   // Two semi-finals start together. The final is appended when both close.
   pairs: ArenaPair[];
+  // Same convention as ArenaPair.winner.
   winner: number | null;
 }
 export interface ArenaView {

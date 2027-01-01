@@ -53,8 +53,8 @@ async function setup(t: TestContext) {
     assert.ok(room);
     return room;
   };
-  const start = async (size = 2) => {
-    const { code } = await get(0, create(size === 4 ? 'cup' : 'duel'));
+  const start = async (size = 2, mode = size === 4 ? 'cup' : 'duel') => {
+    const { code } = await get(0, create(mode));
     for (let i = 1; i < size; i++) await get(i, enter(code));
     return get(0);
   };
@@ -299,4 +299,103 @@ test('Сервер учитывает время поступления отве
   const after = await f.get(1);
   assert.deepEqual(after.pairs[0].score, [1, 0]);
   assert.equal(after.pairs[0].round, 2);
+});
+
+test('Команды играют пять общих раундов, сервер суммирует очки в порядке 0+2 и 1+3', async t => {
+  const f = await setup(t);
+  const initial = await f.start(4, 'teams');
+  assert.equal(initial.mode, 'teams');
+  assert.equal(initial.pairs.length, 1);
+  const [match] = initial.pairs;
+  assert.equal(match.stage, 'teams');
+  assert.equal(match.rounds, 5);
+  assert.deepEqual(match.seats, [0, 1, 2, 3]);
+  assertPublicTaskSafe(match.task!);
+  for (const i of [1, 2, 3]) assert.deepEqual((await f.get(i)).pairs, initial.pairs);
+  await assert.rejects(f.run(4, enter(initial.code)), { status: 409 });
+  await assert.rejects(f.run(4, answer(initial)), { status: 404 });
+  await assert.rejects(f.run(1, { ...answer(initial), team: 0 }), { status: 400 });
+  const first = answer(initial);
+  await Promise.all([f.get(0, first), f.get(0, first), f.get(1, answer(initial, false)), f.get(2, first)]);
+  await assert.rejects(f.run(2, answer(initial, false)), { status: 409 });
+  await f.restart();
+  const last = await f.get(3);
+  assert.deepEqual(last.pairs[0].submitted, [true, true, true, false]);
+  assert.deepEqual(last.pairs[0].score, [0, 0]);
+  assert.deepEqual(last.pairs[0].review, []);
+  assert.doesNotMatch(JSON.stringify(last), /private-|"(secret|uid|seed|expected|correct|answer|selected|explanation|requestId)"/);
+  f.step(3000);
+  const second = await f.get(3, first);
+  assert.deepEqual(second.pairs[0].score, [2, 1]);
+  assert.deepEqual(second.pairs[0].seconds, [0, 3]);
+  assert.deepEqual(second.pairs[0].submitted, [false, false, false, false]);
+  const review = second.pairs[0].review[0];
+  assert.deepEqual(review.correct, [true, false, true, true]);
+  assert.equal(review.selected, review.expected);
+  assert.notEqual((await f.get(1)).pairs[0].review[0].selected, review.expected);
+  const seen = new Set([match.task!.definitionId]);
+  for (let round = 2; round <= 5; round++) {
+    const room = await f.get(0);
+    assert.equal(room.pairs[0].round, round);
+    seen.add(room.pairs[0].task!.definitionId);
+    await Promise.all([0, 1, 2, 3].map(i => f.get(i, answer(room, i % 2 === 1))));
+  }
+  assert.equal(seen.size, 5);
+  const end = await f.get(2);
+  assert.equal(end.status, 'finished');
+  assert.deepEqual(end.pairs[0].score, [2, 9]);
+  assert.equal(end.winner, 1);
+  assert.equal(end.pairs[0].winner, 1);
+  assert.equal(end.pairs[0].task, null);
+  await f.restart();
+  assert.deepEqual(await f.get(2), end);
+});
+
+test('Уход одного участника сохраняет принятый ответ, уход обоих означает сдачу команды', async t => {
+  const f = await setup(t);
+  const initial = await f.start(4, 'teams');
+  const { code } = initial;
+  await f.get(2, answer(initial));
+  assert.equal(await f.run(2, leave(code)), null);
+  await assert.rejects(f.run(2, answer(initial)), { status: 404 });
+  await assert.rejects(f.run(2, enter(code)), { status: 409 });
+  await f.get(1, answer(initial));
+  await f.get(0, answer(initial));
+  // The last outstanding seat leaves. The remaining players need not wait out the timer.
+  await f.run(3, leave(code));
+  const second = await f.get(1);
+  assert.equal(second.status, 'active');
+  assert.deepEqual(second.pairs[0].score, [2, 1]);
+  assert.deepEqual(second.pairs[0].review[0].correct, [true, true, true, null]);
+  await f.round(0, 1);
+  await f.restart();
+  assert.equal((await f.get(0)).pairs[0].round, 3);
+  await f.run(0, leave(code));
+  const end = await f.get(1);
+  assert.equal(end.status, 'finished');
+  assert.equal(end.winner, 1);
+  assert.equal(end.pairs[0].reason, 'forfeit');
+  assert.equal(end.pairs[0].review.length, 2);
+});
+
+test('Команды после восстановления закрывают пропуски в исходный срок, при равенстве ничья', async t => {
+  const f = await setup(t);
+  const initial = await f.start(4, 'teams');
+  f.step(44_999);
+  await f.get(2, answer(initial));
+  await f.get(3, answer(initial));
+  f.step(1);
+  await assert.rejects(f.run(0, answer(initial)), { status: 409 });
+  const second = await f.get(0);
+  assert.equal(second.pairs[0].deadline, initial.pairs[0].deadline! + 45_000);
+  assert.deepEqual(second.pairs[0].review[0].correct, [null, null, true, true]);
+  assert.equal(second.pairs[0].review[0].selected, null);
+  f.step(4 * 45_000);
+  await f.restart();
+  const end = await f.get(3);
+  assert.equal(end.status, 'finished');
+  assert.equal(end.winner, null);
+  assert.equal(end.pairs[0].reason, 'draw');
+  assert.equal(end.pairs[0].review.length, 5);
+  assert.deepEqual(end.pairs[0].score, [1, 1]);
 });

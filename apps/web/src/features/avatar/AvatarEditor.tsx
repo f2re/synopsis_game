@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { worldAudio } from '@synopsis/world-engine';
 import { api, type AvatarProfile, type AvatarPortrait, type EquipmentResponse, type SessionUser } from '../../api';
 import { AvatarPreview, type AvatarDirection } from './AvatarPreview';
@@ -42,6 +42,8 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   const [equippedOnly, setEquippedOnly] = useState(false);
   const [selectedId, setSelectedId] = useState(user.avatar.heldItem !== 'held.none' ? user.avatar.heldItem : user.avatar.top);
   const [direction, setDirection] = useState<AvatarDirection>('down');
+  const [lamp, setLamp] = useState(true);
+  const turnStart = useRef<{ pointer: number; x: number; y: number } | null>(null);
   const [showFace, setShowFace] = useState(false);
   const [compare, setCompare] = useState(false);
   const [rigRevision, setRigRevision] = useState<string>();
@@ -257,6 +259,21 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
     window.requestAnimationFrame(() => document.getElementById('inventory-tab')?.focus());
   }
 
+  function beginTurn(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0 || busy || pendingDraft) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    turnStart.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function finishTurn(event: PointerEvent<HTMLDivElement>) {
+    const from = turnStart.current;
+    if (event.pointerId !== from?.pointer) return;
+    turnStart.current = null;
+    const dx = event.clientX - from.x;
+    if (busy || pendingDraft || Math.abs(dx) < Math.max(36, Math.abs(event.clientY - from.y))) return;
+    setDirection(current => DIRECTIONS[(DIRECTIONS.indexOf(current) + (dx < 0 ? 1 : 3)) % 4]);
+  }
+
   function handlePreviewKeys(event: KeyboardEvent<HTMLDivElement>) {
     // Rotation belongs to the fitting preview; native form keys keep their behavior elsewhere.
     if (event.altKey || event.ctrlKey || event.metaKey || busy || pendingDraft) return;
@@ -353,11 +370,25 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
   // during the render before their identity-reset effect has run.
   if (draftOwner !== null && draftOwner !== user.id) return <main className="inventory-screen" role="status">Открываем персонажа…</main>;
 
+  const worn = EQUIPMENT_SLOTS.filter(slot => avatar[slot.id] !== slot.empty).length;
+  const badges = visibleEquipment?.catalog.filter(badge => badge.unlocked).length;
   return (
-    <main className="inventory-screen" aria-labelledby="inventory-title">
+    <main className="inventory-screen" aria-labelledby="inventory-title" data-lamp={lamp ? 'warm' : 'off'}>
       <div className="inventory-shell">
         <header className="inventory-header">
           <div className="inventory-heading"><SavedAvatarPortrait portrait={savedPortrait} size={40} label={`Сохранённый портрет: ${user.displayName}`} /><div><span className="inventory-eyebrow">26063 · {user.displayName}</span><h1 id="inventory-title">Персонаж и инвентарь</h1></div></div>
+          <div className="inventory-counters">
+            <div><img src={wardrobeIcon('backpack.field')} width={44} height={44} alt="" />
+              <span>На персонаже <b>{worn} / {EQUIPMENT_SLOTS.length}</b><progress value={worn} max={EQUIPMENT_SLOTS.length} aria-label="Занятые места" /></span>
+            </div>
+            <div><img src={wardrobeIcon('badge.meteo')} width={44} height={44} alt="" />
+              <span>Открыто знаков <b>{visibleEquipment ? `${badges} / ${visibleEquipment.catalog.length}` : '—'}</b>
+                {visibleEquipment && <progress value={badges} max={Math.max(1, visibleEquipment.catalog.length)} aria-label="Полученные знаки" />}</span>
+            </div>
+            <div><img src={wardrobeIcon('held.tablet')} width={44} height={44} alt="" />
+              <span>Завершено смен <b>{visibleEquipment?.stats.completedShifts ?? '—'}</b></span>
+            </div>
+          </div>
           <div className="inventory-header-actions">{onOpenRewards && <button type="button" className="inventory-button inventory-rewards-link" disabled={busy} onClick={() => requestLeave('rewards')}>Награды {rewards.data && <span>{rewards.data.earnedCount} / {rewards.data.total}</span>}</button>}<button type="button" className="inventory-button" disabled={busy} onClick={() => requestLeave('back')}>← {backLabel}</button></div>
         </header>
 
@@ -379,21 +410,32 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
             <section className="inventory-fitting" aria-labelledby="inventory-fitting-title">
               <div className="inventory-fitting__tools">
                 <h2 id="inventory-fitting-title" className="inventory-fitting__label">Примерочная</h2>
+                <button type="button" className="inventory-button inventory-lamp" aria-pressed={lamp} title={lamp ? 'Выключить тёплую подсветку' : 'Включить тёплую подсветку'} onClick={() => { setLamp(current => !current); playClick(); }}>
+                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" shapeRendering="crispEdges">
+                    <path fill="currentColor" d="M5 3h14v4h2v5h-8v8h5v2H6v-2h5v-8H3V7h2zM5 13h2v5H5z"/>
+                    <path fill="#f8ffff" opacity=".68" d="M7 5h2v4H7z"/>
+                  </svg>Свет
+                </button>
                 <button type="button" className="inventory-button inventory-compare" disabled={!dirty}
                   aria-pressed={compare} onClick={() => { setCompare(!compare); playClick(); }}>
                   {compare ? 'Вернуть примерку' : 'Сравнить с профилем'}
                 </button>
               </div>
               <div className="inventory-fitting__stage" tabIndex={0} role="group" aria-label="Примерка одежды. Стрелки влево и вправо — поворот."
-                onKeyDown={handlePreviewKeys} data-outfit-state={dirty ? 'draft' : 'saved'}>
+                onKeyDown={handlePreviewKeys} onPointerDown={beginTurn} onPointerUp={finishTurn}
+                onLostPointerCapture={event => { if (turnStart.current?.pointer === event.pointerId) turnStart.current = null; }}
+                data-outfit-state={dirty ? 'draft' : 'saved'}>
                 <AvatarPreview avatar={previewAvatar} direction={direction} onRigLoaded={setRigRevision} />
                 <span className="inventory-fitting__state" role="status">{compare ? 'Образ в профиле' : hideHeadwear ? 'Головной убор скрыт только здесь' : dirty ? 'Примерка' : 'Сохранённый образ'}</span>
               </div>
             </section>
+            <button type="button" className="inventory-dog" aria-label="Открыть каталог спутников" onClick={() => { focusSlot('companion'); playClick(); }}>
+              <span aria-hidden="true">Спутники</span>
+            </button>
             <div className="inventory-preview-controls" onKeyDown={handlePreviewKeys}>
               <div className="inventory-directions" aria-label="Ракурс персонажа">{DIRECTIONS.map((value) => <button type="button" key={value} className="inventory-segment" aria-pressed={direction === value} onClick={() => setDirection(value)}>{DIRECTION_LABELS[value]}</button>)}</div>
             </div>
-            <p className="inventory-preview-hint">Поворот персонажа  ←  →</p>
+            <p className="inventory-preview-hint">Потяните в сторону или нажмите  ←  →</p>
           </aside>
 
           <section className="inventory-main">
@@ -460,7 +502,7 @@ export function AvatarEditor({ user, onSaved, onBack, onOpenRewards, onContinueT
         <section className="equipment-ledger" aria-label="Ваш учебный журнал">
           <div><img src={wardrobeIcon('held.tablet')} alt="" width={44} height={44} /><span>Завершено смен<strong>{visibleEquipment ? visibleEquipment.stats.completedShifts : '—'}</strong></span></div>
           <div><img src={wardrobeIcon('held.pencil')} alt="" width={44} height={44} /><span>Верно самостоятельно<strong>{visibleEquipment ? visibleEquipment.stats.unassistedCorrect : '—'}</strong></span></div>
-          <div><img src={wardrobeIcon('badge.meteo')} alt="" width={44} height={44} /><span>Знаки отличия<strong>{visibleEquipment ? `${visibleEquipment.catalog.filter((badge) => badge.unlocked).length} / ${visibleEquipment.catalog.length}` : '—'}</strong></span></div>
+          <div><img src={wardrobeIcon('badge.meteo')} alt="" width={44} height={44} /><span>Знаки отличия<strong>{visibleEquipment ? `${badges} / ${visibleEquipment.catalog.length}` : '—'}</strong></span></div>
           <p>{equipmentLoading ? 'Обновляем журнал…' : equipmentError ? 'Журнал требует обновления' : 'Личный учебный прогресс'}<span>Рейтинговый режим — без усилений</span></p>
         </section>
 

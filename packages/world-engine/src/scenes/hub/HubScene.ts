@@ -9,7 +9,7 @@ import { HubTimeOfDay, PHASE_COLOR_MAP, type DayPhase } from './HubTimeOfDay';
 import approvedAssets from '../../assets/hub/runtime-approval.json';
 import r01Assets from '../../assets/hub/r01-approval.json';
 import { HubR01Layer } from './HubR01Layer';
-import { HubR09Layer, R09_STATION_MANIFEST } from './HubR09Layer';
+import { HubR09Layer, R09_STATION_MANIFEST, stationAssets, quayKeys } from './HubR09Layer';
 import { HubCharacterLayer, preloadHubCharacters } from './HubCharacterLayer';
 import { normalizeWorldPreferences } from '../../runtime/uiPreferences';
 import { HUB_BUILDINGS } from './HubBuildingLayer';
@@ -49,6 +49,7 @@ export class HubScene extends Phaser.Scene {
   private characterLayer?: HubCharacterLayer;
   private useR01 = false;
   private useR09 = false;
+  private quay = false;
 
   private bridgeUnsubscribers: (() => void)[] = [];
 
@@ -67,7 +68,16 @@ export class HubScene extends Phaser.Scene {
     this.useR09 = !legacyComparator && (query?.get('stationArt') === 'r09' || R09_STATION_MANIFEST.review.productionReady);
     if (this.useR09) {
       preloadHubCharacters(this, r09ActorClip);
-      for (const asset of R09_STATION_MANIFEST.assets) this.load.image(asset.key, asset.url);
+      // These plates share the same 512×288 camera and 2× texel pitch as the actors.
+      // Keep the earlier artwork addressable for the paired visual regression suite.
+      this.quay = query?.get('stationArt') !== 'r09';
+      if (this.quay) {
+        this.load.image('quay.guide', new URL('../../../../../assets/source/environment/station-r14/guide.webp', import.meta.url).href);
+        this.load.image('quay.sunset', new URL('../../../../../assets/source/environment/station-r14/01_hub.webp', import.meta.url).href);
+        this.load.image('quay.day', new URL('../../../../../assets/source/environment/station-r14/01_day.webp', import.meta.url).href);
+        this.load.image('quay.night', new URL('../../../../../assets/source/environment/station-r14/01_night.webp', import.meta.url).href);
+      }
+      for (const asset of stationAssets(this.quay)) this.load.image(asset.key, asset.url);
       return;
     }
     if (!legacyComparator && (r01Assets.artAcceptance === 'PASS' || preview)) {
@@ -96,7 +106,9 @@ export class HubScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.cleanup, this);
     if (this.useR09) {
-      const missing = R09_STATION_MANIFEST.assets.filter((asset) => !this.textures.exists(asset.key)).map((asset) => asset.key);
+      const required = stationAssets(this.quay).map(asset => asset.key);
+      if (this.quay) required.push(...quayKeys);
+      const missing = required.filter(key => !this.textures.exists(key));
       if (missing.length) {
         this.registry.set('world.load_error', { scene: 'hub', assets: missing });
         worldBridge.emit('world:load_error', { scene: 'hub', assets: missing });

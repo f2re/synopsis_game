@@ -1,0 +1,35 @@
+/* Hand-off between the production environmental plates and the interactive layers.
+ * Vite fingerprints each plate. No transfer until a scene actually uses its variable. */
+:root {
+  --r14-duel: url('../../../assets/source/environment/station-r14/03_duel.webp');
+  --r14-inventory: url('../../../assets/source/environment/station-r14/04_inventory.webp');
+  --r14-cup: url('../../../assets/source/environment/station-r14/05_tournament.webp');
+  --r14-office: url('../../../assets/source/environment/station-r14/02_blitz.webp');
+  --r14-path: url('../../../assets/source/environment/station-r14/06_progression.webp');
+}
+
+/* Align the observatory windows with the desk in both task variants. */
+@media (min-width: 1024px) and (min-height: 560px) and (forced-colors: none) {
+  :is(.front-room,.blitz-console) .workroom-backdrop.station-room-art {
+    --room-focus-x: 10%;
+    background: #112347 var(--r14-office) center / cover no-repeat;
+    image-rendering: pixelated;
+  }
+  :is(.front-room,.blitz-console) .workroom-backdrop .station-room-art__plane {
+    inset: 50% auto auto 50%; width: max(100vw, 177.7778dvh); height: max(100dvh, 56.25vw);
+    transform: translate(-50%,-50%); background: transparent;
+  }
+  :is(.front-room,.blitz-console) .workroom-backdrop .station-room-art__plane > :not(.station-room-art__rain),
+  :is(.front-room,.blitz-console) .workroom-backdrop .station-room-art__plane::before,
+  :is(.front-room,.blitz-console) .workroom-backdrop .station-room-art__plane::after { display:none; }
+  :is(.front-room,.blitz-console) .workroom-backdrop .station-room-art__rain {
+    mask-image: none; clip-path: inset(8% 15% 35% 15%);
+  }
+  :is(.front-room,.blitz-console) .workroom-backdrop.station-room-art::after {
+    background: radial-gradient(ellipse 7% 12% at 82% 73%, #ffd57245, transparent),
+      linear-gradient(#05113e53, transparent 14%, transparent 90%, #050e2733);
+  }
+  :is(.front-room,.blitz-console) .workroom-backdrop[data-light=night]::after {
+    background: linear-gradient(#15115e61, transparent 60%);
+  }
+}

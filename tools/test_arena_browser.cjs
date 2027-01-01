@@ -33,11 +33,13 @@ async function move(page, name) {
   return (await reply.json()).room;
 }
 
-async function join(pages, cup) {
-  await move(pages[0], cup ? 'Создать турнир' : 'Создать дуэль');
+async function join(pages, mode) {
+  const create = { duel: 'Создать дуэль', cup: 'Создать турнир', teams: 'Создать матч 2 × 2' };
+  const host = await move(pages[0], create[mode]);
+  assert.equal(host.mode, mode);
   const code = await pages[0].locator('.arena-invite strong').innerText();
   assert.match(code, /^[A-Z0-9]{6}$/);
-  if (!cup) {
+  if (mode === 'duel') {
     // A waiting-room confirmation cannot become a forfeit when the opponent joins.
     await button(pages[0], '← На станцию').click();
     await button(pages[0], 'Покинуть комнату').waitFor();
@@ -46,6 +48,7 @@ async function join(pages, cup) {
     await page.getByLabel('Код игры').fill(code.toLowerCase());
     const room = await move(page, 'Войти по коду');
     assert.equal(room.code, code);
+    assert.equal(room.mode, mode);
   }
   await Promise.all(pages.map(page => visible(page, '.arena-round')));
   await pages[0].getByRole('dialog').waitFor({ state: 'hidden' });
@@ -96,6 +99,91 @@ async function play(pair, index) {
   }
 }
 
+async function playTeams(pages, fixture, capture, report) {
+  const sizes = [[1366, 768], [1280, 720], [1672, 941], [1920, 1080]];
+  await Promise.all(pages.map((page, i) => page.setViewportSize({ width: sizes[i][0], height: sizes[i][1] })));
+  await join(pages, 'teams');
+  // Five tasks from the first arena bank. Each seat has a distinct personal record.
+  const marks = [[1, 0, 1, 0], [1, 1, 0, 1], [0, 1, 1, 0], [1, 0, 0, 1], [1, 0, 1, 1]];
+  const values = [null, '23,4', '1008,4', '7', '6'];
+  const score = [0, 0];
+  const names = fixture.users.map(user => user.displayName);
+  for (const [i, flags] of marks.entries()) {
+    await Promise.all(pages.map(async (page, seat) => {
+      await page.locator('.arena-timer').getByText('Раунд ' + (i + 1) + ' из 5').waitFor();
+      assert.deepEqual(await page.locator('.arena-points b').allTextContents(), score.map(String));
+      // A long player name once pushed the second portrait under the map even
+      // though the document and the panel themselves reported no overflow.
+      const clipped = await page.locator('.arena-round form').evaluate(form => {
+        const board = form.getBoundingClientRect();
+        const map = form.querySelector('.arena-signal').getBoundingClientRect();
+        return [...form.querySelectorAll('.arena-place, .arena-run, .arena-record')].filter(item => {
+          if (item.matches('.arena-run') && innerHeight <= 720 && !item.getClientRects().length) return false;
+          const { left, right, width, height } = item.getBoundingClientRect();
+          return !width || !height || left < board.left - 1 || right > board.right + 1 ||
+            (item.closest('.arena-side-0') ? right > map.left : left < map.right);
+        }).map(item => item.className);
+      });
+      assert.deepEqual(clipped, [], 'Team panels must stay beside the map at ' + sizes[seat].join('×'));
+      if (i === 0) {
+        assert.deepEqual(await page.locator('.arena-team-name strong').allTextContents(), ['Гроза', 'Солнце']);
+        assert.deepEqual(await page.locator('.arena-place b').allTextContents(), [names[0], names[2], names[1], names[3]]);
+        assert.equal(await page.locator('.arena-place[data-mine=true] b').innerText(), names[seat]);
+      }
+    }));
+    if (i === 0) await capture(pages[0], 'arena-teams-open');
+    if (i === 2) await capture(pages[2], 'arena-teams-round');
+    if (i === 2) {
+      const page = pages[0];
+      const dialog = page.getByRole('dialog', { name: 'Журнал матча' });
+      await page.locator('.arena-side-1 button').click();
+      await dialog.waitFor();
+      assert.equal(await dialog.locator('article').count(), 2, 'Only closed rounds belong in the journal');
+      for (const name of names.slice(0, 4)) await dialog.getByText(name).waitFor();
+      await button(page, 'К заданию').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.locator('.arena-side-0 button').click();
+      await dialog.waitFor();
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+    }
+    const replies = await Promise.all(pages.map(async (page, seat) => {
+      if (i) await page.locator('#arena-answer').fill(flags[seat] ? values[i] : '0');
+      else {
+        const card = page.locator('.arena-options label').filter({ hasText: options[0][1 - flags[seat]] });
+        if (seat === 2) await page.keyboard.press(await card.locator('.arena-card-key').innerText());
+        else await card.click();
+        assert.ok(await card.locator('input').isChecked());
+      }
+      return move(page, 'Отправить ответ');
+    }));
+    // Only the last POST can close the round, regardless of network order.
+    const closed = replies.filter(room => room.pairs[0].review.length === i + 1);
+    assert.equal(closed.length, 1);
+    flags.forEach((value, seat) => { score[seat % 2] += value; });
+    assert.deepEqual(closed[0].pairs[0].score, score);
+    assert.deepEqual(closed[0].pairs[0].review[i].correct, flags.map(Boolean));
+  }
+  assert.deepEqual(score, [7, 5]);
+  await Promise.all(pages.map(page => page.locator('.arena-results h2').getByText('Победила команда «Гроза»', { exact: true }).waitFor()));
+  await capture(pages[0], 'arena-teams-winner');
+  await Promise.all(pages.map(async (page, seat) => {
+    assert.deepEqual(await page.locator('.arena-points b').allTextContents(), ['7', '5']);
+    const results = page.locator('.arena-results');
+    await results.getByText('Ваша команда — «' + (seat % 2 ? 'Солнце' : 'Гроза') + '»', { exact: true }).waitFor();
+    await results.locator('summary').click();
+    const answers = results.locator('article p:first-of-type');
+    assert.equal(await answers.count(), 5);
+    for (const [i, flags] of marks.entries()) {
+      assert.match(await answers.nth(i).innerText(), flags[seat] ? /^Верно · Ваш ответ/ : /^Ошибка · Ваш ответ/);
+    }
+    assert.equal(await move(page, 'Новая игра'), null);
+    await page.setViewportSize({ width: 1366, height: 768 });
+  }));
+  report.cases.push({ scenario: 'arena-teams', players: 4, rounds: 5, score, sizes,
+    checks: ['room-code', 'alternating-seats', 'keyboard-choice', 'shared-score', 'journal', 'private-review', 'leave'] });
+}
+
 async function testArenaBrowser({ base, browser, fixture, report, capture }) {
   assert.ok(fixture.users.length >= 4, 'Arena needs four isolated test profiles');
   const contexts = [];
@@ -123,8 +211,14 @@ async function testArenaBrowser({ base, browser, fixture, report, capture }) {
     assert.equal((await cancelling).postDataJSON().action, 'cancelWaiting');
     await a.waitForURL(base + '/');
     await a.goto(base + '/duel');
-    await join([a, b], false);
+    await join([a, b], 'duel');
     await capture(a, 'arena-duel-round');
+    await a.locator('.arena-side-1 button').click();
+    await a.getByRole('dialog', { name: 'Журнал дуэли' }).waitFor();
+    await a.keyboard.press('1');
+    assert.equal(await a.locator('.arena-options :checked').count(), 0, 'Journal blocks card shortcuts');
+    await a.keyboard.press('Escape');
+    await a.getByRole('dialog').waitFor({ state: 'hidden' });
     await button(a, '← На станцию').click();
     await button(a, 'Остаться').click();
     await play([a, b], 0);
@@ -135,7 +229,7 @@ async function testArenaBrowser({ base, browser, fixture, report, capture }) {
       await page.goto(base + '/cup');
       await visible(page, '.arena-entry');
     }));
-    await join(pages, true);
+    await join(pages, 'cup');
     await capture(c, 'arena-cup-semi');
     await Promise.all([play([a, b], 0), play([c, d], 1)]);
     await a.locator('.arena-timer').getByText('Финал', { exact: true }).waitFor();
@@ -146,8 +240,9 @@ async function testArenaBrowser({ base, browser, fixture, report, capture }) {
     await Promise.all(pages.map(page => page.locator('.arena-results h2').getByText('Кубок получает ' + fixture.users[0].displayName, { exact: true }).waitFor()));
     await capture(a, 'arena-cup-winner');
     await Promise.all(pages.map(page => move(page, 'Новая игра')));
+    await playTeams(pages, fixture, capture, report);
     await Promise.all([a, b].map(page => page.goto(base + '/duel')));
-    await join([a, b], false);
+    await join([a, b], 'duel');
     await button(b, '← На станцию').click();
     await button(b, 'Сдаться').click();
     await b.waitForURL(base + '/');

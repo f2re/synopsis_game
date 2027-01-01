@@ -103,7 +103,6 @@ html[data-reduced-motion="true"] .rewards-screen *, html[data-low-power="true"] 
   --edge: clamp(12px, 1.25vw, 32px);
   --header: 64px;
   --panels: clamp(144px, 18vh, 192px);
-  --rise: 16px;
   --unit: 2px;
   --sheet: max(144px, 16vh);
   --tape: clamp(88px,11vh,112px);
@@ -117,18 +116,8 @@ html[data-reduced-motion="true"] .rewards-screen *, html[data-low-power="true"] 
   gap: 10px 14px; background: #122c56; color: #f0f6ff;
 }
 .rewards-panorama {
-  z-index: -1; position: absolute; inset: 0; image-rendering: pixelated;
-  /* Runtime R09 composition in world pixels, offset under the upper panels. */
-  --skyline: calc(var(--header) + var(--panels) - 2.5vw);
-  --scale: .1953125vw;
-  background:
-    linear-gradient(#07183b 0, #1f497d 8%, transparent var(--skyline)),
-    radial-gradient(ellipse 34% 16% at 62% calc(var(--skyline) + 8vw), #ffca76a6, #fc76734a 55%, transparent),
-    linear-gradient(transparent var(--skyline), #f592832e calc(var(--skyline) + 7vw), transparent calc(var(--skyline) + 15vw)),
-    linear-gradient(0deg, #031432 4%, #0a173abd 30%, transparent 53%),
-    url(/hub/r09/night-architecture-ground.png) left top calc(var(--skyline) + 10 * var(--scale)) / 100% auto no-repeat,
-    url(/hub/r09/night-water.png) left calc(305 * var(--scale)) top calc(var(--skyline) + 75 * var(--scale)) / calc(207 * var(--scale)) auto no-repeat,
-    url(/hub/r09/night-sky.png) left top var(--skyline) / 100% auto no-repeat, #14386d;
+  position: absolute; z-index: -1; inset: 0;
+  background: linear-gradient(#06133340,#091842aa),var(--r14-path) center/cover;
 }
 .rewards-screen[data-career=true] :is(.rewards-intro,.rewards-room-caption,.rewards-footer > span) { display: none; }
 .rewards-screen[data-career=true] .rewards-cabinet, .career-track { display: contents; }
@@ -209,7 +198,7 @@ html[data-reduced-motion="true"] .rewards-screen *, html[data-low-power="true"] 
   grid-area: 3 / 1 / 4 / -1; position: relative; display: flex; align-items: end;
   padding: 0 0 18px; margin-inline: calc(-1 * var(--edge)); overflow: hidden;
 }
-.career-track__post { position: relative; bottom: calc(var(--index) * var(--rise)); flex: 1; min-width: 0; }
+.career-track__post { position: relative; flex: 1; min-width: 0; }
 .career-track__post button {
   cursor: pointer; display: flex; align-items: center; flex-direction: column; width: 100%;
   background: none; border: none; padding: 4px 4px 0; color: #f2f6ff; font-size: 16px;
@@ -237,51 +226,6 @@ html[data-reduced-motion="true"] .rewards-screen *, html[data-low-power="true"] 
   filter: drop-shadow(2px 2px #192544) drop-shadow(0 0 10px #ffa139bf);
 }
 @keyframes post-idle { to { background-position-x: calc(-32 * var(--frames) * var(--unit)); } }
-.career-track__terrace {
-  position: absolute; display: flex; width: 100%; height: 600px; top: 100%; pointer-events: none;
-}
-.career-track__terrace::before, .career-track__terrace span {
-  content: ""; position: relative; flex: 1;
-  background: linear-gradient(0deg,#091c39 70%, #0b214674 86%, transparent 100%),
-    repeating-linear-gradient(transparent 0 14px,#17243e 14px 16px,#56617c 16px 18px),
-    linear-gradient(90deg,#182842 2px,#434d67 2px,#36405d 42px,#192a48 42px 44px,#3f4a62 44px) 0 0 / 98px 36px repeat,
-    #37496b;
-  border-top: 2px solid #ffc261;
-  box-shadow: inset 0 2px #c28157, inset 0 6px #5f657f, inset 0 10px #19203a, 0 -2px #fff0b2, 0 -4px 12px #ffaf5180;
-}
-.career-track__terrace::before { flex: 16; }
-.career-track__lantern {
-  position: absolute; bottom: 100%; left: 14%; width: calc(8 * var(--unit)); height: calc(30 * var(--unit));
-  background: url(/hub/r01/prop-lamp.png) center bottom / contain no-repeat; image-rendering: pixelated;
-}
-.career-track__lantern::before {
-  content: ""; position: absolute; inset: -40% -250% 14%;
-  background: radial-gradient(ellipse, #fff9c9 0 4%, #ffb45585 9%, #ff8d3430 36%, transparent 72%);
-}
-.career-track__lantern::after {
-  content: ""; position: absolute; top: 100%; left: -360%; width: calc(90 * var(--unit)); height: calc(56 * var(--unit));
-  clip-path: polygon(5% 0, 40% 0, 40% 36%, 32% 36%, 32% 56%, 25% 56%, 25% 72%, 18% 72%, 18% 48%, 11% 48%, 11% 28%, 5% 28%);
-  background: url(/hub/r09/foliage-courtyard-east-ivy.png) 25% top / auto 70% no-repeat,
-    url(/hub/r09/foliage-aerology-west-ivy.png) 8% top / auto 80% no-repeat;
-}
-.career-track__post:nth-child(even) .career-track__lantern { left: 68%; }
-.career-track__post:nth-child(even) .career-track__lantern::after { left: -820%; transform: scaleX(-1); }
-.career-track__post:last-child .career-track__lantern::after { height: calc(80 * var(--unit)); }
-.career-track__post:nth-child(3n) .career-track__lantern::after { height: calc(34 * var(--unit)); }
-.career-track__terrace span:nth-child(1) { bottom: calc(.25 * var(--rise)); }
-.career-track__terrace span:nth-child(2) { bottom: calc(.5 * var(--rise)); }
-.career-track__terrace span:nth-child(3) { bottom: calc(.75 * var(--rise)); }
-.career-track__terrace span:nth-child(4) { bottom: var(--rise); }
-.career-track__terrace::after {
-  content: ""; position: absolute; width: calc(15 * var(--unit)); height: calc(16 * var(--unit));
-  top: calc(-13 * var(--unit)); left: 62%; image-rendering: pixelated;
-  background: url(/hub/r09/foliage-right-planter-topiary.png) center / contain no-repeat;
-}
-.career-track__post:nth-child(even) .career-track__terrace::after {
-  width: calc(25 * var(--unit)); height: calc(27 * var(--unit));
-  top: calc(-26 * var(--unit)); left: 12%; background-image: url(/hub/r09/foliage-west-stair-fir.png);
-}
-
 /* Thirteen shortcuts above the detailed scrollable catalogue. */
 .rewards-tape {
   grid-area: 4 / 1 / 5 / -1; display: flex; justify-content: center; gap: 6px; padding: 6px 10px;
@@ -344,23 +288,22 @@ html[data-reduced-motion="true"] .rewards-screen *, html[data-low-power="true"] 
 .rewards-screen[data-career=true] .reward-card h2:focus-visible { outline: 2px solid #ffe58c; outline-offset: 2px; }
 
 @media (min-height: 900px) {
-  .rewards-screen[data-career=true] { --rise: 32px; }
   .rewards-tape button > :is(img,svg) { width: 64px; height: 64px; }
 }
 @media (min-height: 1024px) {
-  .rewards-screen[data-career=true] { --rise: 32px; --unit: 3px; }
+  .rewards-screen[data-career=true] { --unit: 3px; }
 }
 @media (min-height: 1024px) and (min-width: 1560px) {
   .career-track__detail strong, .rewards-goal strong { font-size: 32px; line-height: 36px; }
 }
 @media (max-height: 762px) {
-  .rewards-screen[data-career=true] { --rise: 8px; --sheet: 128px; }
+  .rewards-screen[data-career=true] { --sheet: 128px; }
 }
 @media (max-height: 712px) {
   .rewards-screen[data-career=true] { --unit: 1px; }
 }
 @media (max-height: 664px) {
-  .rewards-screen[data-career=true] { --rise: 4px; --tape: 70px; }
+  .rewards-screen[data-career=true] { --tape: 70px; }
   .rewards-tape button > :is(img,svg) { width: 32px; height: 32px; }
   .career-track__sign img { width: 32px; height: 32px; }
 }
@@ -371,4 +314,55 @@ html[data-reduced-motion="true"] .rewards-screen *, html[data-low-power="true"] 
   .rewards-screen[data-career=true] .rewards-header__account small { display: none; }
   .rewards-screen[data-career=true] .rewards-heading h1 { font-size: 16px; }
   .rewards-screen[data-career=true] .reward-card__description { line-height: 18px; }
+}
+
+/* The bases are the six lit landings measured in the panorama, left to right. */
+.career-track__summary::before, .rewards-goal::before {
+  background: linear-gradient(90deg,#071733fc,#0b2152c0 47%,#10244710),var(--r14-path) left 39%/126% auto;
+  image-rendering: auto;
+}
+.rewards-goal::before { background-position: right 47%; }
+.career-track__steps {
+  padding: 0; margin-block: -10px;
+  background: var(--r14-path) center 56%/100% 127% no-repeat;
+}
+.career-track__post { bottom: var(--landing); }
+.career-track__post::after {
+  content: ""; position: absolute; pointer-events:none; bottom: -6px; left: 35%; width:30%; height: 7px;
+  background: radial-gradient(ellipse, #2a132a, transparent 74%);
+}
+.career-track__post:has([aria-pressed=true])::after {
+  background: radial-gradient(ellipse, #fffee2,#ffb12599 52%,transparent 74%);
+  filter: drop-shadow(0 0 5px orange);
+}
+@media (max-height: 810px) {
+  .career-track__steps { background-size: 100% 151%; background-position: center 63%; }
+  .career-track__post { bottom: calc(var(--landing) * 1.19 - 8%); }
+  .career-track__sign { margin-bottom: 1px; }
+}
+.rewards-tape button:hover { border-color: #ffda89; box-shadow: inset 0 0 18px #f89d404d; }
+.rewards-tape button { min-width: 0; }
+.rewards-tape small { display:none; }
+@media (min-height: 900px) and (min-width: 1420px) {
+  .rewards-screen[data-career=true] { --tape: 126px; }
+  .rewards-tape small { display: grid; place-items:center; height: 32px; line-height: 16px; color:#f1f7ff; }
+  .rewards-tape button > :is(img,svg) { width:48px; height:48px; }
+}
+.career-track__route {
+  position:absolute; width:100%; height:100%; top:3px; pointer-events:none;
+  stroke:#f9bd68; stroke-width:2; stroke-dasharray:4 5; filter:drop-shadow(0 0 3px #ff8a30);
+}
+.career-track__route [data-open="true"] {
+  stroke:#fff5aa; stroke-width:4; stroke-dasharray:none;
+}
+@media (max-height:810px) { .career-track__route { height:119%; top:calc(-11% + 3px); } }
+.career-track__worker {
+  filter:drop-shadow(2px 0 #ffe396) drop-shadow(-2px 1px #5a311c) drop-shadow(0 0 9px #ffa52be0);
+}
+.career-track__post button[aria-pressed=true] .career-track__worker {
+  filter:drop-shadow(2px -1px #fff9b9) drop-shadow(-2px 1px #ffb458) drop-shadow(0 0 12px #ffb53a);
+}
+.rewards-tape button[aria-current=true]::before {
+  content:""; position:absolute; left:calc(50% - 9px); top:-19px;
+  border:9px solid transparent; border-top-color:#ffde7a; filter:drop-shadow(0 0 5px #ff9923);
 }

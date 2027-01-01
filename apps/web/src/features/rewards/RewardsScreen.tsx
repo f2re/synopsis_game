@@ -105,6 +105,7 @@ export function RewardsScreen({ user, onBack, backLabel = 'На станцию',
           aria-current={(current ?? visible[0].id) === reward.id}
           onClick={() => setFocusReward(reward.id)}>
           <RewardArt reward={reward} size={64} />
+          <small aria-hidden="true">{reward.title}</small>
           <span aria-hidden="true">{reward.status === 'earned' ? '✓' : reward.status === 'unavailable'
             ? <svg className="rewards-tape__lock" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges">
               <path fillRule="evenodd" d="M5 1h6v2h1v4h2v8H2V7h2V3h1zM6 3v4h4V3zM7 9v4h2V9z" />

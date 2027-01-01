@@ -17,6 +17,11 @@ async function testFrontsBrowser({ browser, base, fixture, capture, report }) {
     await button('Фронты на карте').click();
     await page.locator('.front-answers button:enabled').first().waitFor();
     await capture(page, 'fronts-name');
+    const legend = button('Условные знаки');
+    await legend.click();
+    assert.equal(await page.locator('#front-legend > div').count(), 4);
+    await legend.press('Enter');
+    assert.equal(await legend.getAttribute('aria-expanded'), 'false');
     const names = ['Холодный фронт', 'Тёплый фронт', 'Фронт окклюзии', 'Стационарный фронт'];
     const kinds = await page.locator('.front-chart svg > g').evaluateAll(groups => groups.flatMap(g => {
       const signs = [...g.querySelectorAll(':scope > g[fill]')];

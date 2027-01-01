@@ -214,7 +214,7 @@
 .arena-round h2 { padding-inline: 20px; }
 .arena-signal { width: 100%; position: relative; }
 .arena-round .arena-chart { height: clamp(86px, 17vh, 182px); }
-.arena-screen[data-mode="cup"] .arena-round .arena-chart { height: clamp(72px, 12vh, 142px); }
+.arena-screen[data-mode="cup"] :where(.arena-round) .arena-chart { height: clamp(72px, 12vh, 142px); }
 .arena-readout {
   display: flex;
   gap: 16px;

@@ -116,7 +116,7 @@ export function TrainingHall(props: TrainingHallProps) {
   return <section className="training-hall" aria-label="Личное соревнование">
     {!display && <div className="hall-modes">
       <button type="button" onClick={() => props.onMode('/duel')}><strong>Синоптическая дуэль</strong><span>Два игрока · три раунда</span></button>
-      <button type="button" onClick={() => props.onMode('/cup')}><strong>Кубок группы</strong><span>Четыре игрока · два полуфинала и финал</span></button>
+      <button type="button" onClick={() => props.onMode('/cup')}><strong>Кубок группы</strong><span>Четыре игрока · матч 2 × 2 или личный кубок</span></button>
     </div>}
     {user && !display ? <HallBoard key={user.id} {...props} user={user} /> : <>
       <div className="hall-stage">

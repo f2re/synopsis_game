@@ -27,12 +27,17 @@ interface AvatarOptionGridProps {
   onEquip: (slot: EquipmentSlot, id: string) => void;
 }
 
+// The first shelf groups observation tools, badges and field gear. Display
+// order does not change the slot contract or keyboard order inside the grid.
+const SHELVES: EquipmentSlot[] = ['heldItem', 'badge', 'backpack', 'companion', 'top', 'headwear', 'bottom', 'footwear'];
+const CATALOGUE = SHELVES.flatMap(slot => INVENTORY_ITEMS.filter(item => item.slot === slot));
+
 export function AvatarOptionGrid({ avatar, selectedId, category, slotFilter, query, equippedOnly, tools, rewards, rewardsLoading, rewardsError, onOpenRewards, onReloadRewards, onSelect, onCategoryChange, onQueryChange, onEquippedOnlyChange, onEquip }: AvatarOptionGridProps) {
   const searchInput = useRef<HTMLInputElement>(null);
   const selectedCard = useRef<HTMLButtonElement>(null);
   const catalogViewport = useRef<HTMLDivElement>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase('ru');
-  const items = INVENTORY_ITEMS.filter((item) =>
+  const items = CATALOGUE.filter((item) =>
     (!slotFilter || slotFilter === item.slot) &&
     (category === 'all' || item.category === category) &&
     (!equippedOnly || avatar[item.slot] === item.id) &&
@@ -107,7 +112,7 @@ export function AvatarOptionGrid({ avatar, selectedId, category, slotFilter, que
             const tool = tools?.find((entry) => entry.id === item.id);
             const itemLocked = Boolean(item.rewardId && rewards?.catalog.find(reward => reward.id === item.rewardId)?.status !== 'earned');
             return (
-              <button key={item.id} ref={isSelected ? selectedCard : undefined} type="button" className={`inventory-item ${isSelected ? 'is-selected' : ''} ${isEquipped ? 'is-equipped' : ''} ${itemLocked ? 'is-reward-locked' : ''}`} data-inventory-id={item.id} data-reward-locked={itemLocked ? 'true' : undefined} aria-pressed={isSelected} aria-label={`${item.name}${itemLocked ? ', награда не получена' : isEquipped ? ', на персонаже' : ''}. Открыть описание`} onClick={() => onSelect(item)}
+              <button key={item.id} ref={isSelected ? selectedCard : undefined} type="button" className={`inventory-item ${isSelected ? 'is-selected' : ''} ${isEquipped ? 'is-equipped' : ''} ${itemLocked ? 'is-reward-locked' : ''}`} data-inventory-id={item.id} data-shelf={item.category} data-reward-locked={itemLocked ? 'true' : undefined} aria-pressed={isSelected} aria-label={`${item.name}${itemLocked ? ', награда не получена' : isEquipped ? ', на персонаже' : ''}. Открыть описание`} onClick={() => onSelect(item)}
                 tabIndex={isSelected ? 0 : -1} onKeyDown={moveSelection}>
                 <span className="inventory-item__art">{item.image ? <img src={item.image} alt="" width={128} height={128} loading="lazy" decoding="async" /> : <span className="inventory-art-token" aria-hidden="true">{item.iconLabel}</span>}</span>
                 <span className="inventory-item__name">{item.name}</span>

@@ -6,6 +6,7 @@ import { ShiftError } from '../shift/shiftService.js';
 const WAIT_MS = 10 * 60_000;
 const ROUND_MS = 45_000;
 const BASE_ROUNDS = 3;
+const TEAM_ROUNDS = 5;
 // A closed round must not disclose a later question, even across parallel semi-finals.
 const templates = [
   ['tmpl_c1_aaxx_header', 'tmpl_c2_positive_temp', 'tmpl_c3_station_pressure_decode',
@@ -38,7 +39,7 @@ export type Move = { uid: string; at: number } & (
 export interface RecordBook {
   code: string;
   groupId: string;
-  mode: 'duel' | 'cup';
+  mode: 'duel' | 'cup' | 'teams';
   secret: string;
   revision: string;
   moves: Move[];
@@ -54,12 +55,13 @@ interface Review {
   expected: string;
   explanation: string;
   sources: Mark['sources'];
-  correct: Tuple<boolean | null>;
-  selected: Tuple<string | null>;
+  correct: (boolean | null)[];
+  selected: (string | null)[];
 }
 interface Pair {
-  stage: 'duel' | 'semi' | 'final';
-  seats: Tuple<number>;
+  stage: 'duel' | 'semi' | 'final' | 'teams';
+  // Seats and responses are per participant. Scores and time are per side.
+  seats: number[];
   score: Tuple<number>;
   seconds: Tuple<number>;
   winner: number | null;
@@ -67,7 +69,7 @@ interface Pair {
   rounds: number;
   deadline: number;
   instance: ReturnType<typeof buildPracticeTask>;
-  responses: Tuple<Response | null>;
+  responses: (Response | null)[];
   review: Review[];
 }
 
@@ -108,12 +110,18 @@ export class ArenaMatch {
     return buildPracticeTask(this.bank.tasks[index][number - 1], nonce.readUInt32BE(16), nonce.subarray(0, 16).toString('hex'));
   }
 
-  private startPair(stage: Pair['stage'], seats: Tuple<number>, at: number) {
+  private startPair(stage: Pair['stage'], seats: Tuple<number> | [0, 1, 2, 3], at: number) {
     this.pairs.push({
-      stage, seats, rounds: BASE_ROUNDS, score: [0, 0], seconds: [0, 0],
+      stage, seats, rounds: stage === 'teams' ? TEAM_ROUNDS : BASE_ROUNDS, score: [0, 0], seconds: [0, 0],
       reason: null, winner: null, deadline: at + ROUND_MS,
-      instance: this.startTask(this.pairs.length, 1), responses: [null, null], review: [],
+      instance: this.startTask(this.pairs.length, 1), responses: seats.map(() => null), review: [],
     });
+  }
+
+  private closeIfReady(pair: Pair, at: number) {
+    if (pair.seats.every((seat, index) => this.players[seat].left || pair.responses[index])) {
+      this.closeRound(pair, at);
+    }
   }
 
   // Advance at each historical deadline, even if everyone disconnected during a semi-final.
@@ -140,6 +148,7 @@ export class ArenaMatch {
         if (this.players.length === (this.book.mode === 'duel' ? 2 : 4)) {
           this.status = 'active';
           if (this.book.mode === 'duel') this.startPair('duel', [0, 1], move.at);
+          else if (this.book.mode === 'teams') this.startPair('teams', [0, 1, 2, 3], move.at);
           else {
             this.startPair('semi', [0, 1], move.at);
             this.startPair('semi', [2, 3], move.at);
@@ -156,17 +165,23 @@ export class ArenaMatch {
         }
         this.players[seat].left = true;
         const pair = this.pairs.find(p => !p.reason && p.seats.includes(seat));
-        if (pair) this.finish(pair, 'forfeit', pair.seats[0] === seat ? 1 : 0, move.at);
+        if (pair) {
+          const side = pair.seats.indexOf(seat) % 2;
+          if (pair.seats.some((s, i) => i % 2 === side && !this.players[s].left)) {
+            // A remaining teammate can play on. A confirmed response still counts.
+            this.closeIfReady(pair, move.at);
+          } else this.finish(pair, 'forfeit', 1 - side, move.at);
+        }
         break;
       }
       case 'answer': {
         const pair = this.pairs.find(p => !p.reason && p.seats.includes(seat));
         if (!pair || pair.instance.publicTask.instanceId !== move.instanceId) conflict('Раунд закрыт. Обновите игру.');
-        const side = pair.seats[0] === seat ? 0 : 1;
-        if (pair.responses[side]) conflict('Ответ уже принят.');
+        const index = pair.seats.indexOf(seat);
+        if (pair.responses[index]) conflict('Ответ уже принят.');
         const mark = reviewPracticeTask(pair.instance, move.answer);
-        pair.responses[side] = { mark, seconds: Math.floor((move.at + ROUND_MS - pair.deadline) / 1000) };
-        if (pair.responses[0] && pair.responses[1]) this.closeRound(pair, move.at);
+        pair.responses[index] = { mark, seconds: Math.floor((move.at + ROUND_MS - pair.deadline) / 1000) };
+        this.closeIfReady(pair, move.at);
         break;
       }
       default: throw Error('Неизвестный ход матча');
@@ -176,27 +191,30 @@ export class ArenaMatch {
   private closeRound(pair: Pair, at: number) {
     this.revision++;
     const { instance, responses } = pair;
-    const [a, b] = responses;
     // With no responses the engine still supplies the approved explanation and expected answer.
-    const sample = a?.mark ?? b?.mark ?? reviewPracticeTask(instance,
+    const sample = responses.find(r => r !== null)?.mark ?? reviewPracticeTask(instance,
       instance.publicTask.response.kind === 'numeric' ? { value: 0 } : { choiceIndex: 0 });
     const { question, expected, explanation, sources } = sample;
     const round = pair.review.length + 1;
     pair.review.push({
       instanceId: instance.publicTask.instanceId, round, question, expected, explanation: explanation!, sources,
-      correct: [a?.mark.correct ?? null, b?.mark.correct ?? null],
-      selected: [a?.mark.selected ?? null, b?.mark.selected ?? null],
+      correct: responses.map(r => r?.mark.correct ?? null),
+      selected: responses.map(r => r?.mark.selected ?? null),
     });
-    responses.forEach((r, side) => {
+    responses.forEach((r, i) => {
       if (r?.mark.correct) {
+        // In a pair this is the local seat, even for a final with arbitrary room seats.
+        // In teams, the first and third entrants play the second and fourth.
+        const side = i % 2;
         pair.score[side]++;
         pair.seconds[side] += r.seconds;
       }
     });
 
-    if (round >= BASE_ROUNDS) {
+    if (round >= pair.rounds) {
       const points = pair.score[0] - pair.score[1];
       if (points !== 0) return this.finish(pair, 'score', points > 0 ? 0 : 1, at);
+      if (pair.stage === 'teams') return this.finish(pair, 'draw', null, at);
       const submitted = [0, 1].map(i => pair.review.some(r => r.correct[i] !== null));
       if (!submitted[0] || !submitted[1]) {
         return this.finish(pair, 'timeout', submitted[0] ? 0 : submitted[1] ? 1 : null, at);
@@ -213,14 +231,14 @@ export class ArenaMatch {
       }
       pair.rounds++;
     }
-    pair.responses = [null, null];
+    pair.responses = pair.seats.map(() => null);
     pair.deadline = at + ROUND_MS;
     pair.instance = this.startTask(this.pairs.indexOf(pair), round + 1);
   }
 
   private finish(pair: Pair, reason: Reason, side: number | null, at: number) {
     pair.reason = reason;
-    pair.winner = side === null ? null : pair.seats[side];
+    pair.winner = side === null || pair.stage === 'teams' ? side : pair.seats[side];
     if (this.pairs.some(p => !p.reason)) return;
     if (pair.stage === 'semi') {
       const seats = this.pairs.map(p => p.winner).filter((s): s is number => s !== null && !this.players[s].left);
@@ -245,7 +263,7 @@ export class ArenaMatch {
           status: reason ? 'finished' as const : 'active' as const,
           round: Math.min(pair.review.length + 1, rounds),
           deadline: reason ? null : pair.deadline,
-          submitted: pair.responses.map(Boolean) as Tuple<boolean>,
+          submitted: pair.responses.map(Boolean),
           task: !reason && own >= 0 ? pair.instance.publicTask : null,
           review: own < 0 ? [] : pair.review.map(({ selected, ...rest }) => ({ ...rest, selected: selected[own] })),
         };

@@ -37,6 +37,7 @@ async function request(body?: object, signal?: AbortSignal) {
 
 export function FrontPracticeScreen({onBack}: {onBack: () => void}) {
   const [session, setSession] = useState<Practice | null>(null);
+  const [legend, setLegend] = useState(false);
   const [ambiguous, setAmbiguous] = useState(false);
   const [error, setError] = useState('');
   const [waiting, setWaiting] = useState(true);
@@ -113,6 +114,15 @@ export function FrontPracticeScreen({onBack}: {onBack: () => void}) {
       <h1 tabIndex={-1}><PixelIcon name="cartography" size={40} alt="" />Фронты на карте</h1>
       <span>Верно <strong>{score} / 4</strong></span>
     </header>
+    {session && !done && <aside className="front-mentor">
+      {legend && <div id="front-legend">{session.names.map((name, i) =>
+        <div key={name}><FrontKey kind={i}/><span>{name}</span></div>)}</div>}
+      <button type="button" aria-expanded={legend} aria-label="Условные знаки" onClick={() => setLegend(v => !v)}>
+        <span>{legend ? 'Свернуть' : last ? last.correct ? 'Так держать!' : 'Сверим знаки?' :
+          task?.mode === 'locate' ? 'Найди линию' : 'Смотри на форму знаков'}</span>
+        <small>{legend ? 'Закрыть легенду' : 'Условные знаки  ›'}</small>
+      </button>
+    </aside>}
     <div className="front-stage">
       {session && !done && <aside className="front-log" aria-label="Ход тренировки">
         <strong>Лист заданий</strong>

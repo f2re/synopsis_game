@@ -21,7 +21,7 @@ const palette: Record<string, string> = {
   r: '#b84849', o: brass, g: gold, w: light, m: '#296582', y: '#67d8e8',
 };
 
-function instruments(c: CanvasRenderingContext2D, room: keyof typeof INSETS, warm: boolean) {
+function instruments(c: CanvasRenderingContext2D, room: keyof typeof INSETS, warm: boolean, quay: boolean) {
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
@@ -56,6 +56,21 @@ function instruments(c: CanvasRenderingContext2D, room: keyof typeof INSETS, war
     rect(x, y, 12, 8, ink); rect(x + 1, y + 1, 10, 5, '#265889');
     rect(x + 2, y + 2, 5, 1, '#93e4ed'); rect(x + 2, y + 4, 8, 1, '#4c98c7');
     rect(x + 5, y + 8, 2, 2, ink); rect(x + 3, y + 10, 6, 1, '#8796b0');
+  }
+  // The new panes already contain instruments. Add only the people and desk edges.
+  if (quay) {
+    if (room === 'classroom') {
+      analyst(102,301,false); analyst(154,300,true,true); analyst(231,306,true);
+      for (const x of [105,147,219]) { consoleAt(x,312); rect(x-3,322,22,2,ink); }
+    } else if (room === 'balcony') {
+      analyst(445,235,false); analyst(466,235,true); analyst(505,235,true,true);
+      rect(439,250,85,2,ink);
+    } else if (room === 'aerology') {
+      analyst(735,232,false,true); analyst(782,232,true); consoleAt(747,242);
+    } else if (room === 'hall') {
+      for (const x of [837,861,884,906]) { analyst(x,368,x>865); consoleAt(x+4,374); }
+    }
+    return;
   }
   if (room === 'classroom') {
     // Decorative chalk contours behind the west glazing. No task fields,
@@ -242,7 +257,7 @@ export class StationInteriors {
   private packet = -1;
   private beacon = false;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(private readonly scene: Phaser.Scene, private readonly quay = false) {
     this.signal = scene.add.graphics().setDepth(3.6);
     const canvas = scene.game.canvas?.ownerDocument.createElement('canvas');
     if (!canvas) return;
@@ -277,7 +292,7 @@ export class StationInteriors {
       ctx.rect(u,v,w,h);
       ctx.clip();
       ctx.translate(u-x,v-y);
-      instruments(ctx,room,this.beacon);
+      instruments(ctx,room,this.beacon,this.quay);
       ctx.globalCompositeOperation='source-atop';
       ctx.fillStyle=night ? '#111b493b' : rain ? '#28365747' : this.beacon ? '#ffa74b12' : '#5682a51a';
       ctx.fillRect(x,y,w,h);
@@ -294,6 +309,19 @@ export class StationInteriors {
     if (packet===this.packet) return;
     this.packet=packet;
     const g = this.signal.clear();
+    if (this.quay) {
+      if (packet%14<2 || packet%14===3) {
+        for (const [x,y] of [[134,24],[130,31],[138,31]]) {
+          g.fillStyle(0xff433b,.34).fillRect(x-1,y-1,2.5,2.5);
+          g.fillStyle(0xfff6b3,1).fillRect(x-.5,y-.5,1,1);
+        }
+      }
+      for (let i=0;i<12;i++) {
+        const y = 211 + (packet + 5*i)%8;
+        g.fillStyle(0xdaf7ff,.68).fillRect(203+i*4,y,.5,1.5);
+      }
+      return;
+    }
     this.windows.get('sonde')?.setPosition(307.5 + Math.round(Math.sin(packet*.08)*4)/2,24 + Math.round(Math.cos(packet*.17)*3)/2);
     for(let i=0; i<7; i++) {
       const y=113+Math.round(i*.45+1.2*Math.sin(packet*1.1-i*.75));

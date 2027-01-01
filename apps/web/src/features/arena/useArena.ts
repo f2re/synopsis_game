@@ -35,7 +35,7 @@ export function useArena() {
       if (!current()) return false;
       if (!Number.isFinite(next?.serverNow) || (next.room !== null &&
         (!Array.isArray(next.room?.players) || !next.room.players[next.room.me] ||
-         !Array.isArray(next.room.pairs) || !['cup', 'duel'].includes(next.room.mode)))) {
+         !Array.isArray(next.room.pairs) || !['cup', 'duel', 'teams'].includes(next.room.mode)))) {
         throw new Error('Invalid response');
       }
       setView({ ...next, received: performance.now() });

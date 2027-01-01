@@ -15,6 +15,19 @@ export const R09_ENTRANCES = [
   { id: 'hall', label: 'Турнирный зал', x: 449, y: 213, state: 'available' },
 ] as const;
 
+// Threshold centres on the new 1024×576 plates, in half-resolution world units.
+const QUAY_DOORS = {
+  codepost: [234, 170], archive: [318, 204], cartography: [83, 179],
+  radar: [110, 100], lab: [397, 137], hall: [441, 204],
+} as const;
+
+export function stationDoors(quay: boolean) {
+  return quay ? R09_ENTRANCES.map(entry => {
+    const [x, y] = QUAY_DOORS[entry.id];
+    return { ...entry, x, y };
+  }) : R09_ENTRANCES;
+}
+
 // Facade centres, in the same 512×288 artwork as the door thresholds.
 // Sign widths follow the painted fascia until text legibility takes priority.
 const SIGNS = {
@@ -131,14 +144,14 @@ function cameraPanel(viewport: R09Viewport) {
 
 /** Off-camera doors are absent from the hit map, not clamped onto a different
  * building. The panorama controls and route dock keep them reachable. */
-export function r09EntranceTargets(viewport: R09Viewport): WorldInteractionTarget[] {
+export function r09EntranceTargets(viewport: R09Viewport, quay = false): WorldInteractionTarget[] {
   const { cssWidth, cssHeight, pixelRatio, zoom, offsetX, offsetY } = viewport;
   const size = cssWidth > 1000 ? 48 : TOUCH_TARGET_SIZE;
   const top = viewport.safeTop;
   const bottom = viewport.safeBottom;
   const panel = cameraPanel(viewport);
   const targets: WorldInteractionTarget[] = [];
-  for (const entry of R09_ENTRANCES) {
+  for (const entry of stationDoors(quay)) {
     const x = Math.round((offsetX + entry.x * zoom) / pixelRatio - size / 2);
     const y = Math.round((offsetY + entry.y * zoom) / pixelRatio - size / 2);
     if (x < 6 || x + size > cssWidth - 6 || y < top || y + size > cssHeight - bottom) continue;
@@ -151,9 +164,9 @@ export function r09EntranceTargets(viewport: R09Viewport): WorldInteractionTarge
 
 /** A sign shares a Tab stop with its door. On short landscape screens the
  * threshold can fall below the console while its sign is still in view. */
-export function r09InteractionLayout(viewport: R09Viewport): WorldInteractionTarget[] {
+export function r09InteractionLayout(viewport: R09Viewport, quay = false): WorldInteractionTarget[] {
   const { cssWidth, cssHeight, pixelRatio, zoom, offsetX, offsetY, safeTop, safeBottom } = viewport;
-  const targets = r09EntranceTargets(viewport);
+  const targets = r09EntranceTargets(viewport, quay);
   const scale = zoom / pixelRatio;
   // Reserve the entire tap area, including transparent padding. On a phone
   // overview a short marker replaces the text rather than covering a door.
@@ -161,7 +174,7 @@ export function r09InteractionLayout(viewport: R09Viewport): WorldInteractionTar
   occupied.push(cameraPanel(viewport));
   for (const entry of R09_ENTRANCES) {
     const target = targets.find(({ id }) => id === entry.id);
-    const [cx, cy, w, minWidth] = SIGNS[entry.id];
+    const [cx, cy, w, minWidth] = quay && entry.id === 'cartography' ? [83, 126, 74, 142] : SIGNS[entry.id];
     const sx = Math.round((offsetX + cx * zoom) / pixelRatio);
     const sy = Math.round((offsetY + cy * zoom) / pixelRatio);
     const widths = [Math.round(clamp(w * scale, minWidth, 276)), minWidth, TOUCH_TARGET_SIZE];

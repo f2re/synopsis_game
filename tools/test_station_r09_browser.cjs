@@ -14,6 +14,10 @@ const IDS = ['codepost', 'archive', 'cartography', 'radar', 'lab', 'hall'];
 const ENTRANCES = Object.freeze({ codepost: [228, 175], archive: [317, 211], cartography: [86, 192],
   radar: [75, 115], lab: [363, 151], hall: [449, 213] });
 
+const QUAY_DOORS = Object.freeze({ codepost: [234, 170], archive: [318, 204], cartography: [83, 179],
+  radar: [110, 100], lab: [397, 137], hall: [441, 204] });
+const doorsFor = state => state.panorama === 'r14' ? QUAY_DOORS : ENTRANCES;
+
 function candidateUrl(base) { const url = new URL(base); url.pathname = '/'; url.searchParams.set('stationArt', 'r09'); return url.href; }
 async function stationState(page) { return page.locator(HOST).evaluate(node => JSON.parse(node.dataset.station)); }
 async function stationReady(page) {
@@ -74,7 +78,7 @@ async function showStationEntrance(page, id) {
   if (await target.isVisible()) return trace;
   await setStationView(page, 'detail');
   const initial = await stationState(page);
-  const preferred = ENTRANCES[id][0] < initial.camera.centerX ? 'left' : 'right';
+  const preferred = doorsFor(initial)[id][0] < initial.camera.centerX ? 'left' : 'right';
   for (const direction of [preferred, preferred === 'left' ? 'right' : 'left']) {
     for (let step = 0; step < 16; step++) {
       if (await target.isVisible()) return trace;
@@ -104,7 +108,7 @@ async function forEachStationView(page, visit) {
     const state = await stationState(page), boxes = await visibleEntranceGeometry(page);
     assert.deepEqual([...boxes.map(box => box.id)].sort(), [...state.visiblePoiIds].sort(), 'DOM entrances agree with visible scene locations');
     for (const box of boxes) {
-      const source = ENTRANCES[box.id]; assert.ok(source, 'Known source-anchored entrance');
+      const source = doorsFor(state)[box.id]; assert.ok(source, 'Known source-anchored entrance');
       const x = (state.camera.offsetX + source[0] * state.camera.zoom) / state.camera.pixelRatio;
       const y = (state.camera.offsetY + source[1] * state.camera.zoom) / state.camera.pixelRatio;
       assert.ok(Math.abs(box.x + box.width / 2 - x) <= .75 && Math.abs(box.y + box.height / 2 - y) <= .75,
@@ -462,8 +466,8 @@ function measureDesktopPixels(image, camera, deviceScaleFactor, pitch) {
   assert.equal(camera.zoom * physical / 2, pitch);
   const rgb = (x, y) => pixels.readUIntBE((y * width + x) * channels, 3);
   const regions = [
-    ['observer', 113, 194, 16, 24], ['entrance', 193, 118, 75, 30],
-    ['vera', 277, 182, 16, 24], ['colleagues', 336, 198, 29, 25],
+    ['observer', 113, 194, 16, 26], ['entrance', 193, 118, 75, 30],
+    ['vera', 277, 181, 28, 32], ['colleagues', 336, 198, 29, 25],
   ];
   return regions.map(([name, x, y, w, h]) => {
     const left = (camera.offsetX + x * camera.zoom) * physical;
@@ -496,7 +500,7 @@ function measureNativeFit({ width, height, channels, pixels }, camera) {
     return !Number.isInteger(a) && !Number.isInteger(b) && Math.floor(a) === Math.floor(b);
   };
   const rgb = (x, y) => pixels.readUIntBE((y * width + x) * channels, 3);
-  const regions = [['observer', 113, 194, 16, 24], ['vera', 277, 182, 16, 24], ['pair', 336, 198, 29, 25]];
+  const regions = [['observer', 113, 194, 16, 26], ['vera', 277, 181, 28, 32], ['pair', 336, 198, 29, 25]];
   return regions.map(([name, x, y, w, h]) => {
     let repeated = 0;
     const colors = new Set();

@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { api, type CourseStage } from '../../api';
 import { usePersonalSummary } from './usePersonalSummary';
 
+const landingY = [88, 81, 79, 75, 72, 68];
 const badges = ['post', 'thermometer', 'barometer', 'wind', 'lamp', 'certificate'];
 // Six training posts staffed by the station team. These are NPCs, not player portraits.
 const staff = ['observer', 'field-worker', 'map-worker', 'shift-worker', 'observer', 'vera'];
@@ -30,11 +31,16 @@ export function CareerTrack({ open }: { open: (stage?: string) => void }) {
       </div>
     </div>
     <div className="career-track__steps" role="group" aria-label="Посмотреть этап курса">
+      <svg className="career-track__route" aria-hidden="true" viewBox="0 0 1200 100" preserveAspectRatio="none">
+        {landingY.slice(1).map((y,i) => <path key={i}
+          data-open={!data[i+1]?.missing.length} d={`M${i*200+100} ${landingY[i]} L${i*200+300} ${y}`}
+          vectorEffect="non-scaling-stroke" />)}
+      </svg>
       {data.map(item => {
         const index = item.number - 1;
         const status = item.done ? 'Пройден' : item.missing.length ? 'Закрыт' : item.activeId ? 'В работе' : 'Доступен';
         return <div className="career-track__post" key={item.id} style={{
-          '--index': index, '--frames': frames[index],
+          '--landing': (100-landingY[index])+'%', '--frames': frames[index],
           '--worker': 'url(/hub/characters/r11/' + staff[index] + '-idle.png)',
         } as CSSProperties}>
           <button type="button" aria-label={`Этап ${item.number}. ${item.title}. ${status}`}
@@ -46,10 +52,6 @@ export function CareerTrack({ open }: { open: (stage?: string) => void }) {
             </span>
             <span className="career-track__worker" aria-hidden="true" />
           </button>
-          <div className="career-track__terrace" aria-hidden="true">
-            <span /><span /><span /><span />
-            <i className="career-track__lantern" />
-          </div>
         </div>;
       })}
     </div>

@@ -167,7 +167,7 @@ export class HubCharacterLayer {
       const original = this.pack?.actors.find((entry) => entry.id === id && entry.role === 'crowd');
       // Custom R08 placement filters fixed NPCs; its crowd uses the authored
       // wardrobe and explicit crowd routes. R09 also rescales crowd artwork.
-      const definition = original && (this.profile === 'r09' ? r09CharacterDefinition(original) : original);
+      const definition = original && (this.profile === 'r09' ? r09CharacterDefinition(original, this.quay) : original);
       return definition && Object.values(definition.clips).every((clip) => this.validTexture(clip)) ? [definition] : [];
     });
     const crowdEnabled = this.crowdWardrobe.length > 0;
@@ -206,11 +206,13 @@ export class HubCharacterLayer {
   }
 
   private definitionForScene(source: WorldCharacterDefinition): WorldCharacterDefinition | undefined {
-    return this.profile === 'r09' ? r09CharacterDefinition(source) : this.placement ? this.placement.placeActor(source) : source;
+    return this.profile === 'r09' ? r09CharacterDefinition(source, this.quay) : this.placement ? this.placement.placeActor(source) : source;
   }
 
+  private get quay() { return this.scene.textures.exists('quay.sunset') && this.scene.textures.exists('quay.day') && this.scene.textures.exists('quay.night'); }
+
   private getCrowdPlan() {
-    return this.profile === 'r09' ? r09CrowdPlan() : this.placement?.crowd ?? stationCrowdPlan(this.layout.portrait);
+    return this.profile === 'r09' ? r09CrowdPlan(this.quay) : this.placement?.crowd ?? stationCrowdPlan(this.layout.portrait);
   }
 
   private place(image: Phaser.GameObjects.Image, x: number, y: number): void {

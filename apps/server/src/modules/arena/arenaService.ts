@@ -31,6 +31,10 @@ function hasKeys(value: unknown, keys: string[]): value is Record<string, unknow
     Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k));
 }
 
+function isMode(mode: unknown): mode is RecordBook['mode'] {
+  return mode === 'duel' || mode === 'cup' || mode === 'teams';
+}
+
 function parse(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) invalid();
   const raw = value as Record<string, unknown>;
@@ -40,7 +44,7 @@ function parse(value: unknown) {
     const { mode, requestId } = raw;
     if (typeof requestId !== 'string' || !LEVEL_ONE_REQUEST_ID.test(requestId)) invalid();
     if (action === 'create') {
-      if (mode !== 'duel' && mode !== 'cup') invalid();
+      if (!isMode(mode)) invalid();
       return { action, requestId, mode } as const;
     }
     return { action, requestId, code: codeOf(raw.code) } as const;
@@ -107,7 +111,7 @@ export class ArenaService {
     const requestIds = new Set<string>();
     for (const book of books as RecordBook[]) {
       if (!CODE.test(book.code) || this.matches.has(book.code) || !book.groupId.trim() || !book.secret ||
-        (book.mode !== 'duel' && book.mode !== 'cup') || !Array.isArray(book.moves) || !book.moves.length) {
+        !isMode(book.mode) || !Array.isArray(book.moves) || !book.moves.length) {
         throw Error('Повреждён журнал матчей');
       }
       if (this.outdated(book, this.now())) continue;

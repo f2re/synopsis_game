@@ -24,6 +24,7 @@ const entranceAction: Record<string, string> = {
 export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stationViewport = useRef<HTMLDivElement>(null);
+  const [sunset, setSunset] = useState(false);
   const [showR08] = useState(() => new URLSearchParams(window.location.search).get('stationArt') === 'r08');
   const hoveredBuilding = useRef<string | null>(null);
   const [targets, setTargets] = useState<WorldInteractionTarget[]>([]);
@@ -358,7 +359,16 @@ export function WorldCanvas({ stationPresence }: { stationPresence: number }) {
       ))}
       {stationView && (
         <div className="station-pan-controls" role="group" aria-label="Вид станции">
-          <button type="button" className="station-pan-controls__view" data-station-view-mode={stationView.mode}
+          {!showR08 && new URLSearchParams(window.location.search).get('stationArt') !== 'r09' &&
+            <button type="button" className="station-sunset" aria-pressed={sunset} aria-label="Закатная панорама"
+              title={sunset ? 'Вернуть освещение по времени станции' : 'Показать площадь на закате'}
+              onClick={() => { worldBridge.emit('ui:quay_sunset', !sunset); setSunset(!sunset); }}>
+              <svg width="28" height="24" viewBox="0 0 28 24" aria-hidden="true" shapeRendering="crispEdges">
+                <path fill="#ffb445" d="M6 15v-5h3V8h2V6h6v2h2v2h3v5zM13 0h2v4h-2zM4 4h2v2H4zM22 4h2v2h-2zM0 11h4v2H0zM24 11h4v2h-4z"/>
+                <path fill="#fff3ba" d="M1 15h26v2H1zM5 19h18v2H5zM11 22h6v2h-6z"/>
+              </svg>
+            </button>}
+          <button type="button" className="station-pan-controls__view"  data-station-view-mode={stationView.mode}
             aria-label={stationView.mode === 'overview' ? 'Приблизить' : 'Вся станция'}
             title={stationView.mode === 'overview' ? 'Приблизить' : 'Вся станция'}
             onClick={() => worldBridge.emit('ui:station_view', stationView.mode === 'overview' ? 'detail' : 'overview')}>
