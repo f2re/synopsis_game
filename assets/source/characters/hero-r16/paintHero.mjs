@@ -7,6 +7,12 @@ const tops = ['center-jacket','field-jacket','shirt','sweater','hoodie'];
 const natural = [1,4,0,2,3];
 const deskTops = ['sasha','field','misha','lera','zhenya'];
 export function deskSheet(a) { return deskTops[index(tops,a.top)]; }
+// Short bursts with a pause to read the display, independent of the eyelids.
+// Frame zero also serves the reduced-motion, hidden-tab and low-power paths.
+export function typingFrame(tick) {
+  const beat = tick % 32;
+  return beat === 4 || beat === 5 || beat === 8 || beat === 16 || beat === 17 || beat === 20 ? 1 : 0;
+}
 const hairTints = {brown:[147,79,52],black:[67,53,60],blond:[247,187,102],auburn:[213,87,35]};
 // Midtones sampled on the lit cheek of each source character.
 const cheeks = [[255,199,160],[255,199,160],[249,167,118],[255,199,160],[210,130,87]];
@@ -69,7 +75,13 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
     const src=atlas[page], sx=id%cols*w, sy=Math.floor(id/cols)*h;
     const data=src.pixels;
     for(let j=0;j<height;j++){
-      const offset=((sy+Math.floor(j*h/height))*src.width+sx)*4;
+      const row=Math.floor(j*h/height);
+      // Keep the collar, shoulder seams and pockets fixed as the fingers move.
+      const typing=kind==='desk' && id===1;
+      const sourceX=typing && row<157 ? 0 : sx;
+      // Register the second field-jacket drawing to the original cuff seam.
+      const shift=typing && row>=157 && top===1 ? 4 : 0;
+      const offset=((sy+row)*src.width+sourceX)*4;
       for(let k=0;k<width;k++){
         // The back of the cap uses the plain side panels without the visor or crest.
         const column=kind==='capBack'?Math.min(k,width-1-k)*.8:flip?width-1-k:k;
@@ -134,7 +146,7 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
         if(tint) {
           r=tint[0]*factor;g=tint[1]*factor;b=tint[2]*factor;
         }
-        pixel(x+k+dx,y+j+dy,r,g,b);
+        pixel(x+k+dx+shift,y+j+dy,r,g,b);
       }
     }
   }
@@ -186,7 +198,7 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
     }
   }
   if(seated) {
-    const frame=({submit:2,think:3,lose:3,ready:4,win:5})[pose] ?? (blink?1:0);
+    const frame=({submit:2,think:3,lose:3,ready:4,win:5})[pose] ?? typingFrame(tick);
     const focus=frame<2 || frame===3;
     const page=focus?'focus':frame===5?'joy':'heads';
     const coords=focus?focusEyes[id]:eyes[id];
@@ -203,7 +215,7 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
       item(badge,px,(top===2 && frame!==5?115:127)-rise,pin,pin);
     }
     tile(page,id,5,112,136,x,y,width,158,'head');
-    if(frame===1 || pose==='lose')shutEyes(x,y,width,coords);
+    if((frame<2 && blink) || pose==='lose')shutEyes(x,y,width,coords);
     headwear(x+64,x+Math.round((coords[0]+coords[2])*width/224),y+Math.round(coords[1]*width/112),95-rise);
     if(frame===3)tile('desk',frame,3,216,216,14,-rise,196,196,'finger');
     return out;
