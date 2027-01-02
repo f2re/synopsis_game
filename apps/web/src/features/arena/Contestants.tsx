@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AvatarProfile, SessionUser } from '../../api';
 import { LiveHero } from '../avatar/LiveHero';
 import type { ArenaPair, ArenaRoom } from './contract';
@@ -15,24 +15,25 @@ const guide: AvatarProfile = {
   heldItem: 'held.none', companion: 'companion.none', badge: 'badge.meteo',
 };
 
-// Idle, step towards centre, look up, step back. No UI-frame polling.
-function useFootwork(seat: number, enabled: boolean) {
-  const [step, setStep] = useState(0);
-  useEffect(() => {
-    if (!enabled) return;
+// The turn and settling poses are stationary. Only the two walk cycles move
+// the feet. Finish each cycle on its CSS landing event, including after a pause.
+type Mark = 'home' | 'turnIn' | 'advance' | 'landIn' | 'near' | 'turnOut' | 'retreat' | 'landOut';
+const rests: Partial<Record<Mark, [Mark, number, number]>> = {
+  home: ['turnIn', 3300, 950], turnIn: ['advance', 160, 0], landIn: ['near', 180, 0],
+  near: ['turnOut', 3500, 470], turnOut: ['retreat', 160, 0], landOut: ['home', 180, 0],
+};
+
+function useFootwork(seat: number, seated: boolean, paused: boolean) {
+  const [mark, setMark] = useState<Mark>('home');
+  const [enabled, setEnabled] = useState(false);
+  useLayoutEffect(() => {
+    setMark('home');
+    if (seated) { setEnabled(false); return; }
     const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-width:990px) and (min-height:550px)');
     const settings = document.documentElement;
-    let timer: number;
     function restart() {
-      window.clearTimeout(timer);
-      setStep(0);
-      if (document.hidden || !motion.matches || settings.dataset.lowPower === 'true' || settings.dataset.reducedMotion === 'true') return;
-      const durations = [3800 + seat * 1050, 900, 3500 + seat * 470, 900];
-      function advance(i: number) {
-        setStep(i);
-        timer = window.setTimeout(() => advance((i + 1) % 4), durations[i]);
-      }
-      advance(0);
+      setMark('home');
+      setEnabled(!document.hidden && motion.matches && settings.dataset.lowPower !== 'true' && settings.dataset.reducedMotion !== 'true');
     }
     const observer = new MutationObserver(restart);
     observer.observe(settings, { attributeFilter: ['data-low-power', 'data-reduced-motion'] });
@@ -40,13 +41,25 @@ function useFootwork(seat: number, enabled: boolean) {
     motion.addEventListener('change', restart);
     restart();
     return () => {
-      window.clearTimeout(timer);
       observer.disconnect();
-      document.removeEventListener('visibilitychange', restart);
       motion.removeEventListener('change', restart);
+      document.removeEventListener('visibilitychange', restart);
     };
-  }, [enabled, seat]);
-  return enabled ? step : 0;
+  }, [seat, seated]);
+
+  useEffect(() => {
+    const rest = rests[mark];
+    if (!enabled || paused || !rest) return;
+    const [next, delay, stagger] = rest;
+    const timer = window.setTimeout(() => setMark(next), delay + seat * stagger);
+    return () => window.clearTimeout(timer);
+  }, [mark, enabled, paused, seat]);
+
+  function land() {
+    if (mark === 'advance') setMark('landIn');
+    if (mark === 'retreat') setMark('landOut');
+  }
+  return { mark, land };
 }
 
 function gesture(pair: ArenaPair | undefined, index: number, cue: Cue) {
@@ -71,13 +84,34 @@ function Contestant({ avatar, seat, index, pair, seated, cue }: {
 }) {
   const side = index % 2;
   const reaction = gesture(pair, index, cue);
-  const step = useFootwork(seat, !seated && !cue.reaction && reaction === 'idle' && pair?.status !== 'finished');
-  const pose = step === 1 || step === 3 ? 'walk' : reaction;
-  const threeQuarter = !seated && pose !== 'walk';
-  const direction = threeQuarter ? 'down' : Boolean(side) !== (step === 3) ? 'left' : 'right';
-  return <div className="arena-actor" data-seat={seat} data-side={side} data-desk={seated} data-pose={pose}
-    data-stroll={step === 1 || step === 2} data-mirror={threeQuarter && side === 1}>
-    <LiveHero avatar={avatar} seated={seated} pose={pose} direction={direction} phase={seat * 9} className="arena-hero" />
+  const paused = !!cue.reaction || reaction !== 'idle' || pair?.status === 'finished';
+  const { mark, land } = useFootwork(seat, seated, paused);
+  const walking = !paused && (mark === 'advance' || mark === 'retreat');
+  const pose = walking ? 'walk' : reaction;
+  const actor = useRef<HTMLDivElement>(null);
+  // CSS owns travel, including pauses and late frames. Sample its actual
+  // clock instead of letting the legs start a second cycle on a busy device.
+  const stepClock = useMemo(() => {
+    if (!walking) return;
+    let stride: Animation | undefined;
+    return () => {
+      stride ??= actor.current?.getAnimations().find(animation =>
+        'animationName' in animation && animation.animationName === 'arena-stride');
+      const time = stride?.currentTime;
+      return typeof time === 'number' ? Math.min(time, 1000) : undefined;
+    };
+  }, [walking, mark]);
+  // Keep every standing pose facing the action. In particular, the returning
+  // player steps backwards rather than mirroring a loaded canvas mid-stride.
+  const profile = !paused && mark !== 'home' && mark !== 'near';
+  const direction = seated ? (side ? 'left' : 'right') : profile ? 'right' : 'down';
+  return <div ref={actor} className="arena-actor" data-seat={seat} data-side={side} data-desk={seated} data-pose={pose}
+    data-mark={mark} data-mirror={!seated && side === 1}
+    onAnimationEnd={event => {
+      if (event.target === event.currentTarget && event.animationName === 'arena-stride') land();
+    }}>
+    <LiveHero avatar={avatar} seated={seated} pose={pose} direction={direction} stepClock={stepClock} reverseStep={walking && mark === 'retreat'}
+      phase={seat * 9} className="arena-hero" />
     {seated && <div className="arena-terminal"><i /></div>}
   </div>;
 }

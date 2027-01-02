@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { AvatarProfile } from '../../api';
-import { paintHero, typingFrame, type HeroPose, type Sheets } from '../../../../../assets/source/characters/hero-r16/paintHero.mjs';
+import { paintHero, typingFrame, type HeroMotion, type HeroPose, type Sheets } from '../../../../../assets/source/characters/hero-r16/paintHero.mjs';
 import { loadHero } from './heroArt';
+import { sampleMotion } from './heroMotion';
+import { stepSheet } from './step';
 
 interface Props {
   avatar: AvatarProfile;
@@ -12,11 +14,14 @@ interface Props {
   portrait?: boolean;
   fitting?: boolean;
   phase?: number;
+  reverseStep?: boolean;
+  stepClock?: () => number | undefined;
   still?: boolean;
 }
 
-export function LiveHero({ avatar, direction = 'down', pose = 'idle', className, seated = false, portrait, fitting, phase = 0, still }: Props) {
+export function LiveHero({ avatar, direction = 'down', pose = 'idle', className, seated = false, portrait, fitting, phase = 0, reverseStep, stepClock, still }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const last = useRef<{ key: string; seated: boolean; pose: HeroPose; origin: number; state: HeroMotion } | null>(null);
   const key = JSON.stringify(avatar);
   const [failure, setFailure] = useState(false);
   useLayoutEffect(() => {
@@ -31,24 +36,34 @@ export function LiveHero({ avatar, direction = 'down', pose = 'idle', className,
     const animated = !portrait && !still;
     canvas.dataset.artReady = 'false';
     const frame = ctx.createImageData(224, seated ? 192 : 288);
-    let previous = -1;
+    const prior = last.current?.key === key && last.current.seated === seated ? last.current : null;
+    const origin = prior?.origin ?? start;
+    const from = prior && prior.pose !== pose && pose !== 'walk' ? prior.state : undefined;
+    let previous = '';
     const draw = () => {
       window.clearTimeout(timer);
       if (!sheets || !active) return;
       const { lowPower, reducedMotion } = document.documentElement.dataset;
       const run = animated && reducedMotion !== 'true' && lowPower !== 'true' && !motion.matches && !document.hidden;
-      const tick = run ? Math.floor((performance.now() - start) / 125) + phase : 0;
-      const state = pose === 'walk' ? tick : Number(tick%33 >= 12 && tick%33 < 25) + 2*Number(tick%41 === 22 || tick%67 === 52)
-        + (seated ? (pose === 'idle' ? 4*typingFrame(tick) : 0)
-          : 4*Number(tick%61 >= 6 && tick%61 < 12) + 8*Number(tick%36 === 19));
-      if (state !== previous) {
-        previous = state;
-        frame.data.set(paintHero(sheets, avatar, direction, pose, tick, seated));
+      const now = performance.now();
+      const elapsed = (pose === 'walk' ? stepClock?.() : undefined) ?? (now - start);
+      const time = now - origin + phase * 125;
+      const walking = pose === 'walk';
+      const tick = run ? Math.floor((walking ? elapsed : time) / 125) : 0;
+      const state = run ? sampleMotion(pose, seated, time, elapsed, typingFrame(tick), from) : undefined;
+      const step = Math.round(elapsed * 24 / 1000) % 24;
+      const signature = JSON.stringify([state, run && walking ? step : avatar.companion === 'companion.tit' && tick % 36 === 19]);
+      if (signature !== previous) {
+        previous = signature;
+        last.current = state ? { key, seated, pose, origin, state } : null;
+        const atlas = run && walking && !seated && (direction === 'left' || direction === 'right')
+          ? { ...sheets, outfits: stepSheet(sheets.outfits, (reverseStep ? 24 - step : step) / 24) } : sheets;
+        frame.data.set(paintHero(atlas, avatar, direction, pose, tick, seated, state));
         ctx.putImageData(frame, portrait ? -56 : 0, portrait ? -1 : 0);
         canvas.dataset.artReady = 'true';
         canvas.dataset.avatarFrame = String(tick);
       }
-      if (run) timer = window.setTimeout(draw, 125);
+      if (run) timer = window.setTimeout(draw, 1000 / 24);
     };
     const observer = animated ? new MutationObserver(draw) : null;
     if (observer) {
@@ -73,7 +88,7 @@ export function LiveHero({ avatar, direction = 'down', pose = 'idle', className,
       motion.removeEventListener('change', draw);
       document.removeEventListener('visibilitychange', draw);
     };
-  }, [key, direction, pose, seated, portrait, phase, still]);
+  }, [key, direction, pose, seated, portrait, phase, reverseStep, stepClock, still]);
 
   return <><canvas ref={ref} className={className} width={portrait ? 112 : 224} height={portrait ? 112 : seated ? 192 : 288}
     role={fitting ? 'img' : undefined} aria-hidden={!fitting} aria-label={fitting ? 'Примерка одежды' : undefined}

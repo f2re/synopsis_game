@@ -32,11 +32,14 @@ export async function loadHero(avatar: AvatarProfile, direction: string, seated:
   const expression = pose === 'win' ? 'joy' : pose === 'ready' || pose === 'submit' ? 'heads' : 'focus';
   const names = seated ? [deskSheet(avatar), 'kit', expression] : [head, 'kit', 'outfits'];
   if (!seated) {
-    if (head === 'sides' && pose === 'walk') names.push('walk');
+    if (head === 'sides' && pose === 'walk' && !animated) names.push('walk');
     if (head === 'heads' && animated && avatar.heldItem === 'held.none') names.push('gesture');
     if (head === 'heads' && (pose === 'win' || pose === 'ready')) names.push('joy');
   }
-  if ((seated && expression === 'focus') || (!seated && head === 'heads' && animated)) names.push('lids');
-  const pages = await Promise.all(names.map(page));
-  return Object.fromEntries(names.map((name,i) => [seated && i === 0 ? 'desk' : name, pages[i]]));
+  if ((seated && expression === 'focus') || (!seated && head !== 'rear' && animated)) names.push('lids');
+  if (animated && seated) names.push('heads', 'focus', 'joy', 'lids');
+  if (animated && head === 'heads' && !seated) names.push('joy');
+  const unique = [...new Set(names)];
+  const pages = await Promise.all(unique.map(page));
+  return Object.fromEntries(unique.map((name,i) => [seated && i === 0 ? 'desk' : name, pages[i]]));
 }

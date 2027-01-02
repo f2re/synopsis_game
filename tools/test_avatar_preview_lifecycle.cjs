@@ -10,7 +10,7 @@ let now = 0;
 const globals = {
   matchMedia: () => media, document, performance: { now: () => now },
   window: {
-    setTimeout(fn, ms) { assert.equal(ms, 125); timers.add(fn); return fn; },
+    setTimeout(fn, ms) { assert.equal(ms, 1000 / 24); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   },
   MutationObserver: class {
@@ -19,7 +19,10 @@ const globals = {
     disconnect() { observers.delete(this.fn); }
   },
 };
+const { sampleMotion } = load('apps/web/src/features/avatar/heroMotion.ts');
 const art = {
+  './heroMotion': { sampleMotion },
+  './step': { stepSheet: sheet => sheet },
   './heroArt': {
     loadHero(profile, direction, seated) {
       const pending = deferred();
@@ -30,8 +33,8 @@ const art = {
   '../../../../../assets/source/characters/hero-r16/paintHero.mjs': {
     heroRevision: 'test-revision',
     typingFrame: tick => Number(tick === 4),
-    paintHero(sheets, profile, direction, pose, tick, seated) {
-      draws.push({ sheets, profile, direction, pose, tick, seated });
+    paintHero(sheets, profile, direction, pose, tick, seated, motion) {
+      draws.push({ sheets, profile, direction, pose, tick, seated, motion });
       return new Uint8ClampedArray([sheets.id, 0, 0, 255]);
     },
   },
@@ -155,11 +158,14 @@ async function ready() {
   assert.deepEqual(ctx.last.slice(1), [224, 192, 0, 0]);
   runner.render({ pose: 'idle' });
   await ready();
+  assert.equal(draws.at(-1).motion.deskFrame, 3, 'Starts at the previous chin rest');
   const resting = draws.length;
   now += 500;
   [...timers][0]();
   assert.equal(draws.length, resting + 1, 'Keyboard movement refreshes without a blink');
   assert.equal(draws.at(-1).tick, 4);
+  assert.equal(draws.at(-1).motion.deskFrame, 1);
+  assert.equal(draws.at(-1).motion.seatX, 7);
   media.matches = true; media.emit('change');
   assert.equal(draws.at(-1).tick, 0);
   assert.equal(timers.size, 0);
@@ -173,3 +179,27 @@ async function ready() {
   clean();
   console.log('PASS: async fitting, four directions, stale loads, error recovery, remount, live clock, visibility, motion settings, portraits, seated view and cleanup');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+// Interrupt every desk action with every other action. Keep the exact last
+// rendered head and hands at the cut, then settle even on a delayed timer.
+const poses = { idle: 0, submit: 2, think: 3, lose: 3, ready: 4, win: 5 };
+for (const initial of Object.keys(poses)) {
+  const previous = sampleMotion(initial, true, 710, 710, 0);
+  for (const [pose, target] of Object.entries(poses)) {
+    const start = sampleMotion(pose, true, 710, 0, 0, previous);
+    for (const key of ['headX','headY','seatX','seatY','expression','deskFrame']) {
+      assert.equal(start[key], previous[key], initial + ' to ' + pose + ' ' + key);
+    }
+    let prior = start;
+    for (let ms = 40; ms <= 520; ms += 40) {
+      const current = sampleMotion(pose, true, 710 + ms, ms, 0, previous);
+      assert(Math.abs(current.seatX - prior.seatX) <= 2);
+      assert(Math.abs(current.headY - prior.headY) <= 2);
+      prior = current;
+    }
+    assert.equal(prior.deskFrame, target);
+    assert.equal(prior.expression, sampleMotion(pose, true, 1230, 520, 0).expression);
+  }
+}
+const lids = [2600, 2640, 2680, 2740, 2790].map(t => sampleMotion('idle', true, t, t, 0).blink);
+assert(lids[0] === 0 && lids[1] > 0 && lids[1] < 1 && lids[2] === 1 && lids[3] > 0 && lids[3] < 1 && lids[4] === 0);
