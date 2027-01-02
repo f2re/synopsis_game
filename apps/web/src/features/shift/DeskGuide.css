@@ -6,49 +6,98 @@
   height: 100%;
   image-rendering: pixelated;
   background: url('../../../../../assets/source/environment/desk-guide/mentor.webp') 0 0 / 300% 200% no-repeat;
-  animation: mentor-study 6.4s step-end infinite;
+  transform-origin: 50% 93%;
+  --mentor-lift: mentor-point .75s ease-in-out;
+  --mentor-nod: mentor-nod 1.8s ease-in-out;
+  --mentor-lean: mentor-lean .86s ease-in-out;
+  animation: mentor-study 7.6s step-end infinite;
 }
-.desk-guide[data-cue=explain] > i { background-position: 100% 0; animation-name: mentor-explain; }
-.desk-guide[data-cue=consider] > i { background-position: 0 100%; animation-name: mentor-consider; }
-.desk-guide[data-cue=hurry] > i { background-position: 100% 0; animation: mentor-hurry 4s step-end infinite; }
-.desk-guide[data-cue=correct] > i { background-position: 50% 100%; animation: mentor-approve 1.8s step-end, var(--mentor-cycle, mentor-study) 6.4s 1.8s step-end infinite; }
-.desk-guide[data-cue=review] > i { background-position: 0 100%; animation: mentor-review 2.4s step-end, var(--mentor-cycle, mentor-study) 6.4s 2.4s step-end infinite; }
-.desk-guide[data-cue=finish] > i { background-position: 100% 100%; animation: mentor-cheer 4s step-end infinite; }
+.desk-guide--compact > i { --mentor-lift: none; --mentor-nod: none; --mentor-lean: none; }
+.desk-guide[data-cue=explain] > i {
+  background-position: 100% 0;
+  animation: mentor-explain 7.6s step-end infinite, var(--mentor-lift);
+}
+.desk-guide[data-cue=consider] > i {
+  background-position: 0 100%;
+  animation: mentor-consider 7.6s step-end infinite, var(--mentor-lean);
+}
+.desk-guide[data-cue=hurry] > i {
+  background-position: 100% 0;
+  animation: mentor-hurry 4s step-end infinite, var(--mentor-lift);
+}
+/* Active responses must win over a retained idle clock after a long read. */
+.desk-guide[data-cue=correct] > i {
+  background-position: 50% 100%;
+  animation: var(--mentor-cycle, mentor-study) 7.6s 1.8s step-end infinite,
+    mentor-approve 1.8s step-end, var(--mentor-nod);
+}
+.desk-guide[data-cue=review] > i {
+  background-position: 0 100%;
+  animation: var(--mentor-cycle, mentor-study) 7.6s 2.4s step-end infinite,
+    mentor-review 2.4s step-end, var(--mentor-lift) 1s;
+}
+.desk-guide[data-cue=finish] > i {
+  background-position: 100% 100%;
+  animation: mentor-cheer 5.2s step-end infinite, var(--mentor-nod);
+}
 
-/* Each change selects a hand, face and torso pose on the same desk pivot. */
+/* Only one atlas cell at a time. The closed eyes bridge changes of gaze.
+   Reading has its own blink rhythm, without unsolicited feedback gestures. */
 @keyframes mentor-study {
-  0%, 33%, 90% { background-position: 0 0; }
-  31%, 88% { background-position: 50% 0; }
-  66% { background-position: 0 100%; }
+  0%, 30%, 86% { background-position: 0 0; }
+  28.5%, 84.5% { background-position: 50% 0; }
 }
 @keyframes mentor-explain {
-  0%, 71% { background-position: 100% 0; }
-  43% { background-position: 0 0; }
-  69% { background-position: 50% 0; }
+  0%, 40% { background-position: 50% 0; }
+  1.5% { background-position: 100% 0; }
+  41.5% { background-position: 0 0; }
 }
 @keyframes mentor-consider {
-  0%, 58% { background-position: 0 100%; }
-  30% { background-position: 0 0; }
-  56% { background-position: 50% 0; }
+  0%, 54% { background-position: 50% 0; }
+  1.5% { background-position: 0 100%; }
+  55.5% { background-position: 0 0; }
 }
 @keyframes mentor-hurry {
-  0% { background-position: 100% 0; }
-  24% { background-position: 0 0; }
-  96% { background-position: 50% 0; }
+  0%, 32% { background-position: 50% 0; }
+  3% { background-position: 100% 0; }
+  35% { background-position: 0 0; }
 }
 @keyframes mentor-approve {
-  0%, 54% { background-position: 50% 100%; }
-  13% { background-position: 100% 100%; }
-  91% { background-position: 50% 0; }
+  0%, 93% { background-position: 50% 0; }
+  6%, 62% { background-position: 50% 100%; }
+  27% { background-position: 100% 100%; }
 }
 @keyframes mentor-review {
-  0% { background-position: 0 100%; }
-  40% { background-position: 100% 0; }
-  94% { background-position: 50% 0; }
+  0%, 95% { background-position: 50% 0; }
+  4% { background-position: 0 100%; }
+  46% { background-position: 100% 0; }
 }
 @keyframes mentor-cheer {
-  0% { background-position: 100% 100%; }
-  34% { background-position: 50% 100%; }
+  0%, 39% { background-position: 50% 100%; }
+  7% { background-position: 100% 100%; }
+}
+
+/* Ease the torso into each gesture around the planted elbows. The atlas
+   stays discrete even during the lift. Leave the small timer icon still. */
+@keyframes mentor-point {
+  0%, 100% { transform: none; }
+  15% { transform: rotate(-1deg) scaleY(.98); }
+  50% { transform: rotate(.5deg); }
+}
+@keyframes mentor-lean {
+  0%, 100% { transform: none; }
+  13% { transform: rotate(1deg); }
+  54% { transform: rotate(-.4deg) scaleY(.99); }
+}
+@keyframes mentor-nod {
+  0%, 55%, 100% { transform: none; }
+  6% { transform: rotate(1deg) scaleY(.98); }
+  20% { transform: rotate(-.6deg); }
+  27% { transform: scaleY(.99); }
+  38% { transform: scaleY(1.01); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workroom-screen .desk-guide[data-cue] > i { animation: none; }
 }
 .workroom-screen > .workroom-backdrop[data-paused=true] ~ * .desk-guide > i,
 .workroom-screen > .workroom-backdrop[data-paused=true] ~ .desk-guide > i { animation: none; }

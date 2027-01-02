@@ -5,11 +5,11 @@
   display: flex; justify-content: space-around;
 }
 .arena-actor {
-  --step-x: 14%; --glow: #62e3ff; --beam: #036fff;
+  --step-x: calc(100% / 7); --glow: #62e3ff; --beam: #036fff;
   position: relative; height: 100%; aspect-ratio: 112/144;
   background: radial-gradient(ellipse 47% 7% at 50% 96%, #040a21 33%, transparent 100%);
 }
-.arena-actor[data-side="1"] { --step-x: -14%; --glow: #ffb35a; --beam: #ff273a; order: 1; }
+.arena-actor[data-side="1"] { --step-x: calc(-100% / 7); --glow: #ffb35a; --beam: #ff273a; order: 1; }
 .arena-actor[data-mirror="true"] .arena-hero { scale: -1 1; }
 .arena-actor[data-pose="win"] { --glow: #fff6af; --beam: #ffbd24; }
 .arena-hero {
@@ -60,28 +60,44 @@
   .arena-screen:is([data-mode="cup"],[data-mode="teams"]) .arena-hand .arena-options label img { display: none; }
 }
 @media (min-width:990px) and (min-height:550px) and (prefers-reduced-motion:no-preference) {
-  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-cast:not([data-transfer]) .arena-actor[data-desk="false"] {
-    transition: translate .88s steps(8);
+  /* A half-cycle carries the weight from one planted foot to the other.
+     The whole actor and footprint move together. A reaction can interrupt
+     travel at any point without dragging a standing player back home. */
+  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-actor:is([data-mark="landIn"], [data-mark="near"], [data-mark="turnOut"]) {
+    translate: var(--step-x) 0;
   }
-  .arena-actor[data-stroll="true"] { translate: var(--step-x) 0; }
+  :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-actor:is([data-mark="advance"], [data-mark="retreat"]) {
+    animation: arena-stride 1s ease-in-out both;
+    animation-direction: var(--travel, normal);
+    animation-play-state: var(--gait, paused);
+  }
+  .arena-actor[data-mark="retreat"] { --travel: reverse; }
+  .arena-actor[data-pose="walk"] { --gait: running; }
 
-  /* Keep the podium and terminal at their real dimensions. An outgoing
-     player disappears behind the console before its new occupant enters. */
+  /* The occupants trade places under cover. The keyboard and podium stay
+     fixed. Aim the seated player's exit towards the wings, away from centre. */
+  .arena-actor[data-desk="true"] { --exchange-x: -9%; --duck: 18%; }
+  .arena-actor[data-desk="true"][data-side="1"] { --exchange-x: 9%; }
   :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-cast[data-transfer="out"] .arena-hero {
-    animation: leave-console .58s steps(7) both;
+    animation: leave-console .58s ease-in-out both;
   }
   :root:not([data-low-power="true"]):not([data-reduced-motion="true"]) .arena-cast[data-transfer="in"] .arena-hero {
-    animation: take-console .44s steps(6) both;
+    animation: take-console .46s ease-in-out both;
   }
-  .arena-actor[data-desk="true"] { --duck: 18%; }
+}
+@keyframes arena-stride {
+  from { translate: 0 0; }
+  25% { translate: calc(var(--step-x) / 4) 0; }
+  75% { translate: calc(var(--step-x) * .75) 0; }
+  to { translate: var(--step-x) 0; }
 }
 @keyframes leave-console {
-  0%,55% { translate: 0 0; opacity: 1; }
-  86%,100% { translate: var(--step-x) var(--duck, 0%); opacity: 0; }
+  0%, 48% { translate: 0 0; opacity: 1; }
+  91%, 100% { translate: var(--exchange-x, var(--step-x)) var(--duck, 0%); opacity: 0; }
 }
 @keyframes take-console {
-  from { translate: var(--step-x) var(--duck, 0%); opacity: 0; }
-  70%,100% { translate: 0 0; opacity: 1; }
+  0%, 10% { translate: var(--exchange-x, var(--step-x)) var(--duck, 0%); opacity: 0; }
+  82%, 100% { translate: 0 0; opacity: 1; }
 }
 /* The desk is below the wrists. A standing laptop lid would obscure
    the typing hands, folded arms and jacket badge. */
