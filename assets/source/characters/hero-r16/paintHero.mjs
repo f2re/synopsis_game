@@ -1,6 +1,6 @@
 // Integer, unpremultiplied RGBA. The same drawing pass is used in Node and in
 // the fitting. Every source tile has its own padding, origin and draw order.
-export const heroRevision = 'station-r18';
+export const heroRevision = 'station-r19';
 const names = ['sasha','varya','misha','lera','zhenya'];
 const haircuts = ['short','wave','bob','curl','long'];
 const tops = ['center-jacket','field-jacket','shirt','sweater','hoodie'];
@@ -51,15 +51,28 @@ const seams = [
  [[80,84,103,100],[80,84,103,100],[80,85,98,100],[89,85,98,99],[88,83,101,99],[88,83,99,99]],
 ];
 
-// Prepare each projected head once for both lighting and drawing. Sample
-// inside opaque texels only, to avoid a fringe in the saved PNG or browser.
+// Ear and chin heights on the long-hair row in original atlas pixels.
+const jawLines = {
+  heads:[[64,74],[57,64],[60,76],[62,68],[63,69]],
+  joy:[[62,72],[57,63],[60,75],[62,67],[62,69]],
+  focus:[[68,85],[64,75],[63,81],[68,81],[65,81]],
+  sides:[[60,71],[56,64],[60,74],[58,65],[59,68]],
+};
+// Cache the projected silhouette for the shadow pass and the colour pass.
 const projected = new WeakMap();
-function headTile(src,id,w,h,rear,profile) {
+function headTile(src,id,w,h,rear,page) {
+  const profile=page==='sides';
   let bank=projected.get(src.pixels);
   if(!bank)projected.set(src.pixels,bank=new Map());
   const key=id*256+w;
   if(bank.has(key))return bank.get(key);
   const pixels=new Uint8ClampedArray(w*h*4), edge=new Int16Array(w);
+  // The nape is behind the shirt and neck. Separate it in source coordinates
+  // before recolouring; a dark complexion and auburn hair can share colours.
+  const back=new Uint8Array(w*h);
+  let chin=0;
+  const long=!rear && id>=20;
+  const [ear,tip]=long ? jawLines[page][id%5] : [64,78];
   const sw=rear?108:112, ox=id%5*sw, oy=Math.floor(id/5)*136;
   const data=src.pixels;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
@@ -80,9 +93,18 @@ function headTile(src,id,w,h,rear,profile) {
     if(profile && u>44 && u<72 && v>(id%5===2 ? 65+(u-44)*.5 : 63+(u-44)*.4) && (id<20 || g>r*.42 && r>90*mass && r>g*1.13))continue;
     const k=(j*w+i)*4;
     pixels[k]=r/mass;pixels[k+1]=g/mass;pixels[k+2]=blue/mass;pixels[k+3]=255;
-    edge[i]=j;
+    // Lower jaw and earlobe in the long-hair row, traced separately
+    // for each expression. Preserve the dark ink directly below the chin.
+    const jaw=ear+(tip-ear)*Math.min(1,Math.max(0,(u-53)/22));
+    const behind=!rear && (long ? v>jaw :
+      v>62 && u<42 || profile && v>62 && u<48);
+    if(behind)back[j*w+i]=1;
+    else {
+      edge[i]=j;
+      if(u>=62 && u<81 && v<(long?tip+1:80))chin=Math.max(chin,j);
+    }
   }
-  const result={width:w,pixels,edge};
+  const result={width:w,pixels,edge,back,chin};
   bank.set(key,result);
   return result;
 }
@@ -95,7 +117,7 @@ const profileJoin = [[103,70,122,78,1],[103,70,122,78,1],[101,65,119,72,1],[101,
 const strideJoin = [[109,71,127,78,1],[108,71,127,78,1],[107,65,124,72,1],[107,65,124,72,2],[104,72,121,78,1]];
 const deskJoin = [
  [[94,91,115,100,4],[100,92,119,100,4],[96,94,111,101,3],[96,91,114,99,3],[98,91,116,99,3]],
- Array(5).fill([94,91,119,96,3]),
+ Array(5).fill([96,89,116,95,6]),
  [[87,85,111,99,4],[94,85,119,99,4],[91,87,108,98,3],[90,85,111,97,3],[94,85,115,97,3]],
  [[96,94,111,97,3],[104,96,120,99,3],[98,96,112,97,3],[95,96,112,99,3],[98,96,116,99,3]],
  [[89,88,111,99,4],[95,87,118,99,4],[91,88,108,98,3],[92,87,112,98,3],[94,87,115,98,3]],
@@ -149,7 +171,7 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
   }
   function tile(page,id,cols,w,h,x,y,width=w,height=h,kind='',flip=false) {
     const head=kind==='head';
-    const src=head?headTile(atlas[page],id,width,height,rear,page==='sides'):atlas[page];
+    const src=head?headTile(atlas[page],id,width,height,rear,page):atlas[page];
     const sx=head?0:id%cols*w, sy=head?0:Math.floor(id/cols)*h;
     if(head){w=width;h=height;}
     const data=src.pixels;
@@ -176,13 +198,17 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
         }
         if(kind==='head'){
           const u=k*112/width, v=j*136/height;
+          const behind=src.back[j*width+k];
+          if(behind && out[4*((y+j)*224+(mirror?223-x-k:x+k))+3])continue;
           const brow=page==='focus'?focusEyes[id]:eyes[id];
           const cheek=!rear && v<81 && v>brow[1]-12 && u>brow[0]-12 && u<brow[2]+9;
           const base=face===4?180:252;
-          if(!rear && v>19 && v<81 && u>28 && (cheek || v>brow[1]-3 || u>brow[0] && u<brow[2]) && r>base*.67 && g>r*.49 && b>r*.31 && r>g*1.09) {
+          // Warm highlights in the fringe are not exposed skin.
+          const fringe=v<brow[1]-8 && (r<base*.83 || b<r*(face===4?.30:.43));
+          if(!fringe && !behind && !rear && v>19 && v<81 && u>28 && (cheek || v>brow[1]-3 || u>brow[0] && u<brow[2]) && r>base*.67 && g>r*.49 && b>r*.31 && r>g*1.09) {
             const ref=cheeks[face];
             r*=skin[0]/ref[0];g*=skin[1]/ref[1];b*=skin[2]/ref[2];
-          } else if(!cheek && r>g*1.12 && r>35 && g<184) {
+          } else if((fringe || !cheek || behind) && r>g*1.12 && r>35 && (fringe || g<184)) {
             tint=hair;factor=(r+g*.4)/177;
           }
         } else if(kind==='body'){
@@ -208,13 +234,16 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
           }
         } else if(kind==='desk' || kind==='finger'){
           const u=Math.floor(k*w/width), v=Math.floor(j*h/height);
-      const hand=id===3 && u>=(top===1?102:105) && u<=fingerEnd &&
+          const hand=id===3 && u>=(top===1?102:105) && u<=fingerEnd &&
             v>=fingerTop && v<=133 && warm && (v>=110 ||
             u>=125-(v-fingerTop)*1.4 || top===1 && u<114 && v>=99);
           if(kind==='finger' && !hand)continue;
           if(top!==1 && kind==='desk' && !hand){
             const [back,nape,chin,jaw]=seams[top][id];
-            const seam=top===3?shoulder(id,u):u<80?back:u<97?nape:u<121?chin:jaw;
+            // A stair step here used to leave an isolated wedge of the
+            // original chin above the far collar when the head nodded.
+            const slope=Math.max(0,Math.min(1,(u-120)/15));
+            const seam=top===3?shoulder(id,u):u<80?back:u<97?nape:Math.round(chin+(jaw-chin)*slope);
             const fist=id>=4 && (u>145 || id===5 && u<(top===3?62:68)) && v>=(top===3?94:86);
             if(v<seam && !fist)continue;
             if(top===3 && id===5 && u<62 && v<106 && !warm)continue;
@@ -247,52 +276,60 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
   }
   const item=(n,x,y,w,h)=>tile('kit',n,4,96,96,x,y,w,h);
   function headwear(cx,eyeX,eyeY,neckY,dir=1) {
-    const w=seated?94:72;
-    const h=Math.min(seated?54:38,eyeY-5);
-    const y=Math.max(0,eyeY-h-9);
+    const w=seated?82:60;
+    const h=seated?42:30;
+    const y=Math.max(0,eyeY-h-(seated?8:6));
     if(hat==='cap' && !rear) tile('kit',0,4,96,96,cx-w/2+dir*5,y,w,h,'',dir<0);
     if(hat==='cap' && rear) tile('kit',0,4,96,96,cx-w/2,y,w,h,'capBack');
     if(hat==='beanie') item(1,cx-w/2,y,w,h);
-    if(hat==='goggles'&&!rear)item(3,eyeX-(seated?46:37),eyeY-(seated?17:13),seated?82:66,seated?34:27);
+    if(hat==='goggles'&&!rear)item(3,eyeX-(seated?38:31),eyeY-(seated?14:11),seated?70:56,seated?29:23);
     if(hat==='scarf')item(2,cx-(seated?36:28),neckY,seated?72:56,seated?48:38);
   }
   // Sample the jaw and hair silhouette before placing the head. Its
   // projected shadow follows the artwork as the actor nods or turns.
   function neck(page,x,y,w,h,[lx,ly,rx,ry,scoop],blend=false) {
     const edge=new Int16Array(224);
-    const head=headTile(atlas[page],rear?cut:id,w,h,rear,page==='sides');
+    const head=headTile(atlas[page],rear?cut:id,w,h,rear,page);
     for(let i=0;i<w;i++)if(head.edge[i])edge[x+i]=y+head.edge[i];
     const sample=(u,v)=>((mirror?223-u:u)+224*v)*4;
-    const scale=seated?1.5:1;
+    const scale=seated?1.22:.89;
     for(let u=x;u<x+w;u++){
       if(!edge[u])continue;
       for(let j=1;j<=10*scale;j++){
         const k=sample(u,edge[u]+j);
         if(!out[k+3])continue;
-        const t=1-.31*(1-j/(10*scale))**2;
+        const t=1-.28*(1-j/(10*scale))**2;
         out[k]*=t;out[k+1]*=t;out[k+2]*=t;
       }
     }
     const profile=page==='sides';
-    const anchor=x+w*(rear ? .50 : profile ? .47 : .51);
-    const start=y+Math.round(h*.37);
-    for(let v=start;v<=Math.max(ly,ry)+scoop-rise;v++){
+    const anchor=x+w*(rear ? .50 : profile ? .47 : .49);
+    const start=y+Math.round(h*.34);
+    // The seated torso plates have a straight cut through the painted
+    // skin. Continue the gradient through that cut, stopping at the shirt.
+    const fade=blend?9:0;
+    for(let v=start;v<=Math.max(ly,ry)+scoop-rise+fade;v++){
       const p=Math.min(1,(v-start)/((ly+ry)/2-rise-start));
       // The base stays in the collar. Flare at the trapezius and let the
       // front edge slope back under the jaw, instead of a parallel tube.
-      const left=Math.round((anchor-8*scale)*(1-p)+lx*p+(profile ? -4 : 4)*scale*p*(1-p));
-      const right=Math.round((anchor+9*scale)*(1-p)+rx*p+(profile ? -4 : 7)*scale*p*(1-p));
+      const left=Math.round((anchor-8*scale)*(1-p)+lx*p+(profile ? -2 : 7)*scale*p*(1-p));
+      const right=Math.round((anchor+9*scale)*(1-p)+rx*p+(profile ? -5 : -2)*scale*p*(1-p));
       for(let u=left;u<=right;u++){
         const d=(u-left)/(right-left);
         const gap=ly+(ry-ly)*d+scoop*4*d*(1-d)-rise-v;
-        if(gap<-.5)continue;
+        if(gap<-.5-fade)continue;
         const k=sample(u,v);
+        const onSkin=blend && out[k+3] && out[k]>out[k+1]*1.14 && out[k+1]>out[k+2]*1.07 &&
+          out[k+2]>out[k]*.22 && out[k]>skin[0]*.33;
+        if(gap<-.5 && !onSkin)continue;
         const dist=Math.max(0,v-(edge[u-1]+2*edge[u]+edge[u+1])*.25)/scale;
         const shade=(profile ? .21 : .31)*Math.exp(-dist/4);
         const contour=Math.min(u-left,right-u);
         const rim=contour<1 && (!blend || !out[k+3]);
-        const t=rim ? .43 : .97+.03*d-shade-.04*Math.exp(-((d-.15)**2)*20)-(!blend && gap<1 ? .07 : 0);
-        const a=blend && out[k+3]?Math.min(1,Math.max(0,(gap+.5)/7)):1;
+        const t=rim ? .40 : .94+.05*d-shade-.11*Math.exp(-((d-.16)**2)*15)
+          +.05*Math.exp(-((d-.33-.25*p)**2)*70)-(!blend && gap<1 ? .07 : 0);
+        const feather=Math.min(gap+.5+(onSkin ? fade : 0),contour+1);
+        const a=blend && out[k+3]?Math.min(1,Math.max(0,feather/(onSkin?10:5))):1;
         pixel(u,v,skin[0]*t*a+out[k]*(1-a),skin[1]*t**1.46*a+out[k+1]*(1-a),skin[2]*t**1.7*a+out[k+2]*(1-a));
       }
     }
@@ -338,21 +375,23 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
     const page=motion.expression ?? (focus?'focus':frame===5?'joy':'heads');
     const coords=page==='focus'?focusEyes[id]:eyes[id];
     const cx=[105,106,104,106,102][top];
-    const y=Math.round(motion.seatY ?? [10,10,8,10,10,10][frame])-rise+lift;
-    const x=cx-64+pan+Math.round(motion.seatX ?? [7,7,8,5,1,0][frame])-(cut===4?5:0);
-    const width=130;
+    // Varya’s smiling portrait uses a shorter crop than her reading pose.
+    const width=cut===4 && face===1 && page!=='focus' ? 116 : 108, height=Math.round(width*136/112);
+    const chin=headTile(atlas[page],id,width,height,false,page).chin;
+    const y=84+Math.round(motion.seatY ?? [10,10,8,10,10,10][frame])-chin-rise+lift;
+    const x=cx-width/2+pan+Math.round(motion.seatX ?? [7,7,8,5,1,0][frame])-(cut===4?5:0);
     if(bag)item(field?7:6,9,94,54,94);
     tile('desk',frame,3,216,216,14,-rise,196,196,'desk');
     const seam=deskJoin[top][frame===1?0:Math.max(0,frame-1)];
-    neck(page,x,y,width,158,seam,top!==1);
+    neck(page,x,y,width,height,seam,top!==1);
     if(a.badge!=='badge.none'){
       const pin=top===2?25:18;
       const px=frame===5?92:top===2?36:top===3?68:47;
       item(badge,px,(top===2 && frame!==5?115:127)-rise,pin,pin);
     }
-    tile(page,id,5,112,136,x,y,width,158,'head');
+    tile(page,id,5,112,136,x,y,width,height,'head');
     if(page!=='joy')animateEyes(x,y,width,coords);
-    headwear(x+64,x+Math.round((coords[0]+coords[2])*width/224),y+Math.round(coords[1]*width/112),95-rise);
+    headwear(x+width/2,x+Math.round((coords[0]+coords[2])*width/224),y+Math.round(coords[1]*width/112),95-rise);
     if(frame===3)tile('desk',frame,3,216,216,14,-rise,196,196,'finger');
     return out;
   }
@@ -362,9 +401,12 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
   // Collar centres depend on the view and on the cut of the jacket.
   const center=rear?112:side?[115,116,115,115,114][top]:[116,117,114,115,116][top];
   const offset=walking && motion.headX==null?[0,1,2,1,0,-1,-2,-1][tick%8]:0;
-  const size=rear?90:92;
+  const size=rear?74:cut===4 && face===1?84:76;
+  const height=Math.round(size*136/(rear?108:112));
   const x=center-size/2+offset+pan-(cut===4?5:0)-(side?3:0);
-  const y=7+(motion.headY==null?nod:0)-rise+lift+(cut===4?5:0);
+  const page=rear?'rear':side?'sides':motion.expression ?? (happy && atlas.joy?'joy':'heads');
+  const chin=headTile(atlas[page],rear?cut:id,size,height,rear,page).chin;
+  const y=(rear ? 16 : 68-chin)+(motion.headY==null?nod:0)-rise+lift;
   if(bag && !rear)item(field?7:6,side?51:54,77-rise,side?47:52,91);
   const step=walking && side && atlas.walk && (tick%4===1 || tick%4===2);
   const adjust=atlas.gesture && !rear && !side && a.heldItem==='held.none' &&
@@ -376,12 +418,11 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
 
   const eyeX=x+Math.round((side?sideEyes[id][0]:eyes[id][0]+8)*size/112);
   const eyeY=y+Math.round((side?sideEyes[id][1]:eyes[id][1])*size/112);
-  const page=rear?'rear':side?'sides':motion.expression ?? (happy && atlas.joy?'joy':'heads');
   const seam=rear?[103,68,120,68,0]:side?(step?strideJoin:profileJoin)[top]:frontJoin[top];
-  neck(page,x,y,size,rear?113:112,seam);
-  if(rear)tile('rear',cut,5,108,136,x,y,size,113,'head');
+  neck(page,x,y,size,height,seam);
+  if(rear)tile('rear',cut,5,108,136,x,y,size,height,'head');
   else {
-    tile(page,id,5,112,136,x,y,size,112,'head');
+    tile(page,id,5,112,136,x,y,size,height,'head');
     if(page!=='joy')animateEyes(x,y,size,side?sideEyes[id]:page==='focus'?focusEyes[id]:eyes[id]);
   }
   if(a.badge!=='badge.none'&&!rear)item(badge,side?92:88,89-rise,14,14);
@@ -394,6 +435,7 @@ export function paintHero(atlas,a,direction='down',pose='idle',tick=0,seated=fal
     else tile('kit',10,4,96,96,grip-7,wrist,15,25,'grip');
   }
   if(a.heldItem==='held.pencil'&&!side)item(10,rear?132:76,164-rise,15,25);
+  headwear(x+size/2,eyeX,eyeY,66-rise);
   if(a.companion==='companion.tit')item(13,52,61-rise-(tick%36===19?3:0),32,26);
   if(a.companion==='companion.squirrel')item(14,157,219,61,62);
   return out;

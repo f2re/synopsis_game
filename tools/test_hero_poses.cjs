@@ -46,6 +46,40 @@ async function checkPoses(saveSheet) {
           footwear: 'footwear.sneakers', backpack: 'backpack.none', heldItem: 'held.none',
           companion: 'companion.none', badge: 'badge.none',
         };
+        // A silhouette-only check cannot tell a neck from a lock of hair.
+        // Dyeing long hair must change the crown but never the exposed throat.
+        if (hair === 'long' && top === 'field-jacket') {
+          for (const seated of [false, true]) {
+            const direction = seated ? 'right' : 'down';
+            const pages = await loadHero(profile, direction, seated, 'idle', true);
+            for (const pan of [-2, 0, 2]) {
+              const paint = hairColor => paintHero(pages, { ...profile, hairColor }, direction,
+                'idle', 0, seated, { headX: pan, headY: pan, breath: 1 });
+              const dark = paint('haircolor.black'), fair = paint('haircolor.blond');
+              if (!dark.subarray(0, 40 * width * 4).some((v, i) => v !== fair[i]))
+                throw Error('No hair tint on crown ' + characterId);
+              const [cx, cy] = seated ? [106, 93] : [114, 71];
+              for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 3; x <= cx + 3; x++) {
+                const i = (y * width + x) * 4;
+                if (!dark[i + 3] || dark[i] !== fair[i] || dark[i + 1] !== fair[i + 1] || dark[i + 2] !== fair[i + 2])
+                  throw Error('Hair or gap across throat ' + [characterId, seated, pan, x, y]);
+              }
+            }
+          }
+        }
+        if (t === 0 && h === f) {
+          for (const direction of ['down', 'up', 'right', 'left']) {
+            const pages = await loadHero(profile, direction, false);
+            const bare = paintHero(pages, profile, direction);
+            const crown = bare.findIndex((a, i) => i % 4 === 3 && a > 0) / (4 * width);
+            if (crown < 10 || crown > 29) throw Error('Standing head scale ' + [characterId, direction, crown]);
+            for (const item of ['cap', 'beanie', 'scarf', ...(direction === 'up' ? [] : ['goggles'])]) {
+              const dressed = paintHero(pages, { ...profile, headwear: 'headwear.' + item }, direction);
+              if (!bare.subarray(0, 100 * width * 4).some((v, i) => v !== dressed[i]))
+                throw Error('Missing accessory ' + [characterId, direction, item]);
+            }
+          }
+        }
         for (const [p, [pose, tick]] of poses.entries()) {
           const label = [characterId, hair, top, pose, tick].join('/');
           async function render(direction, avatar, at = tick) {
