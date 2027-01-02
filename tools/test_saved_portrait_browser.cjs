@@ -232,7 +232,7 @@ async function runSavedPortraitChecks({ base, browser, report, capture, waitForC
     await assertPortrait(page, '.inventory-saved-portrait .saved-avatar-portrait', initial, 80);
     const saved = await saveFromEditor(page); checkSaved(saved, FIELD);
     assert.notEqual(saved.avatarPortrait.sha256, initial.avatarPortrait.sha256);
-    assert.match(saved.avatarPortrait.sourceRevision, /^portrait-v1:station-r18:/);
+    assert.match(saved.avatarPortrait.sourceRevision, /^portrait-v1:station-r19:/);
     const samePixels = await canvas.evaluate(async (node, png) => {
       const image = new Image();
       image.src = png;

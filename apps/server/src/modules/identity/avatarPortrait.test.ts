@@ -14,7 +14,7 @@ test('saved portrait is deterministic dressed RGBA8, 160 square, with a binary s
   assert.deepEqual(await composeAvatarPortrait({ ...DEFAULT_AVATAR }), saved);
   assert.equal(saved.appearanceKey, avatarAppearanceKey(DEFAULT_AVATAR));
   const manifest = JSON.parse(await readFile(join(assetsRoot, 'manifest.json'), 'utf8')) as { revision: string };
-  assert.equal(saved.sourceRevision, 'portrait-v1:station-r18:idle');
+  assert.equal(saved.sourceRevision, 'portrait-v1:station-r19:idle');
   const legacy = await composeAvatarPortrait(DEFAULT_AVATAR, { assetsRoot });
   assert.equal(legacy.sourceRevision.split(':')[1], manifest.revision);
   assert.notEqual(legacy.sha256, saved.sha256);
